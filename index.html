@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="icon" href="./icon.png">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./charts.css">
 </head>
 <body>
 <main id="app"></main>
@@ -27,6 +28,7 @@
 <script src="./hero.js"></script>
 <script src="./game.js"></script>
 <!-- extra features, each in its own file: see parts.js -->
+<script src="./charts.js"></script>
 <script>
 'use strict';
 /* ---------- constants ---------- */
@@ -289,10 +291,10 @@ function history(){
   h+=`<p class="muted" style="padding:0 4px">${plural(db.workouts.length,'workout')} logged</p>`;
   for(const w of [...db.workouts].reverse()){
     const t=totals(w),o=ui.open===w.id;
-    h+=`<div class="card paper"><button class="hist" data-a="open" data-id="${esc(w.id)}" aria-expanded="${o}"><div class="row"><h3 class="grow">${day(w.start)}</h3><span class="muted small">${mins(w.end-w.start)}</span></div><p class="muted small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></button>`;
+    h+=slot('logRow',w)+`<div class="card paper"><button class="hist" data-a="open" data-id="${esc(w.id)}" aria-expanded="${o}"><div class="row"><h3 class="grow">${day(w.start)}</h3><span class="muted small">${mins(w.end-w.start)}</span></div><p class="muted small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></button>`;
     if(o){h+='<div class="stack" style="margin-top:14px">';
       for(const e of w.exercises)h+=`<div><b>${esc(e.name)}</b><div class="sets num">${e.sets.map(s=>`<span>${setText(s,e.load)}${s.warm?' warm-up':''}</span>`).join('')}</div></div>`;
-      h+=`<button class="link" style="padding:0" data-a="del" data-id="${esc(w.id)}">Delete this workout</button></div>`}
+      h+=slot('logItem',w)+`<button class="link" style="padding:0" data-a="del" data-id="${esc(w.id)}">Delete this workout</button></div>`}
     h+='</div>';
   }
   return h+'</div>';

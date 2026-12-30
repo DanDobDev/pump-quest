@@ -3,6 +3,7 @@
    PQ.add({
      id: 'charts',                       // short and unique; also the name of its saved data
      slots: {camp(ctx){return html}},    // extra HTML for a screen. Slots: camp, hero, heroEnd, quests, plan, log, done,
+                                        // logRow(ctx, workout) above each workout in the log, logItem(ctx, workout) inside an opened one,
                                         // lootItem(ctx, item) under a tapped loot item, rest(ctx) under the open exercise while logging
      replace: {history(ctx){...}},       // take over a tab's content; return null to leave it as it is
      pages: {main(ctx, arg){...}},       // a full screen of its own with a back button: data-a="page" data-p="charts.main" data-arg="..."
