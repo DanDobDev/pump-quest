@@ -12,6 +12,7 @@ const DAY_SETS=12;      /* sets per muscle per day that earn XP */
 const WEEK_DAYS=4;      /* training days per week that earn set XP */
 const BEST_XP=30, BEAT_XP=5, REST_XP=10;
 const GOAL=3;           /* workout days per week */
+const BEST_REPS=6, BEST_FROM=Date.UTC(2026,11,31); /* from this date a best needs 6 reps, so a heavy single never pays; earlier rewards stay as they were */
 const HIT=10, WEAK=5, CRIT=10, FOE_WORKOUTS=2.6, FOE_DAY=.45;
 const BODY=75;          /* stand-in for bodyweight, so pull ups can be compared with weighted pull ups */
 const table={}; /* worked out once: every replay asks for these thousands of times */
@@ -132,7 +133,7 @@ const rankOf=l=>RANKS.filter(r=>r[0]<=l).pop()[1];
 function newWeek(no,g){
   const max=Math.round(FOE_WORKOUTS*Math.max(12,median(g.sizes.slice(-8))||36))*HIT;
   return {no,days:new Map(),spaced:0,lastSpaced:-9,warm:0,sets:blank(),sweet:0,beat:new Set(),steady:new Set(),step:new Set(),
-    foe:{...FOES[g.kills%FOES.length],weak:SKILLS[((no%4)+4)%4],hp:max,max,beaten:false},
+    foe:{...FOES[g.kills%FOES.length],weak:SKILLS[((no%4)+4)%4],hp:max,max,beaten:false,lap:Math.floor(g.kills/FOES.length)},
     quests:QUESTS.map((row,i)=>row[(((no+i)%row.length)+row.length)%row.length]),questDone:new Set()};
 }
 /* Close the current week, and any empty ones, up to week `no` */
@@ -149,7 +150,7 @@ function roll(g,no){
 }
 function replay(workouts,now){
   const g={xp:0,skills:{shoulders:0,chest:0,back:0,arms:0},count:0,sets:0,muscle:blank(),pbs:0,maxPbs:0,maxDays:0,maxSpaced:0,streak:0,run:0,maxStreak:0,
-    shields:1,kills:0,comeback:0,seen:new Map(),maxSeen:0,sizes:[],lifts:new Map(),badges:{},loot:[],lastDay:null,week:null,rec:new Map()};
+    shields:1,kills:0,comeback:0,seen:new Map(),maxSeen:0,sizes:[],lifts:new Map(),badges:{},loot:[],beaten:[],lastDay:null,week:null,rec:new Map()};
   for(const w of [...workouts].sort((a,b)=>a.start-b.start))one(g,w);
   if(now!=null){const no=weekOf(dayOf(now));if(!g.week||g.week.no<no)roll(g,no)}
   return g;
@@ -185,7 +186,7 @@ function one(g,w){
       }
       if(work.length>=3&&work.every(s=>s.w===work[0].w)&&Math.max(...work.map(s=>s.r))-Math.min(...work.map(s=>s.r))<=2)wk.steady.add(e.id);
       g.seen.set(e.id,(g.seen.get(e.id)||0)+1);g.maxSeen=Math.max(g.maxSeen,g.seen.get(e.id));
-      const got=lift(g,e,m,work,at);
+      const got=lift(g,e,m,work,at,w.start>=BEST_FROM);
       if(got.beat)wk.beat.add(e.id);
       if(got.step)wk.step.add(e.id);
       if(got.pb){rec.xp[m]+=BEST_XP;rec.pbs.push(got.pb);g.pbs++;rec.foe.crits++;damage+=CRIT}
@@ -194,7 +195,7 @@ function one(g,w){
     g.maxPbs=Math.max(g.maxPbs,rec.pbs.length);
     const f=wk.foe,room=Math.ceil(f.max*FOE_DAY)-today.damage,hit=Math.min(damage,room,f.hp);
     today.damage+=hit;f.hp-=hit;rec.foe.guard=f.hp>0&&hit===room;
-    if(!f.hp&&!f.beaten){f.beaten=true;g.kills++;rec.foe.beaten=true}
+    if(!f.hp&&!f.beaten){f.beaten=true;g.kills++;rec.foe.beaten=true;g.beaten.push({id:f.id,name:f.name,line:f.line,icon:f.icon,t:at,sets:n})}
     g.count++;g.lastDay=day;g.sizes.push(n);
   }
   rec.foe.hp=wk.foe.hp;rec.foe.damage=rec.foe.before-wk.foe.hp;
@@ -210,25 +211,29 @@ function one(g,w){
   for(const b of BADGES)if(!g.badges[b[0]]&&b[5](g)>=b[4]){g.badges[b[0]]=at;rec.badges.push({id:b[0],name:b[1],desc:b[2],icon:b[3],got:at})}
 }
 /* Compare one exercise with its own past. Changing what the weight means starts a new record. */
-function lift(g,e,m,work,at){
+function lift(g,e,m,work,at,strict){
   const key=e.id+'|'+e.load,old=g.lifts.get(key);
-  const top=work.map(s=>({w:s.w||0,r:s.r,s:strength(e.load,s.w,s.r)})).reduce((a,b)=>better(b,a)?b:a);
-  const mark={name:e.name,muscle:m,load:e.load,w:top.w,r:top.r,s:top.s,t:at};
-  if(!old){g.lifts.set(key,{best:mark,last:work,odd:null,low:0});return {}}
+  /* pull ups with nothing added count at any reps: nobody can choose to make those lighter */
+  const fair=strict?work.filter(s=>s.r>=BEST_REPS||(e.load==='body'&&!s.w)):work;
+  const top=fair.map(s=>({w:s.w||0,r:s.r,s:strength(e.load,s.w,s.r)})).reduce((a,b)=>!a||better(b,a)?b:a,null);
+  const mark=top&&{name:e.name,muscle:m,load:e.load,w:top.w,r:top.r,s:top.s,t:at};
+  if(!old){g.lifts.set(key,{first:mark,pbs:0,best:mark,last:work,odd:null,low:0});return {}}
   const pairs=work.map((s,i)=>[s,old.last[i]]).filter(p=>p[1]),out={};
   const heaviest=Math.max(...old.last.map(s=>s.w||0));
   out.beat=pairs.some(([s,l])=>(s.w>l.w&&s.r>=l.r)||(s.w===l.w&&s.r>l.r));
   out.step=work.some(s=>s.w>heaviest&&s.r>=6);
-  old.last=work;old.best.name=e.name;
+  old.last=work;if(!top)return out;
+  if(!old.best){old.first=old.best=mark;return out}
+  old.best.name=e.name;
   /* A record that nothing comes near twice running was a typing slip, so start again */
-  if(top.s<old.best.s*.5){if(++old.low>=2){old.best=mark;old.low=0;old.odd=null}return out}
+  if(top.s<old.best.s*.5){if(++old.low>=2){old.best=old.first=mark;old.pbs=0;old.low=0;old.odd=null}return out}
   old.low=0;
   if(!better(top,old.best))return out;
   /* Double your best in one go is probably a slip too: wait for a second workout to back it up */
   if(old.best.s>0&&top.s>old.best.s*2&&!(old.odd&&top.s>=old.odd*.8)){old.odd=top.s;return out}
   old.odd=null;
   if(top.s>0)out.pb={id:key,name:e.name,skill:m,load:e.load,w:top.w,r:top.r,t:at,was:setText(e.load,old.best),text:e.name+': '+setText(e.load,top)};
-  old.best=mark;return out;
+  old.pbs++;old.best=mark;return out;
 }
 
 /* ---------- what the screens ask for ---------- */
@@ -241,7 +246,7 @@ function state(db,now=Date.now(),opt={}){
   const g=replay(list(db,opt.live),now),hero=level(g.xp,HERO),skills={};
   SKILLS.forEach(m=>skills[m]={name:NAMES[m],...level(g.skills[m])});
   return {...hero,rank:rankOf(hero.level),streak:streakOf(g),skills,workouts:g.count,bossesBeaten:g.kills,
-    bests:[...g.lifts.values()].map(l=>({name:l.best.name,muscle:l.best.muscle,load:l.best.load,w:l.best.w,r:l.best.r,t:l.best.t,text:setText(l.best.load,l.best)})),
+    bests:[...g.lifts.values()].filter(l=>l.best).map(l=>({name:l.best.name,muscle:l.best.muscle,load:l.best.load,w:l.best.w,r:l.best.r,t:l.best.t,text:setText(l.best.load,l.best)})),
     badges:BADGES.map(([id,name,desc,icon,of,fn])=>({id,name,desc,icon,got:g.badges[id]||null,progress:{n:Math.min(of,fn(g)),of}}))};
 }
 function foe(db,now=Date.now()){
@@ -255,6 +260,13 @@ function map(db){
   const n=replay(db.workouts).count,places=PLACES.map(([at,name,line])=>({at,name,line,reached:n>=at}));
   const here=places.filter(p=>p.reached).length-1,next=places[here+1]||null;
   return {places,here,next,n,of:next?next.at:n};
+}
+/* What there is to remember: each foe once, with how often it fell, and every lift that has been improved */
+function trophies(db){
+  const g=replay(db.workouts),foes=new Map();
+  for(const b of g.beaten){const f=foes.get(b.id);if(f)f.times++;else foes.set(b.id,{...b,times:1})}
+  return {count:g.count,foes:[...foes.values()],
+    bests:[...g.lifts].filter(([,l])=>l.pbs).map(([id,l])=>({id,name:l.best.name,muscle:l.best.muscle,t:l.best.t,pbs:l.pbs,text:setText(l.best.load,l.best),first:setText(l.first.load,l.first)}))};
 }
 /* Rewards for one set just ticked: replay with it and without it, and compare. */
 function setReward(db,ei,si){
@@ -288,6 +300,6 @@ function summary(db,id){
 /* Nothing is stored yet. Kept so the app has one place to tidy saved game data if that changes. */
 const clean=()=>({});
 
-const api={state,setReward,summary,clean,foe,quests,loot,map,strength,_replay:replay};
+const api={state,setReward,summary,clean,foe,quests,loot,map,trophies,strength,_replay:replay};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PQGame=api;
 })(typeof window!=='undefined'?window:globalThis);
