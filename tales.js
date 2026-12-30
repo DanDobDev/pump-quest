@@ -25,13 +25,13 @@ const OPEN=[
   'The innkeeper swears this is true, and he once sold me a haunted spoon.',
   'It is written in the Great Ledger, between two gravy stains.',
   'Three candles were lit. One was a carrot.',
-  'The minstrel knows only four chords. This needed two.',
+  'The minstrel knows only four chords. All four are in this.',
   'Far away, a wizard felt a disturbance and blamed the soup.',
-  'The bards were on strike, so the cook tells this one.',
+  'The cook insists on telling this one, and the cook has the ladle.',
   'There was a prophecy, but someone had used it as a coaster.',
   'A traveller asked for directions and got this instead.',
   'The tavern cat stopped washing, which is how you know.',
-  'It was a quiet {when}. Then came the clanking.'
+  'It was a quiet {when}, until the clanking.'
 ];
 const EX=[
   'Our hero turned to {ex} and nodded, as one nods to a worthy goat.',
@@ -39,11 +39,11 @@ const EX=[
   'A song about {ex} was requested. It does not rhyme.',
   'For {ex}, the crowd stood up. They were already standing.',
   'Local monks now meditate on {ex}. Quietly, near the biscuits.',
-  '{Ex}! The word alone made a bucket fall over.',
+  '{Ex}! The name alone made a bucket fall over.',
   'A passing knight watched {ex} and quietly returned his sword.',
   'The village painted a mural of {ex}. The hands are wrong.',
   'It is said that {ex} can be heard from the next valley, if the wind is bored.',
-  'A troll asked how {ex} works. It was explained, with diagrams.',
+  'A troll asked for {ex} to be explained. There were diagrams.',
   'Someone tried to bottle the spirit of {ex}. It tastes of metal.',
   'The blacksmith heard about {ex} and put the kettle on.',
   'By the time of {ex}, even the statue looked impressed.',
@@ -56,11 +56,11 @@ const EX=[
 ];
 const PB=[
   'And there it was, a personal best: {pb}. The scribe snapped his quill.',
-  'Then a personal best, {pb}. The bells rang. It was also noon.',
+  'Then a personal best, {pb}. The bells rang. Nobody has owned up.',
   'Mark this down: {pb}. Never done before, by this hero at least.',
   'A new record was carved in the oak: {pb}. The oak was not consulted.',
   'With {pb}, an old record was escorted from the building.',
-  'At {pb}, a barmaid gasped, though she may have seen a mouse.',
+  '{pb}, a personal best. A barmaid gasped, though she may have seen a mouse.',
   'The Hall of Records needed a new shelf after {pb}.',
   'A personal best, {pb}. It has been framed, slightly crooked.'
 ];
@@ -81,7 +81,7 @@ const SHORT=[
 const BACK=[
   'The regulars budged up. The seat had been kept.',
   'The door knew the footstep. A mug was already poured.',
-  'It had been a while. The barbell pretended not to have been watching the road.',
+  'The barbell nodded. The barbell is not one for speeches.',
   'Old friends need no explanation, and none was asked for.',
   'The rested sword is the sharp one. The innkeeper has this on a tea towel.'
 ];
@@ -106,11 +106,11 @@ const FOUGHT=[
   'It cost {foe} {dmg} health, and most of a sleeve.'
 ];
 const CALM=[
-  'Then everyone went home, and the fire was banked for the night.',
+  'Then everyone went home, by the scenic route.',
   'The innkeeper bowed. The cat did not.',
   'And that is how it happened, give or take a dragon.',
-  'The end, said the bard, and passed round the hat.',
-  'The candles were put out. The carrot was eaten.',
+  'The end. A hat went round and came back with a button in it.',
+  'The chairs were put up. One was still occupied.',
   'Moral: put your plates back.',
   'The rest is history, or at least a decent rumour.',
   'Nobody clapped, but only because they were holding soup.'
@@ -119,7 +119,7 @@ const WARM='A quiet warm-up, and away. The tavern raised a respectful teacup.';
 
 const dayNo=t=>{const d=new Date(t);return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
 const at=(list,n)=>list[((n%list.length)+list.length)%list.length];
-const low=s=>/^[A-Z][A-Z]/.test(s)?s:s[0].toLowerCase()+s.slice(1);
+const low=s=>/^[A-Z]([A-Z]|\b)/.test(s)?s:s[0].toLowerCase()+s.slice(1);
 const fill=(s,x)=>s.replace(/\{(\w+)\}/g,(m,k)=>x[k]??m);
 const working=e=>e.sets.filter(s=>s.t&&!s.warm&&s.r>0);
 /* sum: what PQGame.summary says about this workout, or null. Only looks at this workout and the ones before it. */
@@ -134,10 +134,10 @@ function tale(db,w,sum){
   const muscles=[...new Set(exs.map(x=>x.muscle))],m=at(muscles,n);
   const mid=pb?at(PB,n):last!=null&&day-dayNo(last)>=10?at(BACK,n):sets<=5?at(SHORT,n):at(MUSCLE[m]||MUSCLE.other,n);
   const end=foe?.beaten?at(WON,n):foe?.damage?at(FOUGHT,n):at(CALM,n);
-  const x={when:when(w.start),ex:low(e.name),Ex:e.name,pb:pb?.text,foe:foe?.name,dmg:foe?.damage};
+  const x={when:when(w.start),ex:low(e.name),Ex:e.name,pb:pb?.text,foe:foe?.name.split(', ')[0],dmg:foe?.damage};
   return [at(OPEN,n),at(EX,n),mid,end].map(s=>fill(s,x).replace(/(\w,? )The (?=[A-Z])/g,'$1the '));
 }
-const when=t=>{const d=new Date(t),h=d.getHours();return d.toLocaleDateString('en-GB',{weekday:'long'})+' '+(h<5?'night':h<12?'morning':h<18?'afternoon':'evening')};
+const when=t=>{const d=new Date(t),h=d.getHours();if(h<5)d.setDate(d.getDate()-1);return d.toLocaleDateString('en-GB',{weekday:'long'})+' '+(h<5?'night':h<12?'morning':h<18?'afternoon':'evening')};
 
 /* ---------- foes ---------- */
 /* what each foe calls itself on its second, third and fourth visit */
@@ -183,7 +183,7 @@ function lastBeaten(db,id){
 }
 function foe(c,f){
   if(!f?.lap)return null;
-  const out={name:title(f),recolour:f.lap*2};
+  const out={name:c.view==='workout'?f.name:title(f),recolour:f.lap*2};
   if(c.view==='quests'&&!f.beaten){
     const t=lastBeaten(c.db,f.id);
     if(t)out.line=fill(at(GRUDGE,f.lap+dayNo(t)),{date:new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'long'})});
@@ -194,7 +194,7 @@ function foe(c,f){
 /* ---------- things to poke at camp ---------- */
 const POKE={
   sky:['Sky','It goes all the way up. You checked.','A bird. It has seen your form and approves.','Clouds, probably. Budget for weather was limited.','The sky follows the real time of day. Smug, isn\'t it?','Nothing falls out. Disappointing.'],
-  trees:['Trees','Pines. They have never skipped leaf day.','Something rustles. It is a squirrel with opinions.','You knock on wood. Wood does not answer.','A tree. It has been standing all day and never complains.','Someone has carved "GAZ WOZ ERE". Gaz lifts here.'],
+  trees:['Trees','Pines. They are mostly here for the smell.','Something rustles. It is a squirrel with opinions.','You knock on wood. Wood does not answer.','A tree. It has been standing all day and never complains.','Someone has carved "GAZ WOZ ERE". Gaz lifts here.'],
   bar:['Barbell','A barbell. It is heavier than it looks, and it looks heavy.','Clank. Very satisfying. Three goblins look round.','Red plates outside, blue inside. Somebody here is organised.','It is resting between sets. It has been four hours.','You give it a pat. It has had a long week.'],
   castle:['Castle','"We\'re closed," says a voice. "We are always closed."','A fine castle. Two bedrooms, one dungeon, no parking.','A guard waves. Then remembers he is meant to be a statue.','The flag is red because it shrank everything else in the wash.','You knock. Someone inside turns the telly down.']
 };
