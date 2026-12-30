@@ -1,0 +1,51 @@
+/* Choosing how the hero looks, and which earned loot he wears. The drawing itself is in hero.js.
+   Saved as {look:{skin,style,hair,face}, wear:{slot: loot id or 'none'}}. A slot that isn't saved follows the rules in Hero.outfit.
+   Loot is checked against what is earned each time he is drawn, so deleting a workout and restoring it brings his kit back. */
+'use strict';
+{
+const loot=ctx=>window.PQGame?.loot(ctx.db)||[];
+const saved=ctx=>Hero.clean(ctx.store);
+const gear=ctx=>Hero.outfit(loot(ctx),saved(ctx).wear);
+const css=document.createElement('style');css.textContent=`
+.lookhero{display:grid;justify-items:center;height:210px;position:sticky;top:-20px;z-index:1;margin:8px -16px 0;background:#D8C79C var(--t-paper) 0 0/128px;border-bottom:2px solid var(--ink)}
+.looks{display:flex;flex-wrap:wrap;gap:9px;margin-top:6px}
+.looks button{min-width:46px;min-height:46px}
+.looks .tag{font-size:20px;padding:4px 11px;color:var(--chalk)}
+.looks .swatch{border:2px solid var(--ink);box-shadow:inset 2px 2px 0 #fff5,inset -2px -2px 0 #0005}
+.looks [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:1px}`;
+document.head.append(css);
+
+function choose(ctx){
+  const now=saved(ctx),row=([k,l])=>`<div role="group" aria-label="${l.name}"><h3>${l.name}</h3><div class="looks">${l.options.map(([id,name,rgb])=>
+    `<button class="${rgb?'swatch':'tag'}" data-m="${k}:${id}" aria-pressed="${now.look[k]===id}" ${rgb?`aria-label="${name}" style="background:rgb(${rgb})"`:''}>${rgb?'':name}</button>`).join('')}</div></div>`;
+  let own=null;
+  ctx.sheet(`<h2>Change look</h2><div class="lookhero"></div>${Object.entries(Hero.LOOKS).map(row).join('')}<button class="btn go" data-m="done">Done</button>`,m=>{
+    if(m==='done')return ctx.closeSheet();
+    const [k,id]=m.split(':'),was=now.look[k];now.look[k]=id;
+    if(!ctx.save(now)){now.look[k]=was;ctx.save(now)}
+    document.querySelectorAll('.looks [data-m]').forEach(b=>{const [a,c]=b.dataset.m.split(':');b.setAttribute('aria-pressed',now.look[a]===c)});
+    own?.dress({look:now.look});ctx.render(); /* the hero on the page behind changes too */
+  });
+  /* hats come off in here, so you can see the hair you are choosing */
+  own=Hero.mount(document.querySelector('.lookhero'),{growth:Hero.growth(ctx.db.workouts),height:206,look:now.look,gear:{...gear(ctx),head:null}});
+}
+
+PQ.add({
+  id:'look',
+  clean:s=>Hero.clean(s),
+  heroOptions:ctx=>({look:saved(ctx).look,gear:gear(ctx)}),
+  slots:{
+    hero:()=>'<button class="btn" data-a="look.choose">Change look</button>',
+    lootItem:(ctx,l)=>l?.got&&Hero.canWear(l)?`<button class="btn" data-a="look.wear" data-id="${ctx.esc(l.id)}">${gear(ctx)[l.slot]===l.id?'Take off':'Wear'}</button>`:''
+  },
+  acts:{
+    choose:(d,ctx)=>choose(ctx),
+    wear(d,ctx){
+      const l=loot(ctx).find(l=>l.id===d.id);if(!l?.got||!Hero.canWear(l))return;
+      const now=saved(ctx),old=ctx.store,off=gear(ctx)[l.slot]===l.id;now.wear[l.slot]=off?'none':l.id;
+      if(!ctx.save(now)){ctx.save(old);return ctx.render()}
+      ctx.render();ctx.toast(off?`Taken off: ${l.name}.`:`Now wearing: ${l.name}.`);
+    }
+  }
+});
+}

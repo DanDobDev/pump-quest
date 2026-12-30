@@ -23,6 +23,12 @@ const near=(a,b)=>Math.abs(a-b)<1e-9;
  const at=n=>Hero.growth(days(year.slice(0,n))).chest.stage;console.log('     steady year, chest stage after 1, 4, 14, 42, 84, 150 workouts:',[1,4,14,42,84,150].map(at).join(', '));
  ok('a steady year lands near the top, not at it',at(150)>=7&&at(150)<10);
  const top=Hero.growth(days(Array.from({length:120},(_,i)=>[ex('a','chest',20+i),ex('b','chest',20+i)]))).chest;ok('stops at stage 10',top.stage===10&&top.progress===1&&top.size===1);
+ const LOOT=require('../game.js').loot({workouts:[]}),got=(...ids)=>LOOT.map(l=>({...l,got:ids.includes(l.id)?1:null}));
+ const missing=LOOT.filter(l=>l.slot!=='relic'&&!Hero.canWear(l)).map(l=>l.id);ok('every wearable piece of loot can be drawn '+missing,!missing.length);
+ ok('wears only what is earned',JSON.stringify(Hero.outfit(got('sock'),{head:'crown',feet:'greaves'}))==='{"feet":"sock"}');
+ ok('newest find goes on by itself, except body and back',JSON.stringify(Hero.outfit(got('sock','plimsolls','tshirt','bag'),{}))==='{"feet":"plimsolls"}');
+ ok('own choice wins, and none means none',JSON.stringify(Hero.outfit(got('sock','plimsolls','tshirt','belt'),{feet:'sock',body:'tshirt',waist:'none'}))==='{"body":"tshirt","feet":"sock"}');
+ ok('bad saved choices never throw',[null,undefined,5,'x',[],{look:7,wear:'no'},{look:{skin:'<b>',hair:{}},wear:{head:'__proto__',feet:['sock'],zzz:1}}].every(x=>{const c=Hero.clean(x);return c.look.skin==='tan'&&c.look.hair==='brown'&&!Object.keys(c.wear).length}));
  ok('names the muscles that reached a new stage',Hero.changes(Hero.growth([]),Hero.growth(days(year.slice(0,60)))).join()==='chest');
 }
 (async()=>{
@@ -35,6 +41,10 @@ const near=(a,b)=>Math.abs(a-b)<1e-9;
  const N=p=>p.evaluate(()=>N),wait=(p,t)=>p.waitForTimeout(t);
  let p=await open();
  ok('biggest flex fits inside the picture',!await p.evaluate(()=>{Hero.mount(h,{growth:G(1),pose:'flex'});return edge()})&&(await wait(p,900),!await p.evaluate(()=>edge())));
+ const cut=await p.evaluate(()=>{const bad=[],top=()=>{const c=document.querySelector('canvas');return c.getContext('2d').getImageData(0,0,c.width,1).data.some((v,i)=>i%4===3&&v)};
+  const kits=Object.entries(Hero.SLOTS).flatMap(([s,ids])=>ids.map(id=>({[s]:id})));for(const [style] of Hero.LOOKS.style.options)for(const head of [null,...Hero.SLOTS.head])kits.push({head,style});
+  for(const g of kits)for(const v of [0,1])for(const pose of ['idle','flex'])for(let turn=0;turn<360;turn+=45){const x=Hero.mount(h,{growth:G(v),gear:g,look:{style:g.style},pose,turn});if(!x.canvas||edge()||top())bad.push([Object.values(g).join('+'),v,pose,turn].join(' '))}
+  return bad});ok('every item and haircut fits the picture '+cut.slice(0,6),!cut.length);
  const ms=await p.evaluate(()=>{const t=performance.now();for(let i=0;i<30;i++)Hero.mount(h,{growth:G(1)});return(performance.now()-t)/30});console.log('     one drawing takes '+ms.toFixed(1)+' ms here');
  await wait(p,300);let n=await N(p);await wait(p,1000);n=await N(p)-n;ok('replaced copies stop drawing ('+n+' drawings a second)',n>3&&n<16);
  await p.evaluate(()=>scrollTo(0,2000));await wait(p,300);n=await N(p);await wait(p,600);ok('stops when scrolled away',await N(p)===n);

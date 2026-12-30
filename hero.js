@@ -280,7 +280,20 @@ function build(z,flex,breath,look,gear){
 
 /* ---------- drawing: turn every triangle, then keep the nearest one at each pixel ---------- */
 const LIGHT=norm([-.6,.8,.62]),PITCH=.14;
-function draw(ctx,W,H,tris,angle,glow){
+/* The rarest finds twinkle: purple for epic, gold for legendary */
+const SHINE={cuirass:1,heron:1,mantle:1,drowned:1,greaves:1,sash:1,crown:2,aegis:2,hum:2};
+function twinkle(px,W,H,gear,now){
+  const kit=Object.values(gear||{}).map(id=>SHINE[id]||0).filter(Boolean);if(!kit.length)return;
+  const rnd=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)},k=H/112;
+  const dot=(x,y,c,a)=>{if(x<0||y<0||x>=W||y>=H)return;const i=(y*W+x)*4;px[i]=c[0];px[i+1]=c[1];px[i+2]=c[2];px[i+3]=Math.max(px[i+3],a)};
+  for(let i=0;i<Math.min(6,kit.length+2);i++){
+    const t=now/1500+i*.37,life=t%1,seed=Math.floor(t)*7+i*31,c=kit[i%kit.length]===2?[255,226,120]:[206,164,255];
+    const x=Math.round(W/2+(rnd(seed)-.5)*56*k),y=Math.round(H-6.5*k-(12+rnd(seed+.5)*78)*k),r=life<.2||life>.8?0:life<.35||life>.65?1:2;
+    if(life>.9)continue;
+    dot(x,y,[255,255,240],255);for(let q=1;q<=r;q++)for(const [a,b] of [[q,0],[-q,0],[0,q],[0,-q]])dot(x+a,y+b,c,255);
+  }
+}
+function draw(ctx,W,H,tris,angle,glow,gear,now){
   const img=ctx.createImageData(W,H),px=img.data,deep=new Float32Array(W*H).fill(-1e9);
   const k=H/112,cx=W/2,cy=H-6.5*k,ca=Math.cos(angle),sa=Math.sin(angle),cp=Math.cos(PITCH),sp=Math.sin(PITCH);
   const view=p=>{const x=p[0]*ca+p[2]*sa,z=p[2]*ca-p[0]*sa;return[x,p[1]*cp-z*sp,z*cp+p[1]*sp]};
@@ -306,6 +319,7 @@ function draw(ctx,W,H,tris,angle,glow){
     if((x&&solid(i-1))||(x<W-1&&solid(i+1))||(y&&solid(i-W))||(y<H-1&&solid(i+W))){px[i*4]=26;px[i*4+1]=18;px[i*4+2]=12;px[i*4+3]=255}
     else if((x+y)%2&&((x-cx)/(23*k))**2+((y-cy+.5*k)/(5*k))**2<1)px[i*4+3]=130;
   }
+  twinkle(px,W,H,gear,now);
   ctx.putImageData(img,0,0);
 }
 
@@ -336,7 +350,7 @@ function start(el,opt){
       if(t===1)from=glow=null;
     }
     const f=flex*flex*(3-2*flex);
-    draw(ctx,cv.width,cv.height,build(z,f,calm?0:Math.sin(now/900),look,gear),angle,glow);
+    draw(ctx,cv.width,cv.height,build(z,f,calm?0:Math.sin(now/900),look,gear),angle,glow,gear,calm?450:now);
   }
   function loop(now){
     if(dead)return;
