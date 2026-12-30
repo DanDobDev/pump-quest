@@ -11,7 +11,7 @@ let p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message)
  const a=(x,i)=>p.locator(`[data-a="${x}"]${i!=null?`[data-i="${i}"]`:''}`).first();
  const ok=(n,c)=>{console.log((c?'ok   ':'FAIL ')+n);if(!c)process.exitCode=1};
  /* fake clock step: every test click is treated as a separate, deliberate tap */
- await p.addInitScript(()=>addEventListener('pointerdown',()=>{if(!window.REAL){ui.tickAt=0;sheetAt=0}},true));
+ await p.addInitScript(()=>addEventListener('pointerdown',()=>{if(!window.REAL){ui.tickAt=-1e4;sheetAt=-1e4}},true));
  await p.goto(U);await p.waitForTimeout(600);await shot('1-home');
  await a('go').click();await p.locator('[data-v=plan]').click();await shot('2-plan');await p.locator('[data-v=home]').click();
  await a('start').click();await shot('3-first');
@@ -66,9 +66,15 @@ let p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message)
  // game extras must never get in the way of logging
  await a('discard').click();await p.locator('[data-m=yes]').click();
  for(const v of ['hero','quests','plan','history','home']){await p.locator(`nav [data-v=${v}]`).click();ok('opens '+v,await p.locator('main > *').count()>0&&!await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))}
- await p.evaluate(()=>{window.keep=[PQGame,Hero.mount,Hero.growth];const no=()=>{throw Error('test')};window.PQGame=new Proxy({},{get:()=>no});Hero.mount=no;Hero.growth=no;ui.tickAt=0});
+ await p.evaluate(()=>{window.keep=[PQGame,Hero.mount,Hero.growth];const no=()=>{throw Error('test')};window.PQGame=new Proxy({},{get:()=>no});Hero.mount=no;Hero.growth=no;ui.tickAt=-1e4});
  await a('start').click();await p.locator('.tickbig').click();ok('logs even if game code fails',(await data()).active.exercises[0].sets[0].t>0);
  await a('finish').click();await p.locator('[data-m=yes]').click();ok('finishes even if game code fails',(await data()).workouts.length===2&&!(await data()).active&&await a('go').count()===1);
+ // QA round 2
+ await p.reload();await p.evaluate(()=>{const e=db.workouts[0].exercises[0],s=e.sets[0];e.sets=Array.from({length:32},()=>({...s}));save()});await p.reload();ok('more than 30 logged sets survive reopening',(await p.evaluate(()=>db.workouts[0].exercises[0].sets.length))===32);
+ await a('start').click();await p.evaluate(()=>{const n=Date.now;Date.now=()=>n()-36e5});await p.fill('#fw','99');await p.locator('.tickbig').click();await p.waitForTimeout(100);
+ ok('ticks when the phone clock goes back',(await data()).active.exercises[0].sets.filter(s=>s.t).length===1);ok('reward shown',await p.locator('#fx > *').count()>0);
+ await a('toast').click();ok('undo clears its rewards',await p.locator('#fx > *').count()===0);
+ await p.evaluate(()=>{const e=db.workouts[0].exercises[0];e.name='W'.repeat(60);db.active=null;save();ui.view='history';ui.open=db.workouts[0].id;render()});ok('unbroken long name wraps',!await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth));
  // damaged storage
  await p.evaluate(()=>localStorage['pumpquest:data']='{oops');await p.reload();ok('damaged storage handled',(await p.textContent('main')).includes("couldn't be read")&&await p.evaluate(()=>localStorage['pumpquest:unreadable'])==='{oops');
  console.log('errors:',errs);await b.close();srv.close();

@@ -14,7 +14,8 @@ const BEST_XP=30, BEAT_XP=5, REST_XP=10;
 const GOAL=3;           /* workout days per week */
 const HIT=10, WEAK=5, CRIT=10, FOE_WORKOUTS=2.6, FOE_DAY=.45;
 const BODY=75;          /* stand-in for bodyweight, so pull ups can be compared with weighted pull ups */
-const xpAt=(l,scale)=>Math.round(26*scale*Math.pow(l-1,1.6));
+const table={}; /* worked out once: every replay asks for these thousands of times */
+const xpAt=(l,scale)=>(table[scale]||=Array.from({length:101},(_,i)=>i?Math.round(26*scale*Math.pow(i-1,1.6)):0))[l];
 
 const NAMES={shoulders:'Shoulders',chest:'Chest',back:'Back',arms:'Arms',other:'Other'};
 const RANKS=[[1,'Sofa Squire'],[3,'Keeper of the Induction Leaflet'],[6,'Lifter of Light Things'],[10,'Apprentice of the Rack'],[15,'Plate Pilgrim'],[20,'Journeyman of Iron'],[30,'Knight of the Third Set'],[40,'Warden of the Weights'],[50,'Baron of the Barbell'],[65,'Champion of the Long Rest'],[80,'High Lord of Iron'],[99,'Legend, Apparently']];
@@ -246,7 +247,7 @@ function state(db,now=Date.now(),opt={}){
 function foe(db,now=Date.now()){
   const g=replay(list(db,true),now),w=g.week,f=w.foe,today=w.days.get(dayOf(db.active?db.active.start:now));
   const guard=!f.beaten&&!!today&&today.damage>=Math.ceil(f.max*FOE_DAY);
-  return {...f,guard,text:f.beaten?'Beaten. A new boss arrives on Monday.':guard?'Out of reach for today. Rest, then come back.':`Weak to ${f.weak}. It takes three separate days to beat.`};
+  return {...f,guard,text:f.beaten?'Beaten. A new boss arrives on Monday.':guard?'Out of reach for today. Rest, then come back.':`${NAMES[f.weak]} exercises hit it hardest. It takes three separate days to beat.`};
 }
 const quests=(db,now=Date.now())=>{const w=replay(list(db,true),now).week;return w.quests.map(([id,text,of,fn])=>{const n=Math.min(of,fn(w));return {id,text,n,of,done:n>=of}})};
 const loot=db=>{const g=replay(db.workouts);return LOOT.map((l,i)=>({...l,got:g.loot[i]||null}))};

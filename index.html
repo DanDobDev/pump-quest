@@ -30,7 +30,7 @@
 /* ---------- constants ---------- */
 const KEY='pumpquest:data', KEY_UNDO='pumpquest:before-restore', KEY_BROKEN='pumpquest:unreadable';
 const MUSCLES={shoulders:['Shoulders','#5BA3D9'],chest:['Chest','#D9543F'],back:['Back','#A283D6'],arms:['Arms','#E09A24'],other:['Other','#A09480']};
-const LOADS={total:'Total weight (barbell, machine, cable)',hand:'Weight in each hand (dumbbells)',body:'Bodyweight (log added kg)'};
+const LOADS={total:'Total (barbell, machine, cable)',hand:'Weight in each hand (dumbbells)',body:'Bodyweight (log added kg)'};
 const STEPS=[0.5,1,1.25,2,2.5,5,10];
 const LINES=['Logged. The iron noticed.','Gravity would like a word.','That weight had plans. Cancelled.','Another one in the books.','Smooth. Suspiciously smooth.','Science confirmed: it moved.','Clipboard guy approves.','Rest now. Brag later.','Tiny tick, mighty effort.','The weight blinked first.'];
 const MLINES={shoulders:'Shoulders have entered the chat.',arms:'Your sleeves are nervous.',chest:'Shirt buttons on high alert.',back:'Doorways, consider yourselves warned.'};
@@ -79,7 +79,7 @@ function clean(d){
   const objs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object');
   const wk=(w,live)=>{
     const start=time(w.start);if(!start)return null;
-    const exercises=objs(w.exercises).map(e=>({...base(e),sets:objs(e.sets).slice(0,30).map(s=>({w:num(s.w,999,live?null:0),r:Math.round(num(s.r,999,live?10:0)),warm:!!s.warm,t:time(s.t)})).filter(s=>live||s.t)})).filter(e=>e.sets.length);
+    const exercises=objs(w.exercises).map(e=>({...base(e),sets:objs(e.sets).slice(0,200).map(s=>({w:num(s.w,999,live?null:0),r:Math.round(num(s.r,999,live?10:0)),warm:!!s.warm,t:time(s.t)})).filter(s=>live||s.t)})).filter(e=>e.sets.length);
     if(!live&&!exercises.length)return null;
     return {id:str(w.id,40,uid()),start,end:live?null:Math.max(start,time(w.end)||start),savedAt:live?null:time(w.savedAt)||time(w.end)||start,name:str(w.name,40,'Workout'),exercises};
   };
@@ -113,7 +113,7 @@ function lastWorking(e,si){
   return l[e.sets.slice(0,si).filter(s=>!s.warm).length]||null;
 }
 function liveExercise(p){
-  const last=lastSets(p.id,p.load)||[],warm=last.filter(s=>s.warm),work=last.filter(s=>!s.warm);
+  const last=lastSets(p.id,p.load)||[],warm=last.filter(s=>s.warm).slice(0,10),work=last.filter(s=>!s.warm);
   const blank={w:p.load==='body'?0:null,r:p.reps};
   const sets=warm.map(s=>({w:s.w,r:s.r,warm:true,t:null}));
   for(let i=0;i<p.sets;i++){const s=work[i]||work[work.length-1]||blank;sets.push({w:s.w,r:s.r,warm:false,t:null})}
@@ -137,7 +137,7 @@ function barbell(sets,color,opt={}){
   sets.forEach((s,i)=>{
     const h=(s.warm?.55:1)*(H-6)*(1-.28*i/n),x=118-(i+1)*(pw+gap)+gap,y=c-h/2,col=s.color||color;
     const on=!!s.t,cls=on&&(opt.load||opt.fresh===i),st=opt.load?` style="--d:${(k++)*(1.1/Math.max(done,1))}s"`:'';
-    const a=on?`fill="${col}"${pw>6?' stroke="#17110B" stroke-width="2"':''}`:`fill="#241D15" stroke="#6B5D49" stroke-width="1.5"`;
+    const a=on?`fill="${col}"${pw>6?' stroke="#17110B" stroke-width="2"':''}`:`fill="#241D15" stroke="#A09480" stroke-width="1.5"`;
     o+=`<rect class="plate${cls?' slideL':''}"${st} x="${x}" y="${y}" width="${pw}" height="${h}" ${a}/><rect class="plate${cls?' slideR':''}"${st} x="${W-x-pw}" y="${y}" width="${pw}" height="${h}" ${a}/>`;
   });
   if(done===sets.length&&sets.length){const x=118-n*(pw+gap)-7;o+=`<rect x="${x}" y="${c-8}" width="7" height="16" fill="#FFCF3F" stroke="#17110B" stroke-width="2"/><rect x="${W-x-7}" y="${c-8}" width="7" height="16" fill="#FFCF3F" stroke="#17110B" stroke-width="2"/>`}
@@ -154,6 +154,8 @@ const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
    game.js works out XP, foes and rewards; hero.js draws the character; art.js draws everything else.
    All of it goes through here, so if any of it ever fails the logger still works. */
 const game=(fn,...a)=>{try{return window.PQGame?.[fn](...a)??null}catch(e){console.warn('game',fn,e);return null}};
+/* a workout that runs past midnight on Sunday keeps fighting the foe it started on */
+const foeNow=()=>game('foe',db,db.active?.start);
 const growth=ws=>{try{return Hero.growth(ws)}catch{return null}};
 const ALIAS={campfire:'flame',book:'history'};
 const icon=(n,c='')=>`<span class="ic ${c} i-${Object.hasOwn(PQArt.ICONS,n)?n:ALIAS[n]||'medal'}"></span>`;
@@ -178,12 +180,13 @@ function fx(cls,html,x,y,ms){
   if(x!=null){d.style.left=x+'px';d.style.top=y+'px'}
   $('#fx').append(d);setTimeout(()=>d.remove(),ms);
 }
-const fanfareQ=[];let fanfareOn=false;
+let fanfareQ=[],fanfareT=0;
 function fanfare(ic,title,text){
-  fanfareQ.push([ic,title,text]);if(fanfareOn)return;
-  const next=()=>{const f=fanfareQ.shift();if(!f)return fanfareOn=false;fanfareOn=true;
-    fx('fanfare',icon(f[0],'l')+`<div><b>${esc(f[1])}</b><span class="small">${esc(f[2]||'')}</span></div>`,null,null,3200);setTimeout(next,3250)};next();
+  fanfareQ=[...fanfareQ,[ic,title,text]].slice(-2);if(fanfareT)return;
+  const next=()=>{const f=fanfareQ.shift();fanfareT=0;if(!f)return;
+    fx('fanfare',icon(f[0],'l')+`<div><b>${esc(f[1])}</b><span class="small">${esc(f[2]||'')}</span></div>`,null,null,3200);fanfareT=setTimeout(next,3250)};next();
 }
+function clearFx(){clearTimeout(fanfareT);fanfareT=0;fanfareQ=[];$('#fx').replaceChildren()}
 function rewards(r,at){
   if(!r)return;
   if(r.xp)fx('drop',icon(r.skill||'star','')+'+'+big(r.xp)+' XP',at.x,at.y,1500);
@@ -191,13 +194,13 @@ function rewards(r,at){
     const t=$('.top');if(t){t.classList.remove('hit');void t.offsetWidth;t.classList.add('hit')}}
   if(r.pb)fanfare('crown','New personal best!',r.pb.text);
   if(r.levelUp)fanfare(r.skill||'star','Level up!',r.levelUp.text);
-  if(r.foe?.damage&&r.foe.beaten)fanfare('sword','Foe defeated!',game('foe',db)?.name);
+  if(r.foe?.damage&&r.foe.beaten)fanfare('sword','Foe defeated!',foeNow()?.name);
 }
 
-const TABS={home:['Camp','camp'],hero:['Hero','hero'],quests:['Quests','quests'],plan:['Workout','plan'],history:['Log','history']};
+const TABS={home:['Camp','camp'],hero:['Hero','hero'],quests:['Quests','quests'],plan:['Plan','plan'],history:['Log','history']};
 function render(scroll){
   const v=ui.view,a=$('#app');
-  if(v!==ui.drawn){ui.drawn=v;fanfareQ.length=0;$('#fx').replaceChildren()} /* no leftover fanfares on the next screen */
+  if(v!==ui.drawn){ui.drawn=v;clearFx()} /* no leftover fanfares on the next screen */
   a.className=v==='workout'||v==='done'?'wide':'';
   a.innerHTML=(({home,hero,quests,plan,history,workout,done})[v])();
   $('#nav').hidden=!(v in TABS);
@@ -218,18 +221,18 @@ function home(){
   if(ui.update)h+=`<div class="note row"><span class="grow">A new version is ready.</span><button class="btn" style="width:auto" data-a="update">Update</button></div>`;
   if(ui.broken)h+=`<div class="note warn"><b>Your saved data couldn't be read.</b><p class="small">A copy has been kept on this phone. Restore your latest backup below.</p></div>`;
   if(saveFailed)h+=`<div class="note warn"><b>Saving isn't working.</b><p class="small">Turn off Private Browsing, or free up storage on your phone.</p></div>`;
-  const g=game('state',db),foe=game('foe',db);
+  const g=game('state',db),foe=foeNow();
   h+=`<h1 class="logo">Pump Quest</h1><div class="camp" style="background-image:url(${PQArt.scene()})"><div class="fire"></div><div class="hero" data-h="280"></div>`;
-  if(g)h+=`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div><div class="plaque r">${icon('flame','s')}<span><b>${g.streak.weeks}</b> ${g.streak.weeks===1?'week':'weeks'}</span></div>`;
+  if(g)h+=`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div><div class="plaque r">${icon('flame','s')}<span>${g.streak.weeks?`<b>${g.streak.weeks}</b> ${g.streak.weeks===1?'week':'weeks'}`:'New streak'}</span></div>`;
   h+='</div>';
-  if(g)h+=`<div class="card"><div class="row" style="margin-bottom:7px"><h3 class="grow">${esc(g.rank)}</h3><span class="num muted">${g.streak.done} of ${g.streak.goal} this week</span></div>${meter(g.pct,1,{text:g.need?big(g.into)+' / '+big(g.need)+' XP':'Top level'})}</div>`;
   if(act){const t=totals(act);h+=`<div class="card stack"><p>Workout in progress: <b>${t.ticked} of ${t.planned} sets</b> done.</p><button class="btn go big" data-a="resume">Resume workout</button></div>`}
   else{
     h+=`<div class="card stack"><div class="row">${icon('plan','l')}<div class="grow"><h2 style="overflow-wrap:anywhere">${esc(db.plan.name)}</h2><p class="muted small">${plural(db.plan.exercises.length,'exercise')}, ${plural(db.plan.exercises.reduce((n,e)=>n+e.sets,0),'set')}</p></div></div>`;
-    if(db.plan.starter)h+=`<p class="small">First time through, enter your weights as you go. After that, every set starts with what you did last time.</p>`;
     h+=db.plan.exercises.length?`<button class="btn go big" data-a="start">Start workout</button>`:`<button class="btn go big" data-a="go" data-v="plan">Add exercises</button>`;
+    if(!db.workouts.length)h+=`<p>${foe?`<b>${esc(foe.name)} has taken over the gym.</b> `:''}Every set you tick lands a hit and grows your hero.</p><p class="small muted">Enter your weights as you go. Next time, every set starts with what you did last.</p>`;
     h+='</div>';
   }
+  if(g)h+=`<div class="card"><div class="row" style="margin-bottom:7px"><h3 class="grow">${esc(g.rank)}</h3><span class="num muted">${g.streak.done} of ${g.streak.goal} this week</span></div>${meter(g.pct,1,{text:g.need?big(g.into)+' / '+big(g.need)+' XP':'Top level'})}</div>`;
   if(foe)h+=`<button class="card row" style="width:100%;text-align:left" data-a="go" data-v="quests">${foePic(foe,64)}<div class="grow"><h3>${esc(foe.name)}</h3><p class="small muted" style="margin:2px 0 6px">${esc(foe.beaten?'Defeated. A new foe arrives next week.':foe.text||foe.line)}</p>${meter(foe.hp,foe.max,{cls:'hp',text:foe.beaten?'Defeated':big(foe.hp)+' / '+big(foe.max)})}</div></button>`;
   if(last){const t=totals(last);h+=`<div class="card stack"><div class="row"><h3 class="grow">Last workout</h3><span class="muted">${daysAgo(last.start)}</span></div>${barbell(allSets(last),'')}<p class="muted">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></div>`}
   h+=`<div class="card stack"><div class="row">${icon('disk')}<h3>Backup</h3></div><p class="${un>=3?'':'muted'} small">${!db.workouts.length?'Your workouts are stored only on this phone. Once you have logged one, save a backup file here.':(db.lastBackup?'Last backed up '+daysAgo(db.lastBackup)+'. ':'Never backed up. ')+(un?plural(un,'workout')+' would be lost if this phone went missing.':'Every finished workout is backed up.')+(act?' Back up again after finishing the one in progress.':'')}</p>
@@ -264,10 +267,13 @@ function history(){
   return h+'</div>';
 }
 
+const foeBar=f=>meter(f.hp,f.max,{cls:'hp',text:f.beaten?'Defeated':f.guard?'Guarding':big(f.hp)+' / '+big(f.max)});
+/* after changing a set that was already ticked: refresh the foe without closing the keyboard */
+let foeT;const foeLater=()=>{clearTimeout(foeT);foeT=setTimeout(()=>{const f=$('#foehp')&&db.active&&foeNow();if(f)$('#foehp').innerHTML=foeBar(f)},400)};
 function workout(){
   const w=db.active,t=totals(w);
-  const foe=game('foe',db);
-  let h=`<div class="top"><button class="back" data-a="go" data-v="home" aria-label="Back to camp">‹</button>${foe?foePic(foe,56):''}<div class="grow">${foe?`<div class="who">${esc(foe.name)}</div>${meter(foe.hp,foe.max,{cls:'hp',text:foe.beaten?'Defeated':foe.guard?'Guarding':big(foe.hp)+' / '+big(foe.max)})}`:''}</div><div class="clk" id="clock">${clock()}</div></div><div class="stack">`;
+  const foe=foeNow();
+  let h=`<div class="top"><button class="back" data-a="go" data-v="home" aria-label="Back to camp">‹</button>${foe?foePic(foe,56):''}<div class="grow">${foe?`<div class="who">${esc(foe.name)}</div><div id="foehp">${foeBar(foe)}</div>`:''}</div><div class="clk" id="clock">${clock()}</div></div><div class="stack">`;
   w.exercises.forEach((e,ei)=>{
     const open=ei===ui.ei,d=e.sets.filter(s=>s.t).length,col=MUSCLES[e.muscle][1];
     h+=`<section class="ex"><button class="exhead" data-a="ex" data-i="${ei}" aria-expanded="${open}"><div class="row">${icon(e.muscle,'s')}<h3 class="grow">${esc(e.name)}</h3><span class="num ${d===e.sets.length?'':'muted'}" style="${d===e.sets.length?'color:var(--good)':''}">${d}/${e.sets.length}</span></div>${barbell(e.sets,col,{h:open?48:32,fresh:ui.fresh&&ui.fresh[0]===ei?ui.fresh[1]:-1})}</button>`;
@@ -283,7 +289,7 @@ function workout(){
 }
 function curSet(e,s,si){
   const l=lastWorking(e,si),unit=e.load==='hand'?'kg each':e.load==='body'?'kg added':'kg';
-  return `<div class="cur"><div class="meta"><span><b>Set ${si+1}</b>${s.t?' (done)':''}${l?` &nbsp;Last: ${setText(l,e.load)}`:''}</span><button class="tag" style="min-height:36px;${s.warm?'color:#17110B;background:var(--gold)':''}" data-a="warm" aria-pressed="${s.warm}">Warm-up</button></div>
+  return `<div class="cur"><h3 class="curname">${esc(e.name)}</h3><div class="meta"><span><b>Set ${si+1}</b>${s.t?' (done)':''}${l?` &nbsp;Last: ${setText(l,e.load)}`:''}</span><button class="tag" style="min-height:44px;min-width:92px;${s.warm?'color:#17110B;background:var(--gold)':''}" data-a="warm" aria-pressed="${s.warm}">Warm-up</button></div>
   <div class="step"><button data-hold="w" data-d="-1" aria-label="Less weight">−</button><div class="field"><input id="fw" inputmode="decimal" autocomplete="off" maxlength="6" aria-label="Weight in ${unit}" value="${s.w==null?'':kg(s.w)}" placeholder="0"><span>${unit}</span></div><button data-hold="w" data-d="1" aria-label="More weight">+</button></div>
   <div class="step"><button data-hold="r" data-d="-1" aria-label="Fewer reps">−</button><div class="field"><input id="fr" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Reps" value="${s.r}"><span>reps</span></div><button data-hold="r" data-d="1" aria-label="More reps">+</button></div>
   <button class="btn tickbig ${s.t?'':'go'}" data-a="tick" data-i="${si}">${s.t?'Untick set':CK+'Set done'}</button></div>`;
@@ -296,7 +302,7 @@ function done(){
   if(th){const n=+(t.vol/th[0]).toFixed(1);fun=`That's about ${n===1?'one '+th[1]:n+' '+th[2]}. Put it back where you found it.`}
   const g=game('summary',db,w.id),arr=x=>Array.isArray(x)?x:[];let h=`<div class="stack"><div class="card paper stack" style="padding:18px 16px"><h1>${esc(ui.head)}</h1>`;
   h+=`<div class="row" style="align-items:flex-end"><div class="hero" data-h="200" style="width:150px;height:200px;flex:none"></div><div class="grow stack">`;
-  if(g)h+=`<div><div class="num" style="font-size:46px;color:var(--gold)">+${big(g.xp)} XP</div>${g.levelTo>g.levelFrom?`<b>Level ${g.levelFrom} to ${g.levelTo}!</b>`:`<span class="muted">Level ${g.levelTo}</span>`}</div>`;
+  if(g)h+=`<div><div class="num xpwon">+${big(g.xp)} XP</div>${g.levelTo>g.levelFrom?`<b>Level ${g.levelFrom} to ${g.levelTo}!</b>`:`<span class="muted">Level ${g.levelTo}</span>`}</div>`;
   h+=`<p class="small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${mins(w.end-w.start)}<br><b>${big(t.vol)} kg lifted</b></p></div></div>${fun?`<p>${fun}</p>`:''}`;
   const grew=(()=>{try{const b=growth(db.workouts.filter(x=>x!==w)),n=growth(db.workouts);return Hero.changes(b,n).map(m=>MUSCLES[m][0]+' grew to size '+n[m].stage+'.')}catch{return[]}})();
   const said=[...(g?.rankUp?['New rank: '+g.rank+'.']:[]),...grew,...arr(g?.lines)];
@@ -305,7 +311,7 @@ function done(){
   h+=`${t.warm?`<p class="muted small">${plural(t.warm,'warm-up set')} saved but not counted.</p>`:''}${t.body?'<p class="muted small">Total kg leaves out your own bodyweight.</p>':''}</div>`;
   const won=g?[...arr(g.pbs).map(x=>['crown','Personal best',x.text]),...arr(g.badges).map(x=>['medal',x.name,x.desc||x.text]),...arr(g.loot).map(x=>[lootIcon(x),x.name,x.text]),...arr(g.quests).map(x=>['quests','Quest done',x.text])]:[];
   if(won.length)h+=`<div class="card loots"><h2>Rewards</h2>${won.map(([i,a,b])=>`<div class="row">${icon(i)}<div class="grow"><b>${esc(a)}</b><p class="small muted">${esc(b)}</p></div></div>`).join('')}</div>`;
-  return h+`<button class="btn go big" data-a="go" data-v="home">Done</button><button class="btn" data-a="backup">Back up${unbacked()?' ('+unbacked()+' not saved elsewhere)':''}</button></div>`;
+  return h+`<button class="btn go big" data-a="go" data-v="home">Done</button><button class="btn" data-a="backup">Back up${unbacked()?' '+plural(unbacked(),'workout'):''}</button></div>`;
 }
 
 /* ---------- hero and quests ---------- */
@@ -319,7 +325,7 @@ function hero(){
   return h+shelf('badge','Badges',g?.badges||[],x=>x.icon==='chest'?'loot':x.icon)+shelf('loot','Loot',loot,lootIcon)+'</div>';
 }
 function quests(){
-  const f=game('foe',db),q=game('quests',db)||[],m=game('map',db);let h=`<div class="stack">${heading('quests','Quests')}`;
+  const f=foeNow(),q=game('quests',db,db.active?.start)||[],m=game('map',db);let h=`<div class="stack">${heading('quests','Quests')}`;
   if(f)h+=`<div class="card"><p class="muted small">Foe of the week</p><div class="row">${foePic(f,128)}<div class="grow"><h2>${esc(f.name)}</h2><p class="small" style="margin:4px 0">${esc(f.line)}</p></div></div>${meter(f.hp,f.max,{cls:'hp',text:f.beaten?'Defeated':big(f.hp)+' / '+big(f.max)})}<p class="small row" style="margin-top:10px">${!f.beaten&&!f.guard&&MUSCLES[f.weak]?icon(f.weak):''}<span>${esc(f.text||'')}</span></p></div>`;
   if(q.length)h+=`<div class="card paper"><h2 style="margin-bottom:12px">This week's quests</h2>${q.map(x=>`<div class="quest">${icon(x.done?'star':'quests')}<div class="grow"><p style="margin-bottom:5px${x.done?';text-decoration:line-through':''}">${esc(x.text)}</p>${meter(x.n,x.of,{text:x.done?'Done':big(x.n)+' / '+big(x.of)})}</div></div>`).join('')}</div>`;
   if(m)h+=`<div class="card paper"><div class="row" style="margin-bottom:12px">${icon('map')}<h2>The road</h2></div><ol class="trail">${m.places.map((x,i)=>`<li>${icon(x.reached?(i===m.places.filter(p=>p.reached).length-1?'hero':'shield'):'lock',x.reached?'':'off')}<div><b>${esc(x.name)}</b><p class="small muted">${esc(x.line)}</p></div></li>`).join('')}</ol></div>`;
@@ -328,9 +334,9 @@ function quests(){
 }
 
 /* ---------- sheets and toasts ---------- */
-let modalDone=null,back=null,sheetAt=0;
+let modalDone=null,back=null,sheetAt=-1e4;
 function sheet(html,onAct){
-  sheetAt=Date.now();back=document.activeElement;$('#modal').innerHTML=`<div class="veil"><div class="sheet paper stack" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;modalDone=onAct;$('.sheet').focus({preventScroll:true});
+  sheetAt=performance.now();back=document.activeElement;$('#modal').innerHTML=`<div class="veil"><div class="sheet paper stack" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;modalDone=onAct;$('.sheet').focus({preventScroll:true});
 }
 function closeSheet(){$('#modal').innerHTML='';modalDone=null;if(back&&back.isConnected)back.focus({preventScroll:true})}
 function ask(title,text,yes,fn,bad=true,extra=''){
@@ -389,9 +395,9 @@ function nextOpen(ei=0,si=-1){
 }
 function tick(si){
   /* After a tick the next set slides under your thumb, so ignore a double tap */
-  if(Date.now()-(ui.tickAt||0)<600)return;
-  const e=curEx(),s=e.sets[si];ui.tickAt=Date.now();
-  if(s.t){s.t=null;ui.si=si;save();return render()}
+  if(performance.now()-(ui.tickAt??-1e4)<600)return; /* not the wall clock: that can jump backwards */
+  const e=curEx(),s=e.sets[si];ui.tickAt=performance.now();
+  if(s.t){s.t=null;ui.si=si;clearFx();save();return render()}
   if(s.w==null||!s.r){
     const f=s.w==null?'#fw':'#fr';if(ui.si!==si){ui.si=si;render()}
     $(f).focus();return toast(s.w==null?'Enter the weight first. Use 0 for none.':'Enter at least 1 rep.');
@@ -410,7 +416,7 @@ function tick(si){
   setTimeout(()=>{if(s.t&&db.active?.exercises[ei]===e&&e.sets[si]===s)rewards(game('setReward',db,ei,si),at)},30);
   const beat=l&&((s.w>l.w&&s.r>=l.r)||(s.w===l.w&&s.r>l.r));
   toast(beat?'Up on last time. Nice.':e.sets.every(x=>x.t)&&MLINES[e.muscle]?MLINES[e.muscle]:pick(LINES),'Undo',()=>{
-    if(!db.active||db.active.exercises[ei]!==e)return;s.t=null;unfill();ui.tickAt=0;ui.ei=ei;ui.si=e.sets.indexOf(s);save();render('cur')});
+    if(!db.active||db.active.exercises[ei]!==e)return;s.t=null;clearFx();unfill();ui.tickAt=-1e4;ui.ei=ei;ui.si=e.sets.indexOf(s);save();render('cur')});
 }
 /* Updating the plan only ever adds. Skipping something today never deletes it. */
 function planChanged(){
@@ -534,7 +540,7 @@ function discard(){$('#toast').classList.remove('on');db.active=null;save();ui.v
 function $$ex(i){document.querySelectorAll('.ex')[i]?.scrollIntoView({block:'nearest'})}
 
 document.addEventListener('click',ev=>{
-  const m=ev.target.closest('[data-m]');if(m)return Date.now()-sheetAt<450?0:modalDone?.(m.dataset.m); /* the second half of a double tap must not answer a sheet */
+  const m=ev.target.closest('[data-m]');if(m)return performance.now()-sheetAt<450?0:modalDone?.(m.dataset.m); /* the second half of a double tap must not answer a sheet */
   const b=ev.target.closest('[data-a]');if(b&&!b.disabled)acts[b.dataset.a](b.dataset);
 });
 document.addEventListener('submit',e=>e.preventDefault());
@@ -547,7 +553,7 @@ let holdT;
 function bump(b){
   const s=cur(),e=curEx();if(!s)return;const d=+b.dataset.d;s.auto=false;
   if(b.dataset.hold==='w')s.w=clamp(Math.round(((s.w||0)+d*e.step)*100)/100,0,999);else s.r=clamp(s.r+d,1,999);
-  save();const f=b.dataset.hold==='w'?$('#fw'):$('#fr');if(f)f.value=b.dataset.hold==='w'?kg(s.w):s.r;
+  save();if(s.t)foeLater();const f=b.dataset.hold==='w'?$('#fw'):$('#fr');if(f)f.value=b.dataset.hold==='w'?kg(s.w):s.r;
 }
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-hold]');if(!b||e.button)return;
   clearTimeout(holdT);let n=0;const rep=()=>{n++;bump(b);b.held=true;holdT=setTimeout(rep,n>10?60:130)};b.held=false;holdT=setTimeout(rep,450)});
@@ -562,6 +568,7 @@ document.addEventListener('input',e=>{
   /* a ticked set keeps its last good number while you retype */
   if(e.target.id==='fw'){s.w=empty?(s.t?s.w:null):parseNum(v,999)??s.w;save()}
   if(e.target.id==='fr'){const n=empty?0:parseNum(v,999,true)??s.r;s.r=s.t&&!n?s.r:n;save()}
+  if(s.t)foeLater();
 });
 document.addEventListener('focusin',e=>{if(e.target.id==='fw'||e.target.id==='fr')setTimeout(()=>e.target.select?.(),0)});
 document.addEventListener('focusout',e=>{const s=db.active&&cur();if(!s)return;
@@ -576,7 +583,7 @@ async function wake(){
   if(want&&!lock&&navigator.wakeLock){lock='asking';try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);if(ui.view!=='workout'){lock.release()}}catch{lock=null}}
   else if(!want&&lock?.release){lock.release();lock=null}
 }
-document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible'){reg?.update().catch(()=>{});if(ui.view==='home')render();if(ui.view==='workout')stale()}});
+document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible'){reg?.update().catch(()=>{});if(ui.view in TABS&&!modalDone)render();if(ui.view==='workout')stale()}});
 setInterval(()=>{const c=$('#clock');if(c&&db.active)c.innerHTML=clock()},15000);
 
 /* ---------- offline copy and updates ---------- */
