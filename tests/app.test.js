@@ -69,6 +69,14 @@ let p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message)
  await p.evaluate(()=>{window.keep=[PQGame,Hero.mount,Hero.growth];const no=()=>{throw Error('test')};window.PQGame=new Proxy({},{get:()=>no});Hero.mount=no;Hero.growth=no;ui.tickAt=-1e4});
  await a('start').click();await p.locator('.tickbig').click();ok('logs even if game code fails',(await data()).active.exercises[0].sets[0].t>0);
  await a('finish').click();await p.locator('[data-m=yes]').click();ok('finishes even if game code fails',(await data()).workouts.length===2&&!(await data()).active&&await a('go').count()===1);
+ // extra features: a good one works and saves, a broken one is skipped
+ await p.reload();await p.evaluate(()=>{const no=()=>{throw Error('test')};
+  PQ.add({id:'bad',slots:{camp:no,hero:no,quests:no,plan:no,log:no,done:no},replace:{history:no},pages:{main:no},acts:{x:no},mount:no,heroOptions:no,clean:no});
+  PQ.add({id:'good',slots:{camp:c=>`<button data-a="good.up" data-by="2">n${c.store.n||0}</button><button data-a="page" data-p="good.main" data-arg="7">open</button>`},pages:{main:(c,a)=>`<p>page ${a}</p>`},acts:{up:(d,c)=>{c.save({n:(c.store.n||0)+ +d.by});c.render()}}})});
+ for(const v of ['hero','quests','plan','history','home'])await p.locator(`nav [data-v=${v}]`).click();
+ await p.locator('[data-a="good.up"]').click();ok('extra feature saves its own data',(await data()).extra.good.n===2&&(await p.textContent('main')).includes('n2'));
+ await p.locator('[data-p="good.main"]').click();ok('extra page opens',(await p.textContent('main')).includes('page 7'));await a('go').click();
+ await p.reload();ok('data of an unloaded feature is kept',await p.evaluate(()=>{save();return JSON.parse(localStorage['pumpquest:data']).extra.good.n})===2);
  // QA round 2
  await p.reload();await p.evaluate(()=>{const e=db.workouts[0].exercises[0],s=e.sets[0];e.sets=Array.from({length:32},()=>({...s}));save()});await p.reload();ok('more than 30 logged sets survive reopening',(await p.evaluate(()=>db.workouts[0].exercises[0].sets.length))===32);
  await a('start').click();await p.evaluate(()=>{const n=Date.now;Date.now=()=>n()-36e5});await p.fill('#fw','99');await p.locator('.tickbig').click();await p.waitForTimeout(100);
