@@ -1,0 +1,20 @@
+/* Extra features plug in here, each from its own file, so none of them can break the logger.
+
+   PQ.add({
+     id: 'charts',                       // short and unique; also the name of its saved data
+     slots: {camp(ctx){return html}},    // extra HTML for a screen. Slots: camp, hero, heroEnd, quests, plan, log, done,
+                                        // lootItem(ctx, item) under a tapped loot item, rest(ctx) under the open exercise while logging
+     replace: {history(ctx){...}},       // take over a tab's content; return null to leave it as it is
+     pages: {main(ctx, arg){...}},       // a full screen of its own with a back button: data-a="page" data-p="charts.main" data-arg="..."
+     acts: {pick(data, ctx){...}},       // taps: data-a="charts.pick", other data- values arrive in `data`
+     mount(root, ctx){...},              // after every redraw, for canvases. May return a function that tidies up before the next one
+     heroOptions(ctx){return {gear, look}}, // extra options for Hero.mount
+     clean(saved){return tidy}           // tidy its saved data. It may come from a damaged backup, so trust nothing
+   })
+
+   ctx: db (read only), view, store (its saved data, {} at first), save(newStore), render(), go(view), page('charts.main', arg),
+        toast(text), sheet(html, onTap), closeSheet(), ask(title, text, yes, fn), esc, icon(name), meter(n, of, {text}), MUSCLES
+   Every call is guarded: if a part throws, it is skipped and the app carries on. The rest slot is for one small optional button:
+   nothing may add a tap to logging, cover the current set by itself, or run mount() there. */
+'use strict';
+window.PQ={parts:[],add(p){if(p&&/^[a-z]+$/.test(p.id)&&!this.parts.some(x=>x.id===p.id))this.parts.push(p)}};
