@@ -135,7 +135,7 @@ function tale(db,w,sum){
   const mid=pb?at(PB,n):last!=null&&day-dayNo(last)>=10?at(BACK,n):sets<=5?at(SHORT,n):at(MUSCLE[m]||MUSCLE.other,n);
   const end=foe?.beaten?at(WON,n):foe?.damage?at(FOUGHT,n):at(CALM,n);
   const x={when:when(w.start),ex:low(e.name),Ex:e.name,pb:pb?.text,foe:foe?.name,dmg:foe?.damage};
-  return [at(OPEN,n),at(EX,n),mid,end].map(s=>fill(s,x).replace(/(?<=\w,? )The (?=[A-Z])/g,'the '));
+  return [at(OPEN,n),at(EX,n),mid,end].map(s=>fill(s,x).replace(/(\w,? )The (?=[A-Z])/g,'$1the '));
 }
 const when=t=>{const d=new Date(t),h=d.getHours();return d.toLocaleDateString('en-GB',{weekday:'long'})+' '+(h<5?'night':h<12?'morning':h<18?'afternoon':'evening')};
 
