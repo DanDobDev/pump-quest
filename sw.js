@@ -1,7 +1,7 @@
 /* Keeps a copy of the app on the phone so it opens with no signal.
    When you change any app file, raise the number below so phones fetch the new version. */
-const VERSION = 'pumpquest-1';
-const FILES = ['./', './index.html', './manifest.json', './icon.png'];
+const VERSION = 'pumpquest-2';
+const FILES = ['./', './index.html', './style.css', './art.js', './hero.js', './game.js', './fonts/jersey15.woff2', './manifest.json', './icon.png'];
 
 self.addEventListener('install', e => {
   /* The ?v= part makes sure we never store an old copy from GitHub's own cache */

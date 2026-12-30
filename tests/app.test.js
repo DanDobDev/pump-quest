@@ -1,7 +1,7 @@
 const {chromium,webkit}=require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
 const A=path.join(__dirname,'..'),S=path.join(require('os').tmpdir(),'pump-quest-shots/');fs.mkdirSync(S,{recursive:true});
-const T={html:'text/html',js:'text/javascript',json:'application/json',png:'image/png'};
+const T={html:'text/html',js:'text/javascript',json:'application/json',png:'image/png',css:'text/css',woff2:'font/woff2'};
 const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(!p.startsWith('/gym/')){r.writeHead(404);return r.end()}p=p.slice(5)||'index.html';try{const b=fs.readFileSync(path.join(A,p));r.writeHead(200,{'content-type':T[p.split('.').pop()]});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(8123);
 (async()=>{
  const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
@@ -63,6 +63,12 @@ let p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message)
  await p.reload();ok('stale workout asks',(await p.textContent('.sheet')).includes('Still on this workout'));await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();d=await data();
  ok('stale workout ends at last set',d.workouts[0].end-d.workouts[0].start<36e5&&d.workouts[0].savedAt>d.workouts[0].end);
  await a('go').click();ok('unbacked counted',(await p.textContent('main')).includes('1 workout would be lost'));await a('start').click();ok('no prefill across load types? same type prefilled',await p.inputValue('#fw')==='22.5');
+ // game extras must never get in the way of logging
+ await a('discard').click();await p.locator('[data-m=yes]').click();
+ for(const v of ['hero','quests','plan','history','home']){await p.locator(`nav [data-v=${v}]`).click();ok('opens '+v,await p.locator('main > *').count()>0&&!await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))}
+ await p.evaluate(()=>{window.keep=[PQGame,Hero.mount,Hero.growth];const no=()=>{throw Error('test')};window.PQGame=new Proxy({},{get:()=>no});Hero.mount=no;Hero.growth=no;ui.tickAt=0});
+ await a('start').click();await p.locator('.tickbig').click();ok('logs even if game code fails',(await data()).active.exercises[0].sets[0].t>0);
+ await a('finish').click();await p.locator('[data-m=yes]').click();ok('finishes even if game code fails',(await data()).workouts.length===2&&!(await data()).active&&await a('go').count()===1);
  // damaged storage
  await p.evaluate(()=>localStorage['pumpquest:data']='{oops');await p.reload();ok('damaged storage handled',(await p.textContent('main')).includes("couldn't be read")&&await p.evaluate(()=>localStorage['pumpquest:unreadable'])==='{oops');
  console.log('errors:',errs);await b.close();srv.close();

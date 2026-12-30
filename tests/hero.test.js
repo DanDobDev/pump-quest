@@ -1,0 +1,51 @@
+/* Checks the character: growth rules, then drawing in Chrome.  NODE_PATH=$(npm root -g) node tests/hero.test.js */
+const path=require('path'),FILE=path.join(__dirname,'..','hero.js'),Hero=require(FILE);
+const ok=(n,c)=>{console.log((c?'ok   ':'FAIL ')+n);if(!c)process.exitCode=1};
+const ex=(id,muscle,w,o={})=>({id,muscle,load:o.load||'total',sets:[{w,r:o.r||10,warm:!!o.warm,t:o.t===undefined?1:o.t}]});
+const days=list=>list.map((e,i)=>({start:i+1,exercises:[].concat(e)})),size=(l,m='chest')=>Hero.growth(days(l))[m].size;
+const near=(a,b)=>Math.abs(a-b)<1e-9;
+{
+ const g=Hero.growth([]);ok('starts at stage 1 everywhere',Hero.PARTS.every(m=>g[m].stage===1&&g[m].size===0));
+ ok('copes with no workouts at all',Hero.growth(undefined).arms.stage===1);
+ const one=[ex('a','chest',60)];
+ ok('first workout already grows him, only where trained',size(one)>0&&size(one,'back')===0);
+ ok('warm-ups, unticked sets and unknown muscles never count',size([ex('a','chest',60,{warm:true}),ex('a','chest',60,{t:null}),ex('a','other',60)])===0);
+ ok('more weight grows him more than the same weight',size([ex('a','chest',60),ex('a','chest',65)])>size([ex('a','chest',60),ex('a','chest',60)]));
+ const up=[ex('a','chest',60),ex('a','chest',70)];
+ ok('a light week never shrinks him',size([...up,ex('a','chest',40)])>=size(up));
+ ok('a new exercise never shrinks him',size([...up,ex('b','chest',20)])>=size(up));
+ ok('changing the load type never shrinks him',size([...up,ex('a','chest',20,{load:'hand'})])>=size(up));
+ ok('one mistyped weight is limited',near(size([ex('a','chest',60),ex('a','chest',62.5),ex('a','chest',625)]),size([ex('a','chest',60),ex('a','chest',62.5),ex('a','chest',78.125)])));
+ ok('mistyped low first session is ignored',near(size([ex('a','chest',6),ex('a','chest',60),ex('a','chest',60)]),size([ex('a','chest',60),ex('a','chest',60),ex('a','chest',60)])));
+ ok('mistyped high first session does not freeze him',size([ex('a','chest',225),ex('a','chest',22.5),ex('a','chest',25)])>size([ex('a','chest',60),ex('a','chest',60),ex('a','chest',60)]));
+ ok('bodyweight pull ups grow with reps and added kg',size([ex('a','back',0,{load:'body',r:6}),ex('a','back',5,{load:'body',r:8})],'back')>size([ex('a','back',0,{load:'body',r:6}),ex('a','back',0,{load:'body',r:6})],'back'));
+ const year=Array.from({length:150},(_,i)=>[ex('a','chest',60*(1+.45*i/149)),ex('b','chest',40*(1+.45*i/149))]);
+ const at=n=>Hero.growth(days(year.slice(0,n))).chest.stage;console.log('     steady year, chest stage after 1, 4, 14, 42, 84, 150 workouts:',[1,4,14,42,84,150].map(at).join(', '));
+ ok('a steady year lands near the top, not at it',at(150)>=7&&at(150)<10);
+ const top=Hero.growth(days(Array.from({length:120},(_,i)=>[ex('a','chest',20+i),ex('b','chest',20+i)]))).chest;ok('stops at stage 10',top.stage===10&&top.progress===1&&top.size===1);
+ ok('names the muscles that reached a new stage',Hero.changes(Hero.growth([]),Hero.growth(days(year.slice(0,60)))).join()==='chest');
+}
+(async()=>{
+ const {chromium}=require('playwright'),b=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{});
+ const open=async o=>{const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,...o}),p=await c.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));
+  await p.setContent('<div id="h"></div><div style="height:3000px"></div>');await p.addScriptTag({path:FILE});
+  await p.evaluate(()=>{const f=CanvasRenderingContext2D.prototype.putImageData;window.N=0;CanvasRenderingContext2D.prototype.putImageData=function(...a){N++;return f.apply(this,a)};
+   window.G=v=>Object.fromEntries(Hero.PARTS.map(m=>[m,{size:v,stage:1+Math.floor(v*9)}]));window.pic=()=>document.querySelector('canvas').toDataURL();
+   window.edge=()=>{const c=document.querySelector('canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let y=0;y<c.height*.8;y++)for(const x of [0,1,c.width-2,c.width-1])if(d[(y*c.width+x)*4+3])return true;return false}});return p};
+ const N=p=>p.evaluate(()=>N),wait=(p,t)=>p.waitForTimeout(t);
+ let p=await open();
+ ok('biggest flex fits inside the picture',!await p.evaluate(()=>{Hero.mount(h,{growth:G(1),pose:'flex'});return edge()})&&(await wait(p,900),!await p.evaluate(()=>edge())));
+ const ms=await p.evaluate(()=>{const t=performance.now();for(let i=0;i<30;i++)Hero.mount(h,{growth:G(1)});return(performance.now()-t)/30});console.log('     one drawing takes '+ms.toFixed(1)+' ms here');
+ await wait(p,300);let n=await N(p);await wait(p,1000);n=await N(p)-n;ok('replaced copies stop drawing ('+n+' drawings a second)',n>3&&n<16);
+ await p.evaluate(()=>scrollTo(0,2000));await wait(p,300);n=await N(p);await wait(p,600);ok('stops when scrolled away',await N(p)===n);
+ await p.evaluate(()=>scrollTo(0,0));await wait(p,500);ok('starts again when back',await N(p)>n);
+ const box=await p.locator('canvas').boundingBox(),before=await p.evaluate(()=>pic());
+ await p.mouse.move(box.x+60,box.y+100);await p.mouse.down();await p.mouse.move(box.x+190,box.y+100,{steps:4});await p.mouse.up();await wait(p,200);ok('dragging turns him',await p.evaluate(()=>pic())!==before);
+ ok('vertical swipes still scroll the page',await p.evaluate(()=>getComputedStyle(document.querySelector('canvas')).touchAction)==='pan-y');
+ ok('describes himself for VoiceOver',/Chest stage 10 of 10/.test(await p.getAttribute('canvas','aria-label')));
+ ok('no page errors',!p.errs.length);
+ p=await open({reducedMotion:'reduce'});await p.evaluate(()=>{window.x=Hero.mount(h,{growth:G(.5),before:G(.1)})});n=await N(p);await wait(p,700);ok('Reduce Motion: one still drawing',n===1&&await N(p)===1);
+ await p.locator('canvas').click();await wait(p,300);ok('Reduce Motion: a tap still flexes',await N(p)===2);await wait(p,2000);ok('Reduce Motion: and relaxes',await N(p)===3);
+ p=await open();ok('fails quietly if drawing is unavailable',await p.evaluate(()=>{HTMLCanvasElement.prototype.getContext=()=>null;const x=Hero.mount(h,{growth:G(1)});x.update(G(1));x.flex();x.destroy();return h.children.length===0})&&!p.errs.length);
+ await b.close();
+})().catch(e=>{console.error(e);process.exit(1)});

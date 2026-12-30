@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pump Quest</title>
 <meta name="description" content="A workout logger that lives on your phone.">
-<meta name="theme-color" content="#0E0F12">
+<meta name="theme-color" content="#211A13">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,132 +13,23 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="icon" href="./icon.png">
-<style>
-:root{
-  --bg:#0E0F12; --card:#1A1C22; --raise:#282B34; --line:#343844;
-  --chalk:#F4F1E8; --muted:#A3A6B1; --lime:#C8FF2E; --coral:#FF5C45; --blue:#3DB8FF;
-  --head:"Avenir Next Condensed","Arial Narrow",system-ui,sans-serif;
-  --num:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;
-  --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
-  color-scheme:dark;
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{background:var(--bg);-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--chalk);font:17px/1.4 -apple-system,system-ui,sans-serif;
-  -webkit-user-select:none;user-select:none;touch-action:manipulation;overscroll-behavior-y:none}
-button,input,select{font:inherit;color:inherit;touch-action:manipulation}
-button{border:0;background:none;padding:0;cursor:pointer}
-button:active{filter:brightness(1.25)}
-:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-input,select{-webkit-user-select:text;user-select:text}
-h1,h2,h3,p{margin:0}
-h1,h2,.btn{font-family:var(--head);font-weight:800;text-transform:uppercase;letter-spacing:.01em}
-h1{font-size:44px;line-height:.98}
-h2{font-size:25px;line-height:1.1}
-h3{font-size:18px;line-height:1.25;overflow-wrap:anywhere}
-main{max-width:520px;margin:0 auto;padding:calc(var(--top) + 18px) 12px calc(var(--bot) + 104px)}
-main.wide{padding-bottom:calc(var(--bot) + 32px)}
-.stack>*+*{margin-top:12px}
-.card{background:var(--card);border-radius:18px;padding:16px}
-.muted{color:var(--muted)} .small{font-size:15px}
-.num{font-family:var(--num);font-weight:800;font-variant-numeric:tabular-nums}
-.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border-radius:14px;
-  background:var(--raise);font-size:20px;padding:8px 14px;text-align:center}
-.btn.go{background:var(--lime);color:#11140A}
-.btn.big{min-height:76px;font-size:30px;border-radius:18px}
-.btn.end{background:none;box-shadow:inset 0 0 0 2px var(--coral);color:var(--coral)}
-.btn.bad{background:var(--coral);color:#1D0805}
-.row{display:flex;gap:10px;align-items:center}
-.row>.btn{flex:1}
-.grow{flex:1;min-width:0}
-.link{min-height:44px;padding:0 8px;color:var(--muted);text-decoration:underline;text-underline-offset:4px;font-size:16px}
-.note{border-radius:14px;padding:14px 16px;box-shadow:inset 0 0 0 2px var(--line)}
-.note.warn{box-shadow:inset 0 0 0 2px var(--coral)}
-.bar{display:block;width:100%;height:auto}
-
-nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#14161B;border-top:1px solid var(--line);
-  padding:6px 12px calc(var(--bot) + 6px)}
-nav div{max-width:496px;margin:auto;display:flex;gap:6px}
-nav button{flex:1;white-space:nowrap;min-height:54px;border-radius:12px;color:var(--muted);font:800 17px var(--head);text-transform:uppercase}
-nav button[aria-current=page]{color:var(--chalk);background:var(--raise)}
-
-.top{position:sticky;top:0;z-index:4;margin:calc(-1 * (var(--top) + 18px)) -12px 12px;
-  padding:calc(var(--top) + 8px) 12px 8px;background:var(--bg);border-bottom:1px solid var(--line);
-  display:flex;align-items:center;justify-content:space-between;gap:12px}
-.top button{min-height:44px;min-width:64px;text-align:left;color:var(--muted)}
-
-.ex{background:var(--card);border-radius:18px;overflow:hidden}
-.exhead{display:block;width:100%;text-align:left;padding:14px 16px 12px}
-.exhead .row{justify-content:space-between;margin-bottom:8px}
-.ex .body{padding:0 12px 12px}
-.set{display:flex;align-items:center;width:100%;min-height:56px}
-.set .pick{flex:1;min-height:56px;text-align:left;display:flex;align-items:center;gap:12px;font-size:20px;padding-left:4px}
-.set .n{width:28px;color:var(--muted);font-size:17px}
-.tick{width:56px;height:56px;display:grid;place-items:center;flex:none}
-.tick i{width:36px;height:36px;border-radius:50%;border:3px solid #596070;display:grid;place-items:center}
-.set.done .tick i{background:var(--lime);border-color:var(--lime);color:#11140A}
-.set.done .pick{color:var(--lime)}
-svg.ck{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;display:none}
-.done svg.ck,.tickbig svg.ck{display:block}
-.tag{font:700 13px -apple-system,system-ui,sans-serif;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px;white-space:nowrap}
-
-.cur{background:#22252D;border-radius:16px;padding:10px 12px 12px;margin:4px 0;box-shadow:inset 0 0 0 2px var(--blue)}
-.cur .meta{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;font-size:15px;color:var(--muted)}
-.cur .meta b{color:var(--chalk)}
-.step{display:grid;grid-template-columns:72px 1fr 72px;gap:8px;margin-top:6px}
-.step button{height:60px;border-radius:14px;background:#363B48;font:800 32px var(--num)}
-.field{position:relative}
-.field input{width:100%;height:60px;border:0;border-radius:14px;background:var(--bg);text-align:center;font:800 34px var(--num);
-  font-variant-numeric:tabular-nums;padding:0 44px}
-.field input::placeholder{color:#6C7180}
-.field span{position:absolute;right:10px;top:0;line-height:60px;color:var(--muted);font-size:15px;pointer-events:none}
-@media (max-width:359px){.step{grid-template-columns:60px 1fr 60px}.field input{font-size:26px;padding:0 40px 0 6px!important}}
-.tickbig{width:100%;height:68px;margin-top:10px;border-radius:14px;background:var(--lime);color:#11140A;gap:10px}
-.tickbig svg.ck{width:26px;height:26px}
-.tools{display:flex;justify-content:space-between;flex-wrap:wrap}
-
-.form label{display:block;font-size:15px;color:var(--muted);margin-bottom:4px}
-.form input,.form select{width:100%;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:18px;appearance:none;-webkit-appearance:none}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.mini{width:48px;height:48px;border-radius:12px;background:var(--raise);font-size:20px;flex:none}
-.mini:disabled{opacity:.3}
-
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:20px 12px}
-.stats .num{font-size:44px;line-height:1}
-.hist{width:100%;text-align:left}
-.sets{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px}
-
-.veil{position:fixed;inset:0;background:#000A;z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.sheet{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:22px 16px calc(var(--bot) + 18px)}
-.check{display:flex;gap:12px;align-items:center;min-height:52px}
-.check input{width:28px;height:28px;accent-color:var(--lime);flex:none}
-#toast{position:fixed;z-index:15;left:12px;right:12px;bottom:calc(var(--bot) + 16px);max-width:496px;margin:auto;display:none;
-  align-items:center;justify-content:space-between;gap:12px;background:var(--chalk);color:#15161A;border-radius:14px;padding:8px 8px 8px 16px;min-height:56px;font-weight:600}
-#toast.on{display:flex}
-#toast.nav{bottom:calc(var(--bot) + 80px)}
-#toast button{min-height:44px;padding:0 16px;border-radius:10px;background:#15161A;color:var(--chalk);font-weight:700}
-.plate{transition:none}
-@media (prefers-reduced-motion:no-preference){
-  .slideL{animation:sl .24s cubic-bezier(.2,.9,.3,1.2)}
-  .slideR{animation:sr .24s cubic-bezier(.2,.9,.3,1.2)}
-  .load .slideL{animation:sl .32s cubic-bezier(.2,.9,.3,1.1) backwards;animation-delay:var(--d)}
-  .load .slideR{animation:sr .32s cubic-bezier(.2,.9,.3,1.1) backwards;animation-delay:var(--d)}
-  @keyframes sl{from{transform:translateX(-46px);opacity:0}}
-  @keyframes sr{from{transform:translateX(46px);opacity:0}}
-}
-</style>
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <main id="app"></main>
 <nav id="nav" aria-label="Main"></nav>
 <div id="toast" role="status"></div>
+<div id="fx" aria-hidden="true"></div>
 <div id="modal"></div>
 <input id="file" type="file" hidden>
+<script src="./art.js"></script>
+<script src="./hero.js"></script>
+<script src="./game.js"></script>
 <script>
 'use strict';
 /* ---------- constants ---------- */
 const KEY='pumpquest:data', KEY_UNDO='pumpquest:before-restore', KEY_BROKEN='pumpquest:unreadable';
-const MUSCLES={shoulders:['Shoulders','#3DB8FF'],chest:['Chest','#FF5C45'],back:['Back','#B79BFF'],arms:['Arms','#FFC93D'],other:['Other','#F4F1E8']};
+const MUSCLES={shoulders:['Shoulders','#5BA3D9'],chest:['Chest','#D9543F'],back:['Back','#A283D6'],arms:['Arms','#E09A24'],other:['Other','#A09480']};
 const LOADS={total:'Total weight (barbell, machine, cable)',hand:'Weight in each hand (dumbbells)',body:'Bodyweight (log added kg)'};
 const STEPS=[0.5,1,1.25,2,2.5,5,10];
 const LINES=['Logged. The iron noticed.','Gravity would like a word.','That weight had plans. Cancelled.','Another one in the books.','Smooth. Suspiciously smooth.','Science confirmed: it moved.','Clipboard guy approves.','Rest now. Brag later.','Tiny tick, mighty effort.','The weight blinked first.'];
@@ -239,38 +130,85 @@ function totals(w){
 
 /* ---------- barbell drawing: one plate per set ---------- */
 function barbell(sets,color,opt={}){
-  const n=Math.max(1,sets.length),W=360,H=opt.h||56,c=H/2,max=112,gap=Math.min(3,max/n*.3);
+  const n=Math.max(1,sets.length),W=360,H=opt.h||56,c=H/2,max=112,gap=Math.min(4,max/n*.3);
   const pw=Math.min(16,(max-gap*n)/n),done=sets.filter(s=>s.t).length;
-  let o=`<svg class="bar ${opt.load?'load':''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${done} of ${sets.length} sets done"><rect x="4" y="${c-3}" width="${W-8}" height="6" rx="3" fill="#6C7180"/><rect x="122" y="${c-6}" width="5" height="12" rx="2" fill="#A3A6B1"/><rect x="${W-127}" y="${c-6}" width="5" height="12" rx="2" fill="#A3A6B1"/>`;
+  let o=`<svg class="bar ${opt.load?'load':''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${done} of ${sets.length} sets done"><rect x="3" y="${c-4}" width="${W-6}" height="8" fill="#17110B"/><rect x="5" y="${c-2}" width="${W-10}" height="4" fill="#7B6F5E"/><rect x="5" y="${c-2}" width="${W-10}" height="1.5" fill="#C9BFA8"/><rect x="121" y="${c-7}" width="7" height="14" fill="#A09480" stroke="#17110B" stroke-width="2"/><rect x="${W-128}" y="${c-7}" width="7" height="14" fill="#A09480" stroke="#17110B" stroke-width="2"/>`;
   let k=0;
   sets.forEach((s,i)=>{
     const h=(s.warm?.55:1)*(H-6)*(1-.28*i/n),x=118-(i+1)*(pw+gap)+gap,y=c-h/2,col=s.color||color;
     const on=!!s.t,cls=on&&(opt.load||opt.fresh===i),st=opt.load?` style="--d:${(k++)*(1.1/Math.max(done,1))}s"`:'';
-    const a=on?`fill="${col}"`:`fill="#1A1C22" stroke="#4A4F5E" stroke-width="1.5"`;
-    o+=`<rect class="plate${cls?' slideL':''}"${st} x="${x}" y="${y}" width="${pw}" height="${h}" rx="${Math.min(4,pw/2)}" ${a}/><rect class="plate${cls?' slideR':''}"${st} x="${W-x-pw}" y="${y}" width="${pw}" height="${h}" rx="${Math.min(4,pw/2)}" ${a}/>`;
+    const a=on?`fill="${col}"${pw>6?' stroke="#17110B" stroke-width="2"':''}`:`fill="#241D15" stroke="#6B5D49" stroke-width="1.5"`;
+    o+=`<rect class="plate${cls?' slideL':''}"${st} x="${x}" y="${y}" width="${pw}" height="${h}" ${a}/><rect class="plate${cls?' slideR':''}"${st} x="${W-x-pw}" y="${y}" width="${pw}" height="${h}" ${a}/>`;
   });
-  if(done===sets.length&&sets.length){const x=118-n*(pw+gap)-7;o+=`<rect x="${x}" y="${c-8}" width="7" height="16" rx="2" fill="#C8FF2E"/><rect x="${W-x-7}" y="${c-8}" width="7" height="16" rx="2" fill="#C8FF2E"/>`}
+  if(done===sets.length&&sets.length){const x=118-n*(pw+gap)-7;o+=`<rect x="${x}" y="${c-8}" width="7" height="16" fill="#FFCF3F" stroke="#17110B" stroke-width="2"/><rect x="${W-x-7}" y="${c-8}" width="7" height="16" fill="#FFCF3F" stroke="#17110B" stroke-width="2"/>`}
   return o+'</svg>';
 }
 const allSets=w=>w.exercises.flatMap(e=>e.sets.map(s=>({...s,color:MUSCLES[e.muscle][1]})));
 
 /* ---------- screens ---------- */
-const ui={view:'home',ei:0,si:0,open:null,edit:null,fresh:null,broken:false,update:null,head:''};
+const ui={view:'home',item:null,ei:0,si:0,open:null,edit:null,fresh:null,broken:false,update:null,head:''};
 const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 
+/* ---------- the game around the log ----------
+   game.js works out XP, foes and rewards; hero.js draws the character; art.js draws everything else.
+   All of it goes through here, so if any of it ever fails the logger still works. */
+const game=(fn,...a)=>{try{return window.PQGame?.[fn](...a)??null}catch(e){console.warn('game',fn,e);return null}};
+const growth=ws=>{try{return Hero.growth(ws)}catch{return null}};
+const ALIAS={campfire:'flame',book:'history'};
+const icon=(n,c='')=>`<span class="ic ${c} i-${Object.hasOwn(PQArt.ICONS,n)?n:ALIAS[n]||'medal'}"></span>`;
+const meter=(v,n,o={})=>`<div class="pb ${o.cls||''}" ${o.color?`style="--c:${o.color}"`:''}><i style="width:${n>0?clamp(v/n*100,0,100):100}%"></i>${o.text?`<span>${o.text}</span>`:''}</div>`;
+const foeArt=f=>{const k=Object.keys(PQArt.BUILDS),n=[...String(f.id)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
+  const [b,c]=FOES[f.icon]||FOES[f.id]||[k[n%k.length],n%7];return PQArt.foe(b,c)};
+/* which picture each foe wears: build and colours from art.js */
+const FOES={bench:['ogre',1],helmet:['knight',0],plates:['plates',2],rope:['wyrm',4],scroll:['sage',3],mirror:['wraith',5],drop:['blob',3],moon:['duke',4],mountain:['mesa',6],orb:['orb',4]};
+const foePic=(f,px)=>`<div class="foe ${f.beaten?'off':''}" style="width:${px}px;height:${px}px;background-image:url(${foeArt(f)})"></div>`;
+let heroNow=null;
+function placeHero(){
+  try{heroNow?.destroy()}catch{} heroNow=null;
+  const el=$('.hero');if(!el)return;
+  try{
+    const now=growth(db.workouts),before=ui.view==='done'?growth(db.workouts.filter(w=>w.id!==ui.open)):null;
+    if(now)heroNow=Hero.mount(el,{growth:now,before:ui.seen?null:before,pose:ui.view==='done'?'flex':'idle',height:+el.dataset.h});
+  }catch(e){console.warn('hero',e)}
+}
+/* Rewards that float up after a tick. They sit above the page and ignore taps. */
+function fx(cls,html,x,y,ms){
+  const d=document.createElement('div');d.className=cls;d.innerHTML=html;
+  if(x!=null){d.style.left=x+'px';d.style.top=y+'px'}
+  $('#fx').append(d);setTimeout(()=>d.remove(),ms);
+}
+const fanfareQ=[];let fanfareOn=false;
+function fanfare(ic,title,text){
+  fanfareQ.push([ic,title,text]);if(fanfareOn)return;
+  const next=()=>{const f=fanfareQ.shift();if(!f)return fanfareOn=false;fanfareOn=true;
+    fx('fanfare',icon(f[0],'l')+`<div><b>${esc(f[1])}</b><span class="small">${esc(f[2]||'')}</span></div>`,null,null,3200);setTimeout(next,3250)};next();
+}
+function rewards(r,at){
+  if(!r)return;
+  if(r.xp)fx('drop',icon(r.skill||'star','')+'+'+big(r.xp)+' XP',at.x,at.y,1500);
+  if(r.foe?.damage){const f=$('.top .foe'),b=f?.getBoundingClientRect();if(b)fx('splat'+(r.foe.crit?' crit':''),big(r.foe.damage),b.left+b.width/2,b.top+b.height/2,1000);
+    const t=$('.top');if(t){t.classList.remove('hit');void t.offsetWidth;t.classList.add('hit')}}
+  if(r.pb)fanfare('crown','New personal best!',r.pb.text);
+  if(r.levelUp)fanfare(r.skill||'star','Level up!',r.levelUp.text);
+  if(r.foe?.damage&&r.foe.beaten)fanfare('sword','Foe defeated!',game('foe',db)?.name);
+}
+
+const TABS={home:['Camp','camp'],hero:['Hero','hero'],quests:['Quests','quests'],plan:['Workout','plan'],history:['Log','history']};
 function render(scroll){
   const v=ui.view,a=$('#app');
+  if(v!==ui.drawn){ui.drawn=v;fanfareQ.length=0;$('#fx').replaceChildren()} /* no leftover fanfares on the next screen */
   a.className=v==='workout'||v==='done'?'wide':'';
-  a.innerHTML=(({home,plan,history,workout,done})[v])();
-  const tabs={home:'Train',plan:'My workout',history:'History'};
-  $('#nav').hidden=!(v in tabs);
-  $('#nav').innerHTML='<div>'+Object.entries(tabs).map(([k,t])=>`<button data-a="go" data-v="${k}" ${k===v?'aria-current="page"':''}>${t}</button>`).join('')+'</div>';
-  $('#toast').classList.toggle('nav',v in tabs);
+  a.innerHTML=(({home,hero,quests,plan,history,workout,done})[v])();
+  $('#nav').hidden=!(v in TABS);
+  $('#nav').innerHTML='<div>'+Object.entries(TABS).map(([k,[t,i]])=>`<button data-a="go" data-v="${k}" ${k===v?'aria-current="page"':''}>${icon(i)}${t}</button>`).join('')+'</div>';
+  $('#toast').classList.toggle('nav',v in TABS);
+  placeHero();
   if(scroll==='top')scrollTo(0,0);
   if(scroll==='cur')$('.cur')?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
   ui.fresh=null;wake();
 }
+const heading=(ic,t)=>`<div class="title">${icon(ic,'l')}<h1>${t}</h1></div>`;
 function unbacked(){return db.workouts.filter(w=>!db.lastBackup||w.savedAt>db.lastBackup).length}
 
 function home(){
@@ -280,16 +218,21 @@ function home(){
   if(ui.update)h+=`<div class="note row"><span class="grow">A new version is ready.</span><button class="btn" style="width:auto" data-a="update">Update</button></div>`;
   if(ui.broken)h+=`<div class="note warn"><b>Your saved data couldn't be read.</b><p class="small">A copy has been kept on this phone. Restore your latest backup below.</p></div>`;
   if(saveFailed)h+=`<div class="note warn"><b>Saving isn't working.</b><p class="small">Turn off Private Browsing, or free up storage on your phone.</p></div>`;
-  h+=`<h1 style="padding:14px 4px 6px">Pump<br>Quest</h1>`;
-  if(act){const t=totals(act);h+=`<div class="card stack">${barbell(allSets(act),'')}<p>Workout in progress: <b>${t.ticked} of ${t.planned} sets</b> done.</p><button class="btn go big" data-a="resume">Resume workout</button></div>`}
+  const g=game('state',db),foe=game('foe',db);
+  h+=`<h1 class="logo">Pump Quest</h1><div class="camp" style="background-image:url(${PQArt.scene()})"><div class="fire"></div><div class="hero" data-h="280"></div>`;
+  if(g)h+=`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div><div class="plaque r">${icon('flame','s')}<span><b>${g.streak.weeks}</b> ${g.streak.weeks===1?'week':'weeks'}</span></div>`;
+  h+='</div>';
+  if(g)h+=`<div class="card"><div class="row" style="margin-bottom:7px"><h3 class="grow">${esc(g.rank)}</h3><span class="num muted">${g.streak.done} of ${g.streak.goal} this week</span></div>${meter(g.pct,1,{text:g.need?big(g.into)+' / '+big(g.need)+' XP':'Top level'})}</div>`;
+  if(act){const t=totals(act);h+=`<div class="card stack"><p>Workout in progress: <b>${t.ticked} of ${t.planned} sets</b> done.</p><button class="btn go big" data-a="resume">Resume workout</button></div>`}
   else{
-    h+=`<div class="card stack"><div><h2>${esc(db.plan.name)}</h2><p class="muted">${plural(db.plan.exercises.length,'exercise')}, ${plural(db.plan.exercises.reduce((n,e)=>n+e.sets,0),'set')}</p></div>`;
+    h+=`<div class="card stack"><div class="row">${icon('plan','l')}<div class="grow"><h2 style="overflow-wrap:anywhere">${esc(db.plan.name)}</h2><p class="muted small">${plural(db.plan.exercises.length,'exercise')}, ${plural(db.plan.exercises.reduce((n,e)=>n+e.sets,0),'set')}</p></div></div>`;
     if(db.plan.starter)h+=`<p class="small">First time through, enter your weights as you go. After that, every set starts with what you did last time.</p>`;
     h+=db.plan.exercises.length?`<button class="btn go big" data-a="start">Start workout</button>`:`<button class="btn go big" data-a="go" data-v="plan">Add exercises</button>`;
     h+='</div>';
   }
+  if(foe)h+=`<button class="card row" style="width:100%;text-align:left" data-a="go" data-v="quests">${foePic(foe,64)}<div class="grow"><h3>${esc(foe.name)}</h3><p class="small muted" style="margin:2px 0 6px">${esc(foe.beaten?'Defeated. A new foe arrives next week.':foe.text||foe.line)}</p>${meter(foe.hp,foe.max,{cls:'hp',text:foe.beaten?'Defeated':big(foe.hp)+' / '+big(foe.max)})}</div></button>`;
   if(last){const t=totals(last);h+=`<div class="card stack"><div class="row"><h3 class="grow">Last workout</h3><span class="muted">${daysAgo(last.start)}</span></div>${barbell(allSets(last),'')}<p class="muted">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></div>`}
-  h+=`<div class="card stack"><h3>Backup</h3><p class="${un>=3?'':'muted'} small">${!db.workouts.length?'Your workouts are stored only on this phone. Once you have logged one, save a backup file here.':(db.lastBackup?'Last backed up '+daysAgo(db.lastBackup)+'. ':'Never backed up. ')+(un?plural(un,'workout')+' would be lost if this phone went missing.':'Every finished workout is backed up.')+(act?' Back up again after finishing the one in progress.':'')}</p>
+  h+=`<div class="card stack"><div class="row">${icon('disk')}<h3>Backup</h3></div><p class="${un>=3?'':'muted'} small">${!db.workouts.length?'Your workouts are stored only on this phone. Once you have logged one, save a backup file here.':(db.lastBackup?'Last backed up '+daysAgo(db.lastBackup)+'. ':'Never backed up. ')+(un?plural(un,'workout')+' would be lost if this phone went missing.':'Every finished workout is backed up.')+(act?' Back up again after finishing the one in progress.':'')}</p>
   <div class="row"><button class="btn ${un>=3?'go':''}" data-a="backup">Back up</button><button class="btn" data-a="restore">Restore</button></div>`;
   let undo=false;try{undo=!!localStorage.getItem(KEY_UNDO)}catch{}
   if(undo)h+=`<button class="link" data-a="unrestore">Undo last restore</button>`;
@@ -297,24 +240,24 @@ function home(){
 }
 
 function plan(){
-  const p=db.plan;let h=`<div class="stack"><h1 style="padding:14px 4px 6px">My workout</h1>`;
+  const p=db.plan;let h=`<div class="stack">${heading('plan','My workout')}`;
   if(p.starter)h+=`<div class="note"><b>Your exercises are in.</b><p class="small">Each one starts with 3 sets, which is our guess. Tap an exercise to change it, and check what its weight means: barbell total, each dumbbell, or added to bodyweight.</p><button class="link" style="padding:0" data-a="keep">Got it</button></div>`;
   if(db.active)h+=`<p class="note small">Changes here apply from your next workout, not the one in progress.</p>`;
-  p.exercises.forEach((e,i)=>{h+=`<div class="card row" style="padding:12px"><button class="grow" style="text-align:left;min-height:48px" data-a="edit" data-i="${i}"><h3>${esc(e.name)}</h3><span class="small" style="color:${MUSCLES[e.muscle][1]}">${MUSCLES[e.muscle][0]}</span> <span class="small muted">${plural(e.sets,'set')}</span></button>
+  p.exercises.forEach((e,i)=>{h+=`<div class="card row" style="padding:10px"><button class="grow" style="text-align:left;min-height:48px" data-a="edit" data-i="${i}"><span class="row">${icon(e.muscle)}<span class="grow"><h3>${esc(e.name)}</h3><span class="small muted">${MUSCLES[e.muscle][0]}, ${plural(e.sets,'set')}</span></span></span></button>
   <button class="mini" data-a="up" data-i="${i}" ${i?'':'disabled'} aria-label="Move ${esc(e.name)} up">↑</button><button class="mini" data-a="down" data-i="${i}" ${i<p.exercises.length-1?'':'disabled'} aria-label="Move ${esc(e.name)} down">↓</button></div>`});
   if(!p.exercises.length)h+=`<p class="card muted">No exercises yet. Add the first one you do in the gym.</p>`;
   return h+`<button class="btn go" data-a="edit" data-i="-1">Add exercise</button><button class="link" data-a="rename">Rename workout</button></div>`;
 }
 
 function history(){
-  let h=`<div class="stack"><h1 style="padding:14px 4px 6px">History</h1>`;
-  if(!db.workouts.length)return h+`<p class="card muted">Nothing here yet. Finish a workout and it will show up.</p></div>`;
+  let h=`<div class="stack">${heading('history','Quest log')}`;
+  if(!db.workouts.length)return h+`<p class="card paper">Nothing here yet. Finish a workout and it will show up.</p></div>`;
   h+=`<p class="muted" style="padding:0 4px">${plural(db.workouts.length,'workout')} logged</p>`;
   for(const w of [...db.workouts].reverse()){
     const t=totals(w),o=ui.open===w.id;
-    h+=`<div class="card"><button class="hist" data-a="open" data-id="${esc(w.id)}" aria-expanded="${o}"><div class="row"><h3 class="grow">${day(w.start)}</h3><span class="muted small">${mins(w.end-w.start)}</span></div><p class="muted small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></button>`;
+    h+=`<div class="card paper"><button class="hist" data-a="open" data-id="${esc(w.id)}" aria-expanded="${o}"><div class="row"><h3 class="grow">${day(w.start)}</h3><span class="muted small">${mins(w.end-w.start)}</span></div><p class="muted small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></button>`;
     if(o){h+='<div class="stack" style="margin-top:14px">';
-      for(const e of w.exercises)h+=`<div><b>${esc(e.name)}</b><div class="sets num small">${e.sets.map(s=>`<span>${setText(s,e.load)}${s.warm?' warm-up':''}</span>`).join('')}</div></div>`;
+      for(const e of w.exercises)h+=`<div><b>${esc(e.name)}</b><div class="sets num">${e.sets.map(s=>`<span>${setText(s,e.load)}${s.warm?' warm-up':''}</span>`).join('')}</div></div>`;
       h+=`<button class="link" style="padding:0" data-a="del" data-id="${esc(w.id)}">Delete this workout</button></div>`}
     h+='</div>';
   }
@@ -323,10 +266,11 @@ function history(){
 
 function workout(){
   const w=db.active,t=totals(w);
-  let h=`<div class="top"><button data-a="go" data-v="home">‹ Home</button><span class="num" id="clock">${clock()}</span></div><div class="stack">`;
+  const foe=game('foe',db);
+  let h=`<div class="top"><button class="back" data-a="go" data-v="home" aria-label="Back to camp">‹</button>${foe?foePic(foe,56):''}<div class="grow">${foe?`<div class="who">${esc(foe.name)}</div>${meter(foe.hp,foe.max,{cls:'hp',text:foe.beaten?'Defeated':foe.guard?'Guarding':big(foe.hp)+' / '+big(foe.max)})}`:''}</div><div class="clk" id="clock">${clock()}</div></div><div class="stack">`;
   w.exercises.forEach((e,ei)=>{
     const open=ei===ui.ei,d=e.sets.filter(s=>s.t).length,col=MUSCLES[e.muscle][1];
-    h+=`<section class="ex"><button class="exhead" data-a="ex" data-i="${ei}" aria-expanded="${open}"><div class="row"><h3>${esc(e.name)}</h3><span class="num ${d===e.sets.length?'':'muted'}" style="${d===e.sets.length?'color:var(--lime)':''}">${d}/${e.sets.length}</span></div>${barbell(e.sets,col,{h:open?56:36,fresh:ui.fresh&&ui.fresh[0]===ei?ui.fresh[1]:-1})}</button>`;
+    h+=`<section class="ex"><button class="exhead" data-a="ex" data-i="${ei}" aria-expanded="${open}"><div class="row">${icon(e.muscle,'s')}<h3 class="grow">${esc(e.name)}</h3><span class="num ${d===e.sets.length?'':'muted'}" style="${d===e.sets.length?'color:var(--good)':''}">${d}/${e.sets.length}</span></div>${barbell(e.sets,col,{h:open?48:32,fresh:ui.fresh&&ui.fresh[0]===ei?ui.fresh[1]:-1})}</button>`;
     if(open){
       h+='<div class="body">';
       e.sets.forEach((s,si)=>{h+=si===ui.si?curSet(e,s,si):`<div class="set ${s.t?'done':''}"><button class="pick num" data-a="pick" data-i="${si}"><span class="n">${si+1}</span><span>${setText(s,e.load)}</span>${s.warm?'<span class="tag">Warm-up</span>':''}</button><button class="tick" data-a="tick" data-i="${si}" aria-label="${s.t?'Untick':'Tick'} set ${si+1}"><i>${CK}</i></button></div>`});
@@ -339,27 +283,54 @@ function workout(){
 }
 function curSet(e,s,si){
   const l=lastWorking(e,si),unit=e.load==='hand'?'kg each':e.load==='body'?'kg added':'kg';
-  return `<div class="cur"><div class="meta"><span><b>Set ${si+1}</b>${s.t?' (done)':''}${l?` &nbsp;Last: ${setText(l,e.load)}`:''}</span><button class="tag" style="min-height:36px;${s.warm?'color:#11140A;background:var(--chalk)':''}" data-a="warm" aria-pressed="${s.warm}">Warm-up</button></div>
-  <div class="step"><button data-hold="w" data-d="-1" aria-label="Less weight">−</button><div class="field"><input id="fw" inputmode="decimal" autocomplete="off" maxlength="6" aria-label="Weight in ${unit}" value="${s.w==null?'':kg(s.w)}" placeholder="0" style="${e.load==='total'?'padding:0 36px 0 12px':'padding:0 56px 0 8px'}"><span>${unit.replace('kg ','kg<br>').replace(/^(.*<br>.*)$/,'<i style="display:block;font-style:normal;line-height:1.15;padding-top:13px;text-align:right">$1</i>')}</span></div><button data-hold="w" data-d="1" aria-label="More weight">+</button></div>
+  return `<div class="cur"><div class="meta"><span><b>Set ${si+1}</b>${s.t?' (done)':''}${l?` &nbsp;Last: ${setText(l,e.load)}`:''}</span><button class="tag" style="min-height:36px;${s.warm?'color:#17110B;background:var(--gold)':''}" data-a="warm" aria-pressed="${s.warm}">Warm-up</button></div>
+  <div class="step"><button data-hold="w" data-d="-1" aria-label="Less weight">−</button><div class="field"><input id="fw" inputmode="decimal" autocomplete="off" maxlength="6" aria-label="Weight in ${unit}" value="${s.w==null?'':kg(s.w)}" placeholder="0"><span>${unit}</span></div><button data-hold="w" data-d="1" aria-label="More weight">+</button></div>
   <div class="step"><button data-hold="r" data-d="-1" aria-label="Fewer reps">−</button><div class="field"><input id="fr" inputmode="numeric" autocomplete="off" maxlength="3" aria-label="Reps" value="${s.r}"><span>reps</span></div><button data-hold="r" data-d="1" aria-label="More reps">+</button></div>
-  <button class="btn tickbig" data-a="tick" data-i="${si}" ${s.t?'style="background:var(--raise);color:var(--chalk)"':''}>${s.t?'Untick set':CK+'Set done'}</button></div>`;
+  <button class="btn tickbig ${s.t?'':'go'}" data-a="tick" data-i="${si}">${s.t?'Untick set':CK+'Set done'}</button></div>`;
 }
-const clock=()=>{const t=totals(db.active);return mins(Date.now()-db.active.start)+' · '+t.ticked+'/'+t.planned+' sets'};
+const clock=()=>{const t=totals(db.active);return t.ticked+'/'+t.planned+' sets<br>'+mins(Date.now()-db.active.start)};
 
 function done(){
   const w=db.workouts.find(w=>w.id===ui.open);if(!w){ui.view='home';return home()}
   const t=totals(w),th=THINGS.find(x=>t.vol>=x[0]);let fun='';
   if(th){const n=+(t.vol/th[0]).toFixed(1);fun=`That's about ${n===1?'one '+th[1]:n+' '+th[2]}. Put it back where you found it.`}
-  return `<div class="stack" style="padding:24px 4px 0">${barbell(allSets(w),'',{h:110,load:!ui.seen})}<h1 style="padding-top:12px">${esc(ui.head)}</h1>
-  <div class="stats" style="padding:16px 0"><div><div class="num">${t.sets}</div><span class="muted">${t.sets===1?'set':'sets'}</span></div><div><div class="num">${t.reps}</div><span class="muted">${t.reps===1?'rep':'reps'}</span></div><div><div class="num">${big(t.vol)}</div><span class="muted">total kg lifted</span></div><div><div class="num">${mins(w.end-w.start)}</div><span class="muted">time</span></div></div>
-  ${fun?`<p>${fun}</p>`:''}${t.warm?`<p class="muted small">${plural(t.warm,'warm-up set')} saved but not counted.</p>`:''}${t.body?'<p class="muted small">Total kg leaves out your own bodyweight.</p>':''}
-  <button class="btn go big" style="margin-top:24px" data-a="go" data-v="home">Done</button><button class="btn" data-a="backup">Back up${unbacked()?' ('+unbacked()+' not saved elsewhere)':''}</button></div>`;
+  const g=game('summary',db,w.id),arr=x=>Array.isArray(x)?x:[];let h=`<div class="stack"><div class="card paper stack" style="padding:18px 16px"><h1>${esc(ui.head)}</h1>`;
+  h+=`<div class="row" style="align-items:flex-end"><div class="hero" data-h="200" style="width:150px;height:200px;flex:none"></div><div class="grow stack">`;
+  if(g)h+=`<div><div class="num" style="font-size:46px;color:var(--gold)">+${big(g.xp)} XP</div>${g.levelTo>g.levelFrom?`<b>Level ${g.levelFrom} to ${g.levelTo}!</b>`:`<span class="muted">Level ${g.levelTo}</span>`}</div>`;
+  h+=`<p class="small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${mins(w.end-w.start)}<br><b>${big(t.vol)} kg lifted</b></p></div></div>${fun?`<p>${fun}</p>`:''}`;
+  const grew=(()=>{try{const b=growth(db.workouts.filter(x=>x!==w)),n=growth(db.workouts);return Hero.changes(b,n).map(m=>MUSCLES[m][0]+' grew to size '+n[m].stage+'.')}catch{return[]}})();
+  const said=[...(g?.rankUp?['New rank: '+g.rank+'.']:[]),...grew,...arr(g?.lines)];
+  if(said.length)h+=`<p>${said.map(esc).join('<br>')}</p>`;
+  if(g&&arr(g.skills).length)h+='<div class="stack">'+g.skills.map(k=>`<div class="row">${icon(k.skill)}<b class="grow">${MUSCLES[k.skill]?.[0]||''}</b><span class="num">+${big(k.xp)} XP${k.to>k.from?`, level ${k.to}!`:''}</span></div>`).join('')+'</div>';
+  h+=`${t.warm?`<p class="muted small">${plural(t.warm,'warm-up set')} saved but not counted.</p>`:''}${t.body?'<p class="muted small">Total kg leaves out your own bodyweight.</p>':''}</div>`;
+  const won=g?[...arr(g.pbs).map(x=>['crown','Personal best',x.text]),...arr(g.badges).map(x=>['medal',x.name,x.desc||x.text]),...arr(g.loot).map(x=>[lootIcon(x),x.name,x.text]),...arr(g.quests).map(x=>['quests','Quest done',x.text])]:[];
+  if(won.length)h+=`<div class="card loots"><h2>Rewards</h2>${won.map(([i,a,b])=>`<div class="row">${icon(i)}<div class="grow"><b>${esc(a)}</b><p class="small muted">${esc(b)}</p></div></div>`).join('')}</div>`;
+  return h+`<button class="btn go big" data-a="go" data-v="home">Done</button><button class="btn" data-a="backup">Back up${unbacked()?' ('+unbacked()+' not saved elsewhere)':''}</button></div>`;
+}
+
+/* ---------- hero and quests ---------- */
+const lootIcon=l=>({head:'helm',helm:'helm',body:'body',chest:'body',hands:'gloves',gloves:'gloves',waist:'belt',belt:'belt',feet:'boots',boots:'boots',back:'cape',cape:'cape',ring:'ring',held:'dumbbell',relic:'ring'})[l.slot]||'loot';
+function hero(){
+  const g=game('state',db),loot=game('loot',db)||[],gr=growth(db.workouts);
+  let h=`<div class="stack">${heading('hero','Hero')}<div class="card stage"><div class="hero" data-h="320"></div>${g?`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div>`:''}</div><p class="small muted" style="text-align:center">Swipe sideways to turn. Tap to flex.</p>`;
+  if(g)h+=`<div class="card"><h2 style="margin-bottom:10px">Skills</h2><div class="skills">${['shoulders','chest','back','arms'].map(k=>{const x=g.skills[k];return `<div class="skill">${icon(k)}<h3 style="color:var(--chalk)">${MUSCLES[k][0]}</h3><span class="num">${x.level}</span>${meter(x.pct,1,{cls:'thin',color:MUSCLES[k][1]})}<span class="small muted" style="grid-column:1/-1">${x.need?big(x.need-x.into)+' XP to go':'Mastered'}${gr?.[k]?`<br>Size ${gr[k].stage} of 10`:''}</span></div>`}).join('')}</div></div>`;
+  const shelf=(key,title,list,ic)=>{if(!list.length)return'';const sel=ui.item?.[0]===key?list[ui.item[1]]:null;
+    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow">${title}</h2><span class="num muted">${list.filter(x=>x.got).length} / ${list.length}</span></div><div class="shelf" ${key==='loot'?'style="grid-template-columns:repeat(6,1fr)"':''}>${list.map((x,i)=>`<button class="slot" data-a="item" data-k="${key}" data-i="${i}" aria-pressed="${sel===x}" ${x.rarity&&x.got?`data-r="${x.rarity}"`:''} aria-label="${esc(x.name)}${x.got?'':', not earned yet'}">${icon(ic(x),x.got?'':'off')}</button>`).join('')}</div><p class="small" style="margin-top:10px;min-height:44px">${sel?`<b>${esc(sel.name)}</b><br><span class="muted">${esc(sel.desc||sel.text||'')}${sel.got?'':sel.progress?` (${big(sel.progress.n)} of ${big(sel.progress.of)})`:' Not found yet.'}</span>`:'<span class="muted">Tap one to see what it is.</span>'}</p></div>`};
+  return h+shelf('badge','Badges',g?.badges||[],x=>x.icon==='chest'?'loot':x.icon)+shelf('loot','Loot',loot,lootIcon)+'</div>';
+}
+function quests(){
+  const f=game('foe',db),q=game('quests',db)||[],m=game('map',db);let h=`<div class="stack">${heading('quests','Quests')}`;
+  if(f)h+=`<div class="card"><p class="muted small">Foe of the week</p><div class="row">${foePic(f,128)}<div class="grow"><h2>${esc(f.name)}</h2><p class="small" style="margin:4px 0">${esc(f.line)}</p></div></div>${meter(f.hp,f.max,{cls:'hp',text:f.beaten?'Defeated':big(f.hp)+' / '+big(f.max)})}<p class="small row" style="margin-top:10px">${!f.beaten&&!f.guard&&MUSCLES[f.weak]?icon(f.weak):''}<span>${esc(f.text||'')}</span></p></div>`;
+  if(q.length)h+=`<div class="card paper"><h2 style="margin-bottom:12px">This week's quests</h2>${q.map(x=>`<div class="quest">${icon(x.done?'star':'quests')}<div class="grow"><p style="margin-bottom:5px${x.done?';text-decoration:line-through':''}">${esc(x.text)}</p>${meter(x.n,x.of,{text:x.done?'Done':big(x.n)+' / '+big(x.of)})}</div></div>`).join('')}</div>`;
+  if(m)h+=`<div class="card paper"><div class="row" style="margin-bottom:12px">${icon('map')}<h2>The road</h2></div><ol class="trail">${m.places.map((x,i)=>`<li>${icon(x.reached?(i===m.places.filter(p=>p.reached).length-1?'hero':'shield'):'lock',x.reached?'':'off')}<div><b>${esc(x.name)}</b><p class="small muted">${esc(x.line)}</p></div></li>`).join('')}</ol></div>`;
+  if(!f&&!q.length&&!m)h+='<p class="card">No quests just now. Your workouts are still being logged.</p>';
+  return h+'</div>';
 }
 
 /* ---------- sheets and toasts ---------- */
 let modalDone=null,back=null,sheetAt=0;
 function sheet(html,onAct){
-  sheetAt=Date.now();back=document.activeElement;$('#modal').innerHTML=`<div class="veil"><div class="sheet stack" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;modalDone=onAct;$('.sheet').focus({preventScroll:true});
+  sheetAt=Date.now();back=document.activeElement;$('#modal').innerHTML=`<div class="veil"><div class="sheet paper stack" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;modalDone=onAct;$('.sheet').focus({preventScroll:true});
 }
 function closeSheet(){$('#modal').innerHTML='';modalDone=null;if(back&&back.isConnected)back.focus({preventScroll:true})}
 function ask(title,text,yes,fn,bad=true,extra=''){
@@ -368,7 +339,7 @@ function ask(title,text,yes,fn,bad=true,extra=''){
 let toastT,toastFn;
 function toast(msg,label,fn){
   clearTimeout(toastT);toastFn=fn;const t=$('#toast');
-  t.innerHTML=`<span>${esc(msg)}</span>${label?`<button data-a="toast">${label}</button>`:''}`;t.classList.add('on');
+  t.innerHTML=`<span>${esc(msg)}</span>${label?`<button class="btn" data-a="toast">${label}</button>`:''}`;t.classList.add('on');
   toastT=setTimeout(()=>t.classList.remove('on'),label?5000:3500);
 }
 /* Guess muscle and weight type from the name, so adding mid-workout is just typing and tapping Add */
@@ -386,7 +357,7 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
   <div><label for="xl">What the weight means</label><select id="xl">${opt(Object.entries(LOADS),e.load)}</select></div>
   <div class="two" ${live?'hidden style="display:none"':''}><div><label for="xs">Sets</label><input id="xs" inputmode="numeric" maxlength="2" value="${live?1:e.sets}"></div><div><label for="xr">First-time reps</label><input id="xr" inputmode="numeric" maxlength="3" value="${live?1:e.reps}"></div></div>
   <div><label for="xp">Weight change per tap of + or −</label><select id="xp">${opt(STEPS.map(s=>[s,s+' kg']),e.step)}</select></div>
-  <p id="xe" role="alert" style="color:var(--coral)"></p>
+  <p id="xe" role="alert" style="color:var(--bad)"></p>
   ${isNew?'':'<p class="small muted">Renaming keeps this exercise\'s history. For a different exercise, add a new one instead.</p>'}
   <button type="button" class="btn go" data-m="save">${isNew?'Add':'Save'}</button>${isNew?'':'<button type="button" class="btn end" data-m="delete">'+(live?'Remove from today':'Delete from my workout')+'</button>'}<button type="button" class="btn" data-m="no">Cancel</button></form>`,m=>{
     if(m==='no')return closeSheet();
@@ -431,7 +402,12 @@ function tick(si){
   ui.fresh=[ei,si];
   const unfill=()=>filled.forEach(([x,w,a])=>{if(!x.t&&x.auto){x.w=w;x.auto=a}});
   if(!save()){s.t=null;unfill();return render()}
+  const at={x:innerWidth/2};
   nextOpen(ei,si);render('cur');
+  /* just above where the current set comes to rest, so the numbers stay readable */
+  at.y=clamp((innerHeight-($('.cur')?.offsetHeight||280))/2-44,150,innerHeight-160);
+  /* the tick shows first, then the sums: they can take a moment on a phone with years of workouts */
+  setTimeout(()=>{if(s.t&&db.active?.exercises[ei]===e&&e.sets[si]===s)rewards(game('setReward',db,ei,si),at)},30);
   const beat=l&&((s.w>l.w&&s.r>=l.r)||(s.w===l.w&&s.r>l.r));
   toast(beat?'Up on last time. Nice.':e.sets.every(x=>x.t)&&MLINES[e.muscle]?MLINES[e.muscle]:pick(LINES),'Undo',()=>{
     if(!db.active||db.active.exercises[ei]!==e)return;s.t=null;unfill();ui.tickAt=0;ui.ei=ei;ui.si=e.sets.indexOf(s);save();render('cur')});
@@ -498,7 +474,7 @@ async function restoreFile(file){
 /* ---------- actions ---------- */
 const planEdit=()=>{db.plan.starter=false;save();render()};
 const acts={
-  go(d){ui.view=d.v;ui.open=null;render('top')},
+  go(d){ui.view=d.v;ui.open=null;ui.item=null;render('top')},
   toast(){$('#toast').classList.remove('on');toastFn?.()},
   start(){if(db.active)return acts.resume();
     const w={id:uid(),start:Date.now(),end:null,name:db.plan.name,exercises:db.plan.exercises.map(liveExercise)};
@@ -538,6 +514,7 @@ const acts={
   keep(){planEdit()},
   rename(){sheet(`<h2>Rename workout</h2><div class="form"><label for="pn">Name</label><input id="pn" maxlength="40" value="${esc(db.plan.name)}"></div><button class="btn go" data-m="yes">Save</button><button class="btn" data-m="no">Cancel</button>`,m=>{const v=$('#pn').value.trim();closeSheet();if(m==='yes'&&v){db.plan.name=v;save();render()}})},
   open(d){ui.open=ui.open===d.id?null:d.id;render()},
+  item(d){ui.item=ui.item?.[0]===d.k&&ui.item[1]===+d.i?null:[d.k,+d.i];render()},
   del(d){const w=db.workouts.find(w=>w.id===d.id);ask('Delete this workout?',`${day(w.start)} will be removed from your history. This can't be undone.`,'Delete',()=>{db.workouts=db.workouts.filter(x=>x!==w);save();render()})},
   backup,
   restore(){if(db.active)return toast('Finish or discard your current workout first.');$('#file').value='';$('#file').click()},
@@ -600,7 +577,7 @@ async function wake(){
   else if(!want&&lock?.release){lock.release();lock=null}
 }
 document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible'){reg?.update().catch(()=>{});if(ui.view==='home')render();if(ui.view==='workout')stale()}});
-setInterval(()=>{const c=$('#clock');if(c&&db.active)c.textContent=clock()},15000);
+setInterval(()=>{const c=$('#clock');if(c&&db.active)c.innerHTML=clock()},15000);
 
 /* ---------- offline copy and updates ---------- */
 let reg=null;
@@ -613,6 +590,7 @@ if('serviceWorker'in navigator){
   }).catch(()=>{});
 }
 
+PQArt.install();
 db=load();
 if(db.active){ui.view='workout';nextOpen()}
 render();stale();
