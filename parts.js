@@ -3,11 +3,13 @@
    PQ.add({
      id: 'charts',                       // short and unique; also the name of its saved data
      slots: {camp(ctx){return html}},    // extra HTML for a screen. Slots: camp, hero, heroEnd, quests, plan, log, done,
-                                        // lootItem(ctx, item) under a tapped loot item, rest(ctx) under the open exercise while logging
+                                        // lootItem(ctx, item) under a tapped loot item, rest(ctx) under the open exercise while logging,
+                                        // scene inside the camp picture, tale(ctx, workout) on the finish screen, logItem(ctx, workout) in an opened Log entry
      replace: {history(ctx){...}},       // take over a tab's content; return null to leave it as it is
      pages: {main(ctx, arg){...}},       // a full screen of its own with a back button: data-a="page" data-p="charts.main" data-arg="..."
      acts: {pick(data, ctx){...}},       // taps: data-a="charts.pick", other data- values arrive in `data`
      mount(root, ctx){...},              // after every redraw, for canvases. May return a function that tidies up before the next one
+     foe(ctx, foe){return {name, line, recolour}}, // change how this week's foe is shown. Runs on every redraw, so keep it quick
      heroOptions(ctx){return {gear, look}}, // extra options for Hero.mount
      clean(saved){return tidy}           // tidy its saved data. It may come from a damaged backup, so trust nothing
    })

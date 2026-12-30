@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="icon" href="./icon.png">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./tales.css">
 </head>
 <body>
 <main id="app"></main>
@@ -27,6 +28,7 @@
 <script src="./hero.js"></script>
 <script src="./game.js"></script>
 <!-- extra features, each in its own file: see parts.js -->
+<script src="./tales.js"></script>
 <script>
 'use strict';
 /* ---------- constants ---------- */
@@ -168,16 +170,16 @@ const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
    All of it goes through here, so if any of it ever fails the logger still works. */
 const game=(fn,...a)=>{try{return window.PQGame?.[fn](...a)??null}catch(e){console.warn('game',fn,e);return null}};
 /* a workout that runs past midnight on Sunday keeps fighting the foe it started on */
-const foeNow=()=>game('foe',db,db.active?.start);
+const foeNow=()=>{const f=game('foe',db,db.active?.start);return f&&Object.assign({},f,...PQ.parts.map(p=>p.foe&&partTry(p,c=>p.foe(c,f))||{}))};
 const growth=ws=>{try{return Hero.growth(ws)}catch{return null}};
 const ALIAS={campfire:'flame',book:'history'};
 const icon=(n,c='')=>`<span class="ic ${c} i-${Object.hasOwn(PQArt.ICONS,n)?n:ALIAS[n]||'medal'}"></span>`;
 const meter=(v,n,o={})=>`<div class="pb ${o.cls||''}" ${o.color?`style="--c:${o.color}"`:''}><i style="width:${n>0?clamp(v/n*100,0,100):100}%"></i>${o.text?`<span>${o.text}</span>`:''}</div>`;
 const foeArt=f=>{const k=Object.keys(PQArt.BUILDS),n=[...String(f.id)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
-  const [b,c]=FOES[f.icon]||FOES[f.id]||[k[n%k.length],n%7];return PQArt.foe(b,c)};
+  const [b,c]=FOES[f.icon]||FOES[f.id]||[k[n%k.length],n%7];return PQArt.foe(b,c+(f.recolour||0),undefined,f.beaten?'beaten':f.hp<f.max/2?'hurt':'')};
 /* which picture each foe wears: build and colours from art.js */
 const FOES={bench:['ogre',1],helmet:['knight',0],plates:['plates',2],rope:['wyrm',4],scroll:['sage',3],mirror:['wraith',5],drop:['blob',3],moon:['duke',4],mountain:['mesa',6],orb:['orb',4]};
-const foePic=(f,px)=>`<div class="foe ${f.beaten?'off':''}" style="width:${px}px;height:${px}px;background-image:url(${foeArt(f)})"></div>`;
+const foePic=(f,px)=>`<div class="foe" style="width:${px}px;height:${px}px;background-image:url(${foeArt(f)})"></div>`;
 let heroNow=null;
 function placeHero(){
   try{heroNow?.destroy()}catch{} heroNow=null;
@@ -254,7 +256,7 @@ function home(){
   const g=game('state',db),foe=foeNow();
   h+=`<h1 class="logo">Pump Quest</h1><div class="camp" style="background-image:url(${PQArt.scene()})"><div class="fire"></div><div class="hero" data-h="280"></div>`;
   if(g)h+=`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div><div class="plaque r">${icon('flame','s')}<span>${g.streak.weeks?`<b>${g.streak.weeks}</b> ${g.streak.weeks===1?'week':'weeks'}`:'New streak'}</span></div>`;
-  h+='</div>';
+  h+=slot('scene')+'</div>';
   if(act){const t=totals(act);h+=`<div class="card stack"><p>Workout in progress: <b>${t.ticked} of ${t.planned} sets</b> done.</p><button class="btn go big" data-a="resume">Resume workout</button></div>`}
   else{
     h+=`<div class="card stack"><div class="row">${icon('plan','l')}<div class="grow"><h2 style="overflow-wrap:anywhere">${esc(db.plan.name)}</h2><p class="muted small">${plural(db.plan.exercises.length,'exercise')}, ${plural(db.plan.exercises.reduce((n,e)=>n+e.sets,0),'set')}</p></div></div>`;
@@ -290,7 +292,7 @@ function history(){
   for(const w of [...db.workouts].reverse()){
     const t=totals(w),o=ui.open===w.id;
     h+=`<div class="card paper"><button class="hist" data-a="open" data-id="${esc(w.id)}" aria-expanded="${o}"><div class="row"><h3 class="grow">${day(w.start)}</h3><span class="muted small">${mins(w.end-w.start)}</span></div><p class="muted small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></button>`;
-    if(o){h+='<div class="stack" style="margin-top:14px">';
+    if(o){h+='<div class="stack" style="margin-top:14px">'+slot('logItem',w);
       for(const e of w.exercises)h+=`<div><b>${esc(e.name)}</b><div class="sets num">${e.sets.map(s=>`<span>${setText(s,e.load)}${s.warm?' warm-up':''}</span>`).join('')}</div></div>`;
       h+=`<button class="link" style="padding:0" data-a="del" data-id="${esc(w.id)}">Delete this workout</button></div>`}
     h+='</div>';
@@ -334,7 +336,7 @@ function done(){
   const g=game('summary',db,w.id),arr=x=>Array.isArray(x)?x:[];let h=`<div class="stack"><div class="card paper stack" style="padding:18px 16px"><h1>${esc(ui.head)}</h1>`;
   h+=`<div class="row" style="align-items:flex-end"><div class="hero" data-h="200" style="width:150px;height:200px;flex:none"></div><div class="grow stack">`;
   if(g)h+=`<div><div class="num xpwon">+${big(g.xp)} XP</div>${g.levelTo>g.levelFrom?`<b>Level ${g.levelFrom} to ${g.levelTo}!</b>`:`<span class="muted">Level ${g.levelTo}</span>`}</div>`;
-  h+=`<p class="small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${mins(w.end-w.start)}<br><b>${big(t.vol)} kg lifted</b></p></div></div>${fun?`<p>${fun}</p>`:''}`;
+  h+=`<p class="small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${mins(w.end-w.start)}<br><b>${big(t.vol)} kg lifted</b></p></div></div>${slot('tale',w)||(fun?`<p>${fun}</p>`:'')}`;
   const grew=(()=>{try{const b=growth(db.workouts.filter(x=>x!==w)),n=growth(db.workouts);return Hero.changes(b,n).map(m=>MUSCLES[m][0]+' grew to size '+n[m].stage+'.')}catch{return[]}})();
   const said=[...(g?.rankUp?['New rank: '+g.rank+'.']:[]),...grew,...arr(g?.lines)];
   if(said.length)h+=`<p>${said.map(esc).join('<br>')}</p>`;
@@ -357,7 +359,7 @@ function hero(){
 }
 function quests(){
   const f=foeNow(),q=game('quests',db,db.active?.start)||[],m=game('map',db);let h=`<div class="stack">${heading('quests','Quests')}`;
-  if(f)h+=`<div class="card"><p class="muted small">Foe of the week</p><div class="row">${foePic(f,128)}<div class="grow"><h2>${esc(f.name)}</h2><p class="small" style="margin:4px 0">${esc(f.line)}</p></div></div>${meter(f.hp,f.max,{cls:'hp',text:f.beaten?'Defeated':big(f.hp)+' / '+big(f.max)})}<p class="small row" style="margin-top:10px">${!f.beaten&&!f.guard&&MUSCLES[f.weak]?icon(f.weak):''}<span>${esc(f.text||'')}</span></p></div>`;
+  if(f)h+=`<div class="card"><p class="muted small">Foe of the week</p><div class="row"><button class="prod" data-a="tales.grumble" aria-label="Prod ${esc(f.name)}">${foePic(f,128)}</button><div class="grow"><h2>${esc(f.name)}</h2><p class="small" id="foeline" role="status" style="margin:4px 0">${esc(f.line)}</p></div></div>${meter(f.hp,f.max,{cls:'hp',text:f.beaten?'Defeated':big(f.hp)+' / '+big(f.max)})}<p class="small row" style="margin-top:10px">${!f.beaten&&!f.guard&&MUSCLES[f.weak]?icon(f.weak):''}<span>${esc(f.text||'')}</span></p></div>`;
   if(q.length)h+=`<div class="card paper"><h2 style="margin-bottom:12px">This week's quests</h2>${q.map(x=>`<div class="quest">${icon(x.done?'star':'quests')}<div class="grow"><p style="margin-bottom:5px${x.done?';text-decoration:line-through':''}">${esc(x.text)}</p>${meter(x.n,x.of,{text:x.done?'Done':big(x.n)+' / '+big(x.of)})}</div></div>`).join('')}</div>`;
   if(m)h+=`<div class="card paper"><div class="row" style="margin-bottom:12px">${icon('map')}<h2>The road</h2></div><ol class="trail">${m.places.map((x,i)=>`<li>${icon(x.reached?(i===m.places.filter(p=>p.reached).length-1?'hero':'shield'):'lock',x.reached?'':'off')}<div><b>${esc(x.name)}</b><p class="small muted">${esc(x.line)}</p></div></li>`).join('')}</ol></div>`;
   if(!f&&!q.length&&!m)h+='<p class="card">No quests just now. Your workouts are still being logged.</p>';

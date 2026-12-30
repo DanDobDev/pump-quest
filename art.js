@@ -70,7 +70,11 @@ const ICONS={
 function g0(C){C('#2B2118',12,15,4.2)}
 
 /* ---------- foes, 64 x 64. Each is a build with its own colours ---------- */
-const eyes=(t,x1,x2,y,c='#FFCF3F')=>{for(const x of [x1,x2]){t.C('#17110B',x,y,4,3.5);t.C(c,x,y,2.4,2);t.R('#17110B',x-.5,y-2,1.5,4)}};
+let state=''; /* '', 'hurt' or 'beaten', set while a foe is drawn */
+const eyes=(t,x1,x2,y,c='#FFCF3F')=>{for(const x of [x1,x2]){
+  if(state==='beaten'){t.C('#F1E8CF',x,y,4.5,4);t.L(INK,2,x-3,y-3,x+3,y+3);t.L(INK,2,x+3,y-3,x-3,y+3);continue}
+  if(state==='hurt'&&x===x2){t.C('#6A4A9C',x,y,5,4.5);t.L(INK,2,x-4,y,x+4,y);continue}
+  t.C('#17110B',x,y,4,3.5);t.C(c,x,y,2.4,2);t.R('#17110B',x-.5,y-2,1.5,4)}};
 const BUILDS={
   golem(t,[a,b,c],e){const {P,C,R,L}=t;
     P(b,15,30,20,16,44,16,50,30,46,46,19,46);P(a,15,30,20,16,32,16,30,46,19,46);
@@ -130,6 +134,22 @@ Object.assign(BUILDS,{
     eyes(t,24,39,25,e);P('#F1E8CF',10,6,12,10,16,12,12,14,10,18,8,14,4,12,8,10);P('#F1E8CF',55,48,56,51,59,52,56,53,55,56,54,53,51,52,54,51)},
 });
 const SKINS=[['#A09480','#7B6F5E','#5A5044'],['#7FAE4F','#4E7A2E','#2F4C1B'],['#D9543F','#A3271C','#6B1610'],['#5BA3D9','#2F5C8A','#1D3350'],['#A283D6','#6A4A9C','#3B2660'],['#5FB3A1','#2A6B63','#1D3350'],['#E09A24','#8A6A3A','#61431F']];
+
+/* Under half health: a black eye, cracks and a plaster. Beaten: keeled over, seeing stars. */
+function foePose(t,build,skin,eye,st){
+  const {g,L,P,R}=t,draw=()=>(BUILDS[build]||BUILDS.golem)(t,SKINS[skin%SKINS.length],eye);
+  state=st;g.save();
+  try{
+    if(st==='beaten'){g.translate(32,40);g.rotate(1.25);g.scale(.8,.8);g.translate(-32,-34)}
+    draw();
+    if(st){
+      g.globalCompositeOperation='source-atop'; /* only on the body */
+      L(INK,1.6,46,24,41,30,45,34,39,42);L(INK,1.6,14,36,20,40,17,46);L(INK,1.6,41,30,36,31);
+      g.translate(24,43);g.rotate(-.5);R('#E2A27A',-9,-3,18,6);R('#F5C9A3',-9,-3,18,2);R('#B8734B',-3,-3,6,6);
+    }
+  }finally{g.restore();state=''}
+  if(st==='beaten')for(const [x,y] of [[14,8],[32,3],[50,9]])P('#FFCF3F',x,y-4,x+1.5,y-1.5,x+4,y,x+1.5,y+1.5,x,y+4,x-1.5,y+1.5,x-4,y,x-1.5,y-1.5);
+}
 
 /* ---------- textures ---------- */
 function rnd(seed){return()=>(seed=(seed*16807)%2147483647)/2147483647}
@@ -197,5 +217,5 @@ function install(){
 }
 return {install,ICONS,BUILDS,SKINS,when,
   scene:()=>{const k=when();return safe('scene-'+k,()=>scene(k))},
-  foe:(build,skin=0,eye='#FFCF3F')=>safe(`foe-${build}-${skin}-${eye}`,()=>make(64,64,t=>(BUILDS[build]||BUILDS.golem)(t,SKINS[skin%SKINS.length],eye)))};
+  foe:(build,skin=0,eye='#FFCF3F',st='')=>safe(`foe-${build}-${skin%SKINS.length}-${eye}-${st}`,()=>make(64,64,t=>foePose(t,build,skin,eye,st)))};
 })();
