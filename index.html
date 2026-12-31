@@ -18,7 +18,8 @@
 <body>
 <main id="app"></main>
 <nav id="nav" aria-label="Main"></nav>
-<div id="toast" role="status"></div>
+<div id="toast"></div>
+<div id="say" role="status"></div>
 <div id="fx" aria-hidden="true"></div>
 <div id="modal"></div>
 <input id="file" type="file" hidden>
@@ -67,7 +68,7 @@ function parseNum(s,max,whole){
   if(!/^\d*\.?\d*$/.test(s)||!/\d/.test(s))return null;
   const n=clamp(parseFloat(s),0,max);return whole?Math.round(n):Math.round(n*100)/100;
 }
-const setText=(s,load)=>load==='body'?(s.w?'+'+kg(s.w)+' kg':'Bodyweight')+' × '+s.r:kg(s.w)+' kg'+(load==='hand'?' each':'')+' × '+s.r;
+const setText=(s,load)=>load==='body'?(s.w?'+'+kg(s.w)+' kg':'Bodyweight')+' ×\u00a0'+s.r:kg(s.w)+'\u00a0kg'+(load==='hand'?' each':'')+' ×\u00a0'+s.r;
 
 /* ---------- data ---------- */
 function starter(){
@@ -193,7 +194,7 @@ const foeNow=()=>game('foe',db,db.active?.start);
 const growth=ws=>{try{return Hero.growth(ws)}catch{return null}};
 const ALIAS={campfire:'flame',book:'history'};
 const icon=(n,c='')=>`<span class="ic ${c} i-${Object.hasOwn(PQArt.ICONS,n)?n:ALIAS[n]||'medal'}"></span>`;
-const meter=(v,n,o={})=>`<div class="pb ${o.cls||''}" ${o.color?`style="--c:${o.color}"`:''}><i style="width:${n>0?clamp(v/n*100,0,100):100}%"></i>${o.text?`<span>${o.text}</span>`:''}</div>`;
+const meter=(v,n,o={})=>`<div class="pb ${o.cls||''}" role="progressbar" aria-label="${esc(o.label||(/\bhp\b/.test(o.cls)?'Foe health':'Progress'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(n>0?clamp(v/n*100,0,100):100)}" ${o.text?`aria-valuetext="${esc(o.text)}"`:''} ${o.color?`style="--c:${o.color}"`:''}><i style="width:${n>0?clamp(v/n*100,0,100):100}%"></i>${o.text?`<span>${o.text}</span>`:''}</div>`;
 const foeArt=f=>{const k=Object.keys(PQArt.BUILDS),n=[...String(f.id)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
   const [b,c]=FOES[f.icon]||FOES[f.id]||[k[n%k.length],n%7];return PQArt.foe(b,c)};
 /* which picture each foe wears: build and colours from art.js */
@@ -215,7 +216,10 @@ function fx(cls,html,x,y,ms){
   $('#fx').append(d);setTimeout(()=>d.remove(),ms);
 }
 let fanfareQ=[],fanfareT=0;
+/* read out by VoiceOver; never seen */
+const speak=t=>{const s=$('#say');s.textContent=s.textContent===t?t+'\u00a0':t};
 function fanfare(ic,title,text){
+  speak(title+' '+(text||''));
   fanfareQ=[...fanfareQ,[ic,title,text]].slice(-2);if(fanfareT)return;
   const next=()=>{const f=fanfareQ.shift();fanfareT=0;if(!f)return;
     fx('fanfare',icon(f[0],'l')+`<div><b>${esc(f[1])}</b><span class="small">${esc(f[2]||'')}</span></div>`,null,null,3200);fanfareT=setTimeout(next,3250)};next();
@@ -253,6 +257,8 @@ function render(scroll){
   const v=ui.view,a=$('#app');
   if(v!==ui.drawn){ui.drawn=v;clearFx()} /* no leftover fanfares on the next screen */
   a.className=v==='workout'||v==='done'?'wide':'';
+  /* keep keyboard and VoiceOver users where they were: find the same button again after the redraw */
+  const f=document.activeElement,was=f?.dataset?.a&&!f.closest('#modal')&&f;
   a.innerHTML=(v in TABS&&takeOver(v))||(({home,hero,quests,plan,history,workout,done,page})[v])();
   $('#nav').hidden=!(v in TABS);
   $('#nav').innerHTML='<div>'+Object.entries(TABS).map(([k,[t,i]])=>`<button data-a="go" data-v="${k}" ${k===v?'aria-current="page"':''}>${icon(i)}${t}</button>`).join('')+'</div>';
@@ -260,6 +266,11 @@ function render(scroll){
   placeHero();mountParts();
   if(scroll==='top')scrollTo(0,0);
   if(scroll==='cur')$('.cur')?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  if(was&&!was.isConnected){
+    const same=['a','v','i','k','id','p'].filter(k=>was.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(was.dataset[k])}"]`).join('');
+    const t=(/^(tick|pick|start|resume|addset|rmset)$/.test(was.dataset.a)&&$('.tickbig'))||$(same)||$('main h1,main h2,main h3');
+    if(t){if(!t.matches('button'))t.tabIndex=-1;t.focus({preventScroll:true})}
+  }
   ui.fresh=null;wake();
 }
 const heading=(ic,t)=>`<div class="title">${icon(ic,'l')}<h1>${t}</h1></div>`;
@@ -313,7 +324,7 @@ function history(){
     const t=totals(w),o=ui.open===w.id;
     h+=`<div class="card paper"><button class="hist" data-a="open" data-id="${esc(w.id)}" aria-expanded="${o}"><div class="row"><h3 class="grow">${day(w.start)}</h3><span class="muted small">${mins(w.end-w.start)}</span></div><p class="muted small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></button>`;
     if(o){h+='<div class="stack" style="margin-top:14px">';
-      for(const e of w.exercises)h+=`<div><b>${esc(e.name)}</b><div class="sets num">${e.sets.map(s=>`<span>${setText(s,e.load)}${s.warm?' warm-up':''}</span>`).join('')}</div></div>`;
+      w.exercises.forEach((e,ei)=>h+=`<div><div class="row"><b class="grow">${esc(e.name)}</b><button class="link" data-a="editlog" data-id="${esc(w.id)}" data-i="${ei}" aria-label="Correct ${esc(e.name)}">Correct</button></div><div class="sets num">${e.sets.map(s=>`<span>${setText(s,e.load)}${s.warm?' warm-up':''}</span>`).join('')}</div></div>`);
       h+=`<button class="link" style="padding:0" data-a="del" data-id="${esc(w.id)}">Delete this workout</button></div>`}
     h+='</div>';
   }
@@ -372,9 +383,9 @@ const lootIcon=l=>({head:'helm',helm:'helm',body:'body',chest:'body',hands:'glov
 function hero(){
   const g=game('state',db),loot=game('loot',db)||[],gr=growth(db.workouts);
   let h=`<div class="stack">${heading('hero','Hero')}<div class="card stage"><div class="hero" data-h="320"></div>${g?`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div>`:''}</div><p class="small muted" style="text-align:center">Swipe sideways to turn. Tap to flex.</p>`+slot('hero');
-  if(g)h+=`<div class="card"><h2 style="margin-bottom:10px">Skills</h2><div class="skills">${['shoulders','chest','back','arms'].map(k=>{const x=g.skills[k];return `<div class="skill">${icon(k)}<h3 style="color:var(--chalk)">${MUSCLES[k][0]}</h3><span class="num">${x.level}</span>${meter(x.pct,1,{cls:'thin',color:MUSCLES[k][1]})}<span class="small muted" style="grid-column:1/-1">${x.need?big(x.need-x.into)+' XP to go':'Mastered'}${gr?.[k]?`<br>Size ${gr[k].stage} of 10`:''}</span></div>`}).join('')}</div></div>`;
+  if(g)h+=`<div class="card"><h2 style="margin-bottom:10px">Skills</h2><div class="skills">${['shoulders','chest','back','arms'].map(k=>{const x=g.skills[k];return `<div class="skill">${icon(k)}<h3 style="color:var(--chalk)">${MUSCLES[k][0]}</h3><span class="num">${x.level}</span>${meter(x.pct,1,{cls:'thin',color:MUSCLES[k][1],label:MUSCLES[k][0]+' level '+x.level})}<span class="small muted" style="grid-column:1/-1">${x.need?big(x.need-x.into)+' XP to go':'Mastered'}${gr?.[k]?`<br>Size ${gr[k].stage} of 10`:''}</span></div>`}).join('')}</div></div>`;
   const shelf=(key,title,list,ic)=>{if(!list.length)return'';const sel=ui.item?.[0]===key?list[ui.item[1]]:null;
-    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow">${title}</h2><span class="num muted">${list.filter(x=>x.got).length} / ${list.length}</span></div><div class="shelf" ${key==='loot'?'style="grid-template-columns:repeat(6,1fr)"':''}>${list.map((x,i)=>`<button class="slot" data-a="item" data-k="${key}" data-i="${i}" aria-pressed="${sel===x}" ${x.rarity&&x.got?`data-r="${x.rarity}"`:''} aria-label="${esc(x.name)}${x.got?'':', not earned yet'}">${icon(ic(x),x.got?'':'off')}</button>`).join('')}</div><p class="small" style="margin-top:10px;min-height:44px">${sel?`<b>${esc(sel.name)}</b><br><span class="muted">${esc(sel.desc||sel.text||'')}${sel.got?'':sel.progress?` (${big(sel.progress.n)} of ${big(sel.progress.of)})`:' Not found yet.'}</span>`:'<span class="muted">Tap one to see what it is.</span>'}</p>${sel&&key==='loot'?slot('lootItem',sel):''}</div>`};
+    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow">${title}</h2><span class="num muted">${list.filter(x=>x.got).length} / ${list.length}</span></div><div class="shelf" ${key==='loot'?'style="grid-template-columns:repeat(6,1fr)"':''}>${list.map((x,i)=>`<button class="slot" data-a="item" data-k="${key}" data-i="${i}" aria-pressed="${sel===x}" ${x.rarity&&x.got?`data-r="${x.rarity}"`:''} aria-label="${esc(x.name)}${x.got?'':', not earned yet'}">${icon(ic(x),x.got?'':'off')}</button>`).join('')}</div><p class="small" style="margin-top:10px;min-height:44px">${sel?`<b>${esc(sel.name)}</b><br><span class="muted">${esc(sel.desc||sel.text||'')}${sel.got?(sel.rarity?` ${sel.rarity[0].toUpperCase()+sel.rarity.slice(1)}.`:''):sel.progress?` (${big(sel.progress.n)} of ${big(sel.progress.of)})`:' Not found yet.'}</span>`:'<span class="muted">Tap one to see what it is.</span>'}</p>${sel&&key==='loot'?slot('lootItem',sel):''}</div>`};
   return h+shelf('badge','Badges',g?.badges||[],x=>x.icon==='chest'?'loot':x.icon)+shelf('loot','Loot',loot,lootIcon)+slot('heroEnd')+'</div>';
 }
 function quests(){
@@ -389,23 +400,23 @@ function quests(){
 /* ---------- sheets and toasts ---------- */
 let modalDone=null,back=null,sheetAt=-1e4;
 function sheet(html,onAct){
-  sheetAt=performance.now();back=document.activeElement;$('#modal').innerHTML=`<div class="veil"><div class="sheet paper stack" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;modalDone=onAct;$('.sheet').focus({preventScroll:true});
+  sheetAt=performance.now();back=document.activeElement;$('#modal').innerHTML=`<div class="veil"><div class="sheet paper stack" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;modalDone=onAct;$('.sheet').setAttribute('aria-label',$('.sheet h2')?.textContent||'Options');$('#toast').classList.remove('on');for(const i of ['#app','#nav'])$(i).inert=true;$('.sheet').focus({preventScroll:true});
 }
-function closeSheet(){$('#modal').innerHTML='';modalDone=null;if(back&&back.isConnected)back.focus({preventScroll:true})}
+function closeSheet(){for(const i of ['#app','#nav'])$(i).inert=false;$('#modal').innerHTML='';modalDone=null;if(back&&back.isConnected)back.focus({preventScroll:true})}
 function ask(title,text,yes,fn,bad=true,extra=''){
   sheet(`<h2>${title}</h2><p>${text}</p>${extra}<button class="btn ${bad?'bad':'go'}" data-m="yes">${yes}</button><button class="btn" data-m="no">Cancel</button>`,m=>{const box={};document.querySelectorAll('.sheet input[type=checkbox]').forEach(x=>box[x.name]=x.checked);closeSheet();if(m==='yes')fn(box)});
 }
 let toastT,toastFn;
 function toast(msg,label,fn){
   clearTimeout(toastT);toastFn=fn;const t=$('#toast');
-  t.innerHTML=`<span>${esc(msg)}</span>${label?`<button class="btn" data-a="toast">${label}</button>`:''}`;t.classList.add('on');
+  t.innerHTML=`<span>${esc(msg)}</span>${label?`<button class="btn" data-a="toast">${label}</button>`:''}`;t.classList.remove('up');t.classList.add('on');speak(msg);
   toastT=setTimeout(()=>t.classList.remove('on'),label?5000:3500);
 }
 /* Guess muscle and weight type from the name, so adding mid-workout is just typing and tapping Add */
 function guess(n){
   const t=(re,v)=>re.test(n)?v:null;
   return {muscle:t(/tricep|bicep|curl|push ?down|skull|\bdips?\b/i,'arms')||t(/shoulder|lateral|delt|overhead|front raise|shrug|face ?pull/i,'shoulders')||t(/bench|chest|pec|fly|flies|push.?up|press.?up/i,'chest')||t(/row|pull|lat\b|chin.?up|deadlift/i,'back')||'other',
-    load:t(/pull.?up|chin.?up|\bdips?\b|push.?up|press.?up/i,'body')||t(/dumbbell|\bdb\b|lateral/i,'hand')||'total'};
+    load:t(/pull.?up|chin.?up|\bdips?\b|push.?up|press.?up/i,'body')||(!/cable|machine|dumbbell|weighted/i.test(n)&&t(/sit.?up|crunch|plank|leg raise|knee raise|burpee/i,'body'))||t(/dumbbell|\bdb\b|lateral/i,'hand')||'total'};
 }
 function exerciseSheet(e,isNew,cb,fromWorkout){
   const live=fromWorkout&&!isNew;
@@ -459,7 +470,7 @@ function tick(si){
     return toast('Set '+(si+1)+' unticked.','Undo',()=>{if(db.active?.exercises[ei]!==e||!e.sets.includes(s)||s.t||s.w==null||!s.r)return;s.t=t;nextOpen(ei,e.sets.indexOf(s));save();render()})}
   if(s.w==null||!s.r){
     const f=s.w==null?'#fw':'#fr';if(ui.si!==si){ui.si=si;render()}
-    $(f).focus();return toast(s.w==null?'Enter the weight first. Use 0 for none.':'Enter at least 1 rep.');
+    $(f).focus();toast(s.w==null?'Enter the weight first. Use 0 for none.':'Enter at least 1 rep.');return $('#toast').classList.add('up'); /* clear of the keyboard */
   }
   const l=lastWorking(e,si),ei=ui.ei;
   s.t=Date.now();
@@ -467,10 +478,9 @@ function tick(si){
   ui.fresh=[ei,si];
   const unfill=()=>filled.forEach(([x,w,a])=>{if(!x.t&&x.auto){x.w=w;x.auto=a}});
   if(!save()){s.t=null;unfill();return render()}
-  const at={x:innerWidth/2};
   nextOpen(ei,si);render('cur');
-  /* just above where the current set comes to rest, so the numbers stay readable */
-  at.y=clamp((innerHeight-($('.cur')?.offsetHeight||280))/2-44,150,innerHeight-160);
+  /* over the clock in the header, so it never covers a number you need */
+  const at={x:innerWidth-72,y:($('.top')?.getBoundingClientRect().bottom||90)-46};
   /* the tick shows first, then the sums: they can take a moment on a phone with years of workouts */
   setTimeout(()=>{if(s.t&&db.active?.exercises[ei]===e&&e.sets[si]===s)rewards(game('setReward',db,ei,si),at)},30);
   const beat=l&&((s.w>l.w&&s.r>=l.r)||(s.w===l.w&&s.r>l.r));
@@ -606,6 +616,17 @@ const acts={
   open(d){ui.open=ui.open===d.id?null:d.id;render()},
   item(d){ui.item=ui.item?.[0]===d.k&&ui.item[1]===+d.i?null:[d.k,+d.i];render()},
   del(d){const w=db.workouts.find(w=>w.id===d.id);if(w)ask('Delete this workout?',`${day(w.start)} will be removed from your history. This can't be undone.`,'Delete',()=>{db.workouts=db.workouts.filter(x=>x.id!==w.id);save();render()})},
+  /* put right a slip in a finished workout; levels and bests are worked out again from the log */
+  editlog(d){const w=db.workouts.find(w=>w.id===d.id),e=w?.exercises[+d.i];if(!e)return;
+    sheet(`<h2>Correct ${esc(e.name)}</h2><p class="small">${day(w.start)}. Set the reps to 0 to remove a set.</p><div class="form fix"><span></span><span class="small">${e.load==='hand'?'kg each':e.load==='body'?'kg added':'kg'}</span><span class="small">Reps</span>${e.sets.map((s,i)=>`<b class="num">${i+1}</b><input data-w="${i}" inputmode="decimal" maxlength="6" autocomplete="off" aria-label="Set ${i+1} weight" value="${kg(s.w)}"><input data-r="${i}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Set ${i+1} reps" value="${s.r}">`).join('')}</div><p id="xe" role="alert" style="color:var(--bad)"></p><button class="btn go" data-m="yes">Save</button><button class="btn" data-m="no">Cancel</button>`,m=>{
+      if(m==='no')return closeSheet();
+      const sets=e.sets.map((s,i)=>({...s,w:parseNum($(`[data-w="${i}"]`).value,999),r:parseNum($(`[data-r="${i}"]`).value,999,true)}));
+      const say=t=>$('#xe').textContent=t;
+      if(sets.some(s=>s.w==null||s.r==null))return say('Every box needs a number.');
+      const left=sets.filter(s=>s.r);if(!left.length&&w.exercises.length===1)return say('To remove everything, delete the workout instead.');
+      closeSheet();const old=db.workouts;
+      const now={...w,bk:false,exercises:w.exercises.map(x=>x===e?{...e,sets:left}:x).filter(x=>x.sets.length)};
+      db.workouts=old.map(x=>x===w?now:x);const ok=save();if(!ok)db.workouts=old;render();if(ok)toast('Corrected.','Undo',()=>{db.workouts=db.workouts.map(x=>x===now?w:x);save();render()})})},
   backup,
   reload(){location.reload()},
   savebroken(){const all=[kept(KEY_BROKEN),kept(KEY_BROKEN2),ui.block==='broken'?kept(KEY):null].filter(Boolean);
@@ -643,6 +664,7 @@ document.addEventListener('click',ev=>{
   const [id,n]=x.split('.');if(!n)return acts[id](b.dataset);
   const p=PQ.parts.find(p=>p.id===id);if(p?.acts?.[n])partTry(p,c=>p.acts[n](b.dataset,c));
 });
+document.addEventListener('touchstart',()=>{},{passive:true}); /* iPhones only show buttons pressed in if a page listens for touches */
 document.addEventListener('submit',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&modalDone)closeSheet();
