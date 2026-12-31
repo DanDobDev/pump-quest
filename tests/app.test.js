@@ -46,7 +46,7 @@ let p=await ctx.newPage();p.setDefaultTimeout(8000);const errs=[];p.on('pageerro
  await p.setViewportSize({width:320,height:568});await p.locator('[data-v=home]').click();await a('start').click();await shot('12-small');ok('no sideways scroll at 320',!await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth));
  await a('discard').click();await p.locator('[data-m=yes]').click();
  // QA regressions
- await p.setViewportSize({width:390,height:667});await p.evaluate(()=>{localStorage.clear()});await p.reload();await a('start').click();
+ await p.setViewportSize({width:390,height:667});await p.evaluate(()=>{localStorage.clear()});await p.reload();await a('start').click();await p.waitForTimeout(450);
  await p.fill('#fw','225');await p.evaluate(()=>window.REAL=1);
  await p.locator('.tickbig').tap();await p.waitForTimeout(150);await p.locator('.tickbig').tap();
  ok('double tap logs one set',(await data()).active.exercises[0].sets.filter(s=>s.t).length===1);

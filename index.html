@@ -32,6 +32,8 @@
 <script src="./extras-data.js"></script>
 <script src="./extras-art.js"></script>
 <script src="./extras.js"></script>
+<link rel="stylesheet" href="./rest.css">
+<script src="./rest.js"></script>
 <script>
 'use strict';
 /* If a helper file didn't arrive, log without it */
@@ -341,7 +343,7 @@ let foeT;const foeLater=()=>{clearTimeout(foeT);foeT=setTimeout(()=>{const f=$('
 function workout(){
   const w=db.active,t=totals(w);
   const foe=foeNow();
-  let h=`<div class="top"><button class="back" data-a="go" data-v="home" aria-label="Back to camp">‹</button>${foe?foePic(foe,56):''}<div class="grow">${foe?`<div class="who">${esc(foe.name)}</div><div id="foehp">${foeBar(foe)}</div>`:''}</div><div class="clk" id="clock">${clock()}</div></div><div class="stack">`;
+  let h=`<div class="top"><button class="back" data-a="go" data-v="home" aria-label="Back to camp">‹</button>${foe?foePic(foe,56):''}<div class="grow">${foe?`<div class="who">${esc(foe.name)}</div><div id="foehp">${foeBar(foe)}</div>`:''}</div><div class="clk" id="clock">${clock()}</div>${slot('timer')}</div><div class="stack">`; /* rest timer */
   w.exercises.forEach((e,ei)=>{
     const open=ei===ui.ei,d=e.sets.filter(s=>s.t).length,col=MUSCLES[e.muscle][1];
     h+=`<section class="ex"><button class="exhead" data-a="ex" data-i="${ei}" aria-expanded="${open}"><div class="row">${icon(e.muscle,'s')}<h3 class="grow">${esc(e.name)}</h3><span class="num ${d===e.sets.length?'':'muted'}" style="${d===e.sets.length?'color:var(--good)':''}">${d}/${e.sets.length}</span></div>${barbell(e.sets,col,{h:open?48:32,fresh:ui.fresh&&ui.fresh[0]===ei?ui.fresh[1]:-1})}</button>`;
@@ -484,7 +486,7 @@ function tick(si){
   if(!save()){s.t=null;unfill();return render()}
   nextOpen(ei,si);render('cur');
   /* over the clock in the header, so it never covers a number you need */
-  const at={x:innerWidth-72,y:($('.top')?.getBoundingClientRect().bottom||90)-46};
+  const at={x:innerWidth-72,y:($('#clock')?.getBoundingClientRect().bottom||80)-36};
   /* the tick shows first, then the sums: they can take a moment on a phone with years of workouts */
   setTimeout(()=>{if(s.t&&db.active?.exercises[ei]===e&&e.sets[si]===s)rewards(game('setReward',db,ei,si),at)},30);
   const beat=l&&((s.w>l.w&&s.r>=l.r)||(s.w===l.w&&s.r>l.r));

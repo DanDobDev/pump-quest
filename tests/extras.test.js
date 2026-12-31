@@ -27,18 +27,18 @@ const db=(w,active=null)=>({workouts:w,active,extra:{}});
 }
 const {chromium}=require('playwright'),A=path.join(__dirname,'..'),S=path.join(require('os').tmpdir(),'pump-quest-shots/');fs.mkdirSync(S,{recursive:true});
 const T={html:'text/html',js:'text/javascript',json:'application/json',png:'image/png',css:'text/css',woff2:'font/woff2'};
-const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].replace('/gym/','')||'index.html';try{const b=fs.readFileSync(path.join(A,p));r.writeHead(200,{'content-type':T[p.split('.').pop()]});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(8125);
+const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].replace('/gym/','')||'index.html';try{const b=fs.readFileSync(path.join(A,p));r.writeHead(200,{'content-type':T[p.split('.').pop()]});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(8142);
 (async()=>{
   const b=await chromium.launch(),ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,serviceWorkers:'block'}),p=await ctx.newPage(),errs=[];
   p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>/part|error/i.test(m.type()+m.text())&&m.type()!=='log'&&errs.push(m.text()));
   const shot=n=>p.screenshot({path:S+'x-'+n+'.png',fullPage:/hall|quests/.test(n)}),store=()=>p.evaluate(()=>JSON.parse(localStorage['pumpquest:data']).extra.extras);
-  await p.goto('http://localhost:8125/gym/');
+  await p.goto('http://localhost:8142/gym/');
   /* four workouts, the last one two days ago */
   await p.evaluate(()=>{const n=Date.now(),H=864e5;db.workouts=[9,7,4,2].map((d,i)=>({id:'h'+i,start:n-d*H,end:n-d*H+36e5,savedAt:n-d*H,name:'My workout',exercises:db.plan.exercises.map(e=>({...e,sets:[0,1,2].map(j=>({w:e.load==='body'?0:20+i*2.5,r:10+(e.load==='body'?i:0),warm:false,t:n-d*H+j*1e5}))}))}));db.extra={};save();render()});
   await p.locator('[data-a="extras.cook"]').scrollIntoViewIfNeeded();await shot('camp');await p.locator('[data-a="extras.cook"]').click();ok('stew saved',(await store()).stews.length===1);await shot('camp2');
   await p.locator('nav [data-v=quests]').click();await shot('quests');await p.locator('[data-a="extras.road"][data-i="1"]').click();ok('road saved, next fork offered',(await store()).roads[0]===1&&await p.locator('[data-id=f2]').count()===2);
   await p.locator('[data-id=f2][data-i="0"]').click();await shot('quests2');
-  await p.locator('nav [data-v=home]').click();await p.locator('[data-a=start]').click();ok('no pond before a set is done',await p.locator('[data-a="extras.pond"]').count()===0);
+  await p.locator('nav [data-v=home]').click();await p.locator('[data-a=start]').click();await p.waitForTimeout(450);ok('no pond before a set is done',await p.locator('[data-a="extras.pond"]').count()===0);
   await p.locator('.tickbig').click();await p.waitForTimeout(700);await p.locator('[data-a="extras.pond"]').click();await p.waitForTimeout(500);
   const before=await p.evaluate(()=>JSON.stringify(db.active));
   await p.locator('.water').click();await p.waitForTimeout(400);await p.locator('.water').click();ok('too soon costs nothing',(await p.textContent('.say')).includes('Too soon')&&(await p.textContent('.left')).startsWith('3'));
@@ -56,7 +56,7 @@ const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].replace('/gym/',
   for(const w of [390,320]){await p.setViewportSize({width:w,height:667});for(const v of ['hall','quests']){if(v==='quests'){await p.locator('[data-a=go]').first().click();await p.locator('nav [data-v=quests]').click()}ok(`${v} fits ${w}`,!await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth))}
     if(w===390){await p.locator('nav [data-v=hero]').click();await p.locator('[data-p="extras.hall"]').click()}}
   await p.evaluate(()=>{db.extra.extras.roads=[1];render()});await p.waitForTimeout(700);await p.evaluate(()=>{const b=()=>document.querySelector('[data-a="extras.road"]').click();b();try{b()}catch{}});ok('a double tap picks one road',(await store()).roads.length===2);
-  {await p.locator('nav [data-v=home]').click();await p.locator('[data-a=start]').click();if(!await p.inputValue('#fw'))await p.fill('#fw','20');await p.locator('.tickbig').click();await p.waitForTimeout(700);await p.locator('[data-a="extras.pond"]').click();
+  {await p.locator('nav [data-v=home]').click();await p.locator('[data-a=start]').click();await p.waitForTimeout(450);if(!await p.inputValue('#fw'))await p.fill('#fw','20');await p.locator('.tickbig').click();await p.waitForTimeout(700);await p.locator('[data-a="extras.pond"]').click();
     await p.evaluate(()=>{db.active.start-=7*36e5;db.active.exercises.forEach(e=>e.sets.forEach(s=>{if(s.t)s.t-=7*36e5}));save();document.dispatchEvent(new Event('visibilitychange'))});
     ok('back hours later: asks about the workout, not the pond',(await p.textContent('.sheet')).includes('Still on this workout'));await p.waitForTimeout(500);await p.locator('[data-m=no]').click();await p.locator('[data-a=discard]').click();await p.waitForTimeout(500);await p.locator('[data-m=yes]').click()}
   const kept=JSON.stringify(await store());await p.reload();ok('survives reopening',JSON.stringify(await p.evaluate(()=>db.extra.extras))===kept);
