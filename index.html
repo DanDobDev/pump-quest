@@ -29,6 +29,10 @@
 <!-- extra features, each in its own file: see parts.js -->
 <script>
 'use strict';
+/* If a helper file didn't arrive, log without it */
+Object.hasOwn??=(o,k)=>Object.prototype.hasOwnProperty.call(o,k); /* iOS before 15.4 */
+window.PQ??={parts:[],add(){}};
+window.PQArt??={ICONS:{},BUILDS:{none:0},foe:()=>'',scene:()=>'',install(){}};
 /* ---------- constants ---------- */
 const KEY='pumpquest:data', KEY_UNDO='pumpquest:before-restore', KEY_BROKEN='pumpquest:unreadable', KEY_BROKEN2=KEY_BROKEN+'-2';
 const MUSCLES={shoulders:['Shoulders','#5BA3D9'],chest:['Chest','#D9543F'],back:['Back','#A283D6'],arms:['Arms','#E09A24'],other:['Other','#A09480']};
@@ -605,7 +609,7 @@ const acts={
     ask('Undo the last restore?',`This brings back the ${plural(u.db.workouts.length,'workout')} you had before restoring${k?`, and keeps the ${plural(k,'workout')} you have logged since`:''}.`,'Undo restore',()=>{
       const old=db;db=withSince(u);if(!save(true)){db=old;saveFailed=false;return toast('Not enough room to undo. Nothing was changed.')}
       try{localStorage.removeItem(KEY_UNDO)}catch{} render('top');toast('Restore undone.')},false)},
-  update(){ui.wantUpdate=true;ui.update?.postMessage('go')}
+  update(){if(ui.update?.state!=='installed')return location.reload();ui.wantUpdate=true;ui.update.postMessage('go')}
 };
 /* A workout left open for hours: offer to close it at its real end time */
 function stale(){
@@ -664,20 +668,21 @@ async function wake(){
   if(want&&!lock&&navigator.wakeLock){lock='asking';try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);if(ui.view!=='workout'){lock.release()}}catch{lock=null}}
   else if(!want&&lock?.release){lock.release();lock=null}
 }
-document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible'){if(ui.block==='read'&&!db.active&&(()=>{try{localStorage.getItem(KEY);return 1}catch{}})())return location.reload();reg?.update().catch(()=>{});if(ui.view in TABS&&!modalDone)render();if(ui.view==='workout')stale()}});
+document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible'){if(ui.block==='read'&&!db.active&&(()=>{try{localStorage.getItem(KEY);return 1}catch{}})())return location.reload();reg&&(reg.active||reg.waiting||reg.installing)?reg.update().catch(()=>{}):connect?.();if(ui.view in TABS&&!modalDone)render();if(ui.view==='workout')stale()}});
 /* Going Back in Safari can wake an old copy of the page. Start fresh, or it would save old data over new. */
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 setInterval(()=>{const c=$('#clock');if(c&&db.active)c.innerHTML=clock()},15000);
 
 /* ---------- offline copy and updates ---------- */
-let reg=null;
+let reg=null,connect=null;
 if('serviceWorker'in navigator){
   const had=!!navigator.serviceWorker.controller;let reloading=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if((had||ui.wantUpdate)&&!reloading){reloading=true;location.reload()}});
-  navigator.serviceWorker.register('./sw.js').then(r=>{
+  connect=()=>navigator.serviceWorker.register('./sw.js').then(r=>{
     reg=r;const ready=w=>{if(w&&navigator.serviceWorker.controller){ui.update=w;if(ui.view==='home')render()}};
     ready(r.waiting);r.addEventListener('updatefound',()=>{const w=r.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed')ready(w)})});
   }).catch(()=>{});
+  connect();
 }
 
 PQArt.install();
