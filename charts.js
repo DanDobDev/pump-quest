@@ -156,9 +156,10 @@ function muscles(c,all,now){
   if(!use.length)return h+empty();
   const avg=(k,m)=>Q.sum(use.map(w=>w[k][m]||0))/use.length,val=m=>avg('parts',m),rows=[...MUSCLES,...EXTRAS.filter(val)],say=v=>v&&v<1?'<1':Math.round(v);
   h+=card('Sets a week',bars(rows.map(m=>[c.icon(m),NAMES[m],val(m),say(val(m)),COLORS[m]]))+note(`${full.length?`Average over ${plural(full.length,'full week')} you trained.`:'Your weeks so far.'} Warm-ups not counted. More isn't automatically better.`));
-  /* arms and legs, muscle by muscle. Without either, this would only repeat the card above. */
-  const fine=Object.keys(FINE).filter(g=>avg('groups',g)),part=g=>Q.partOf({name:'',group:g,muscle:Q.library().GROUPS[g][1]});
-  if(fine.some(g=>['arms','legs'].includes(part(g))))h+=card('By muscle group',`<div class="fine">${bars(fine.map(g=>[c.icon(Q.iconOf(g,part(g)),'s'),FINE[g],avg('groups',g),say(avg('groups',g)),COLORS[part(g)]]))}</div>`+note('Average sets a week, going by the name of each exercise.'));
+  /* arms and legs, muscle by muscle: the rest are in the card above */
+  const part=g=>Q.partOf({name:'',group:g,muscle:Q.library().GROUPS[g][1]});
+  const fine=!Q.library()?[]:Object.keys(FINE).filter(g=>['arms','legs'].includes(part(g))&&avg('groups',g));
+  if(fine.length)h+=card('Arms and legs, up close',`<div class="fine">${bars(fine.map(g=>[c.icon(Q.iconOf(g,part(g)),'s'),FINE[g],avg('groups',g),say(avg('groups',g)),COLORS[part(g)]]))}</div>`+note('Average sets a week, going by the name of each exercise.'));
   const last=m=>{const d=all.filter(x=>x.muscle===m).map(x=>x.sessions[x.sessions.length-1].day);return d.length?Math.max(...d):null};
   h+=card('Last trained',shown(all).map(m=>`<div class="kv">${c.icon(m,'s')}<span>${NAMES[m]}</span><b class="num">${last(m)==null?'Not yet':ago(last(m),today)}</b></div>`).join(''));
   if(list.length>2){

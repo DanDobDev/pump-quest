@@ -7,6 +7,7 @@ A workout logger for the iPhone Home Screen. Free, works offline, and keeps work
 - `art.js` draws the icons, foes, textures and camp scene. All original.
 - `game.js` holds the game rules: levels, bests, boss, quests, badges and loot, all worked out from the workout log. Check it with `node tests/game.test.js`.
 - `hero.js` is the character who grows with your lifts: the growth rules and the drawing. `tests/hero.test.js` checks it.
+- `library.js` lists 134 exercises in 11 muscle groups and works out which group any exercise belongs in. Saved workouts keep the five old muscle names; only your own exercises may store a `group`. Check it with `node tests/library.test.js`.
 - `stats.js` does the sums for the Log tab's Progress screens; `charts.js` and `charts.css` draw them. Legs and core are saved as 'other' and told apart by `library.js`. `tests/charts.test.js` checks the sums and `tests/charts.app.test.js` the screens.
 - `hero-look.js` lets you choose his skin, hair and face, and which loot he wears. `tests/look.test.js` checks it.
 - `village.js` is the village, the resting-muscles map and the weekly news; `village-art.js` draws them and `village.css` styles them. Nothing is saved. Check with `tests/village.test.js`.

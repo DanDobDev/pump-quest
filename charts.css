@@ -2,7 +2,7 @@
 .seg{display:flex;gap:4px}
 .seg{padding:4px;border-radius:14px;background:var(--panel)}
 .seg button{flex:1;min-width:0;min-height:44px;padding:4px;border-radius:10px;font:600 15px/1 var(--body);color:var(--muted)}
-.seg button[aria-pressed=true]{color:#fff;background:#8E2B1D}
+.seg button[aria-pressed=true]{color:#fff;background:#467D28}
 .paper .seg{background:var(--well)}
 /* the time range sits lighter than the tabs above it */
 :not(.paper)>.seg.slim{background:none;padding:0}
@@ -10,7 +10,7 @@
 /* Workouts or Progress shares the title's line when it fits */
 @media (min-width:360px){.title:has(+.seg){padding-right:204px}.title:has(+.seg) .ic{display:none}.title+.seg{width:200px;margin:-52px 0 12px auto}}
 .seg.tabs{gap:0}
-.seg.tabs button{flex:1 1 auto;min-width:44px;white-space:nowrap;font-size:14px;padding:4px 3px}
+.seg.tabs button{flex:1 1 auto;min-width:44px;white-space:nowrap;font-size:14px;padding:4px 2px}
 .seg.slim button{min-height:44px;font-size:14px}
 .onpaper{--ink:#17110B}
 .tiles{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;text-align:center}

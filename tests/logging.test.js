@@ -62,8 +62,14 @@ run(8126,{
   async 'filling the plan from the list'({p,seed,a,ok,raw}){
     await seed(four());await p.locator('nav [data-v=plan]').click();await a('library').click();await nx(p);await p.selectOption('#lg','hamstrings');const c=()=>p.locator('.choice').first();
     await c().click();await c().and(p.locator('[aria-pressed=true]')).waitFor();let x=(await raw()).plan.exercises;ok('added',x.length===5&&x[4].muscle==='other');
-    await nx(p);await c().click();ok('second tap takes it out',(await raw()).plan.exercises.length===4);await p.locator('[data-m=done]').click();
+    await nx(p);await c().click();ok('a later tap takes it out',(await raw()).plan.exercises.length===4);await nx(p);await dbl(p,'.choice >> nth=3');ok('a double tap adds just one',(await raw()).plan.exercises.length===5);await p.locator('[data-m=done]').click();
     await a('more').click();await p.locator('[data-a=down][data-i="0"]').click();ok('order',(await raw()).plan.exercises[0].id==='row')},
+  async 'whole workout goes in order and is remembered; removing stays in the group'({p,seed,a,ok}){
+    const d=four();d.plan.exercises.splice(2,0,{...ex('fly','Cable fly'),load:'hand',sets:3,reps:10});await seed(d);await a('start').click();await nx(p);
+    await a('editlive').click();await nx(p);await p.locator('[data-m=delete]').click();ok('next chest exercise',await p.textContent('.top .who')==='Cable fly');await nx(p);await a('toast').click();await nx(p);
+    await p.selectOption('#grp','all');for(let i=0;i<3;i++){await p.locator('.tickbig').click();await nx(p)}ok('in order',await p.textContent('.top .who')==='Row');
+    await p.reload();ok('still the whole workout',await p.inputValue('#grp')==='all');
+    const r=await p.evaluate(()=>{const t=document.querySelector('.top').getBoundingClientRect(),c=document.querySelector('.cur').getBoundingClientRect();return c.top>=t.bottom-1&&c.bottom<=innerHeight});ok('the set is in view',r)},
   async 'works without the exercise list file'({p,seed,a,ok}){
     await p.addInitScript(()=>Object.defineProperty(window,'PQLibrary',{get:()=>undefined,set(){}}));await seed(four());await a('start').click();await nx(p);await p.locator('.tickbig').click();ok('logs',ticked(await act(p))==='1,0,0,0');
     await p.selectOption('#grp','arms');ok('groups fall back to the five '+await p.textContent('.exhead h3'),(await p.textContent('.exhead h3'))==='Curl')},

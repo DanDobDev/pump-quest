@@ -11,4 +11,7 @@ const g=(name,muscle,group)=>L.groupOf({name,muscle,group});
 for(const [n,m,w] of [['Incline bench press','chest','chest'],['Narrow grip row','back','back'],['Triceps pushdown','arms','triceps'],['Dips','arms','triceps'],['Cable biceps curl','arms','biceps'],['Preacher curl','arms','biceps'],
   ['Tricep pushdown','arms','triceps'],['My odd arm thing','arms','biceps'],['Zercher squat','other','quads'],['Sled','other','misc'],['Dips','chest','chest'],['Curl','back','back'],['Bench press','nonsense','misc']])ok(`${n} (${m}) is ${w}`,g(n,m)===w);
 ok('a chosen group wins',g('Sled','other','glutes')==='glutes');ok('unless it disagrees with the muscle',g('Sled','other','chest')==='misc');ok('nonsense group ignored',g('Sled','other','__proto__')==='misc');
+for(const [n,w] of [['Reverse fly','shoulders'],['Cable crossover','chest'],['Dumbbell press','chest'],['OHP','shoulders'],['Lateral pulldown','back'],['Chest to bar pull ups','back'],['Glute ham raise','hamstrings'],['Cable pull through','glutes'],['Leg press machine','quads'],['Dumbbell chin up','back']])ok(`typing ${n} suggests ${w}`,(L.find(n)?.group||L.hint(n))===w);
+ok('hyphens and plurals are the same name',L.find('pull-up')?.name==='Pull ups'&&L.find('Dip')?.name==='Dips');
+ok('listed exercises stay separate',!L.LIST.some(a=>L.LIST.some(b=>a!==b&&L.same(a,b.name))));
 process.exitCode=bad?1:0;console.log(bad?bad+' failed':'All passed');

@@ -151,33 +151,45 @@ Side bend|h|2`
 };
 const LIST=Object.entries(RAW).flatMap(([group,t])=>t.split('\n').map(l=>{const [name,load,step]=l.split('|');
   return {name,group,muscle:GROUPS[group][1],load:{h:'hand',b:'body'}[load]||'total',step:+step||2.5}}));
-const byName=new Map(LIST.map(x=>[x.name.toLowerCase(),x]));
+/* "Pull-up", "pull ups" and "Pull up" are one name */
+const plain=n=>String(n).trim().toLowerCase().replace(/-/g,' ').replace(/\s+/g,' ').replace(/([a-z][^s])s\b/g,'$1');
+const byName=new Map(LIST.map(x=>[plain(x.name),x])),find=n=>byName.get(plain(n));
 /* Words that give a home-made name away, most telling first */
 const HINTS=[
+  ['back',/pull.?ups?\b|chin.?ups?\b|lat(eral)?s? pull|supported.*\brow/i],
+  ['shoulders',/reverse (cable |dumbbell |machine )?(fl(y|ies|ye|yes)|pec)|\brear\b|arnold|\bohp\b|side raise|pike|handstand|y raise/i],
+  ['triceps',/(overhead|rope|cable|dumbbell|triceps?) (cable |dumbbell |rope |triceps? )?ext|diamond|\bjm press/i],
   ['calves',/\bcal(f|ves)\b|tibialis/i],
-  ['hamstrings',/hamstring|\bleg curls?\b|\bham curl|nordic|romanian|\brdls?\b|stiff.?leg|good morning|back extension/i],
-  ['glutes',/glute|hip (thrust|abduct|adduct)|kickback machine|sumo/i],
+  ['hamstrings',/hamstring|glute.?ham|hyperextension|(single|one).?leg(ged)? (dumbbell )?deadlift|\bleg curls?\b|\bham curl|nordic|romanian|\brdls?\b|stiff.?leg|good morning|back extension/i],
+  ['glutes',/glute|\bhip\b|cable kick.?back|kickback machine|pull.?through|\b(ab|ad)ductor|sumo/i],
   ['core',/\babs?\b|crunch|sit.?up|plank|(leg|knee) raise|russian twist|oblique|wood.?chop|pallof|\bcore\b/i],
   ['quads',/squat|leg press|leg ext|lunge|\bquads?\b|step.?up/i],
   ['forearms',/wrist|forearm|reverse curl|farmer|\bgrip(per)?s\b/i],
+  ['chest',/chest dip/i],
   ['triceps',/tricep|push.?down|skull|\bdips?\b|kick.?back|close grip bench/i],
   ['biceps',/bicep|curl/i],
   ['shoulders',/shoulder|lateral|delt|overhead|military|front raise|shrug|face ?pull|upright row/i],
-  ['chest',/bench|chest|\bpecs?\b|fly|flies|push.?up|press.?up/i],
+  ['chest',/bench|chest|\bpecs?\b|fly|flies|cross.?over|push.?up|press.?up|(dumbbell|\bdb|barbell|incline|decline|floor|machine) press/i],
   ['back',/\brows?\b|pull|\blats?\b|chin.?up|deadlift/i]
 ];
 const hint=n=>HINTS.find(([,re])=>re.test(n))?.[0];
 const own=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
 /* What someone chose wins, then this list, then the name, then the muscle it was saved under.
    The answer always agrees with the saved muscle, so an exercise never sits in one place here and another in the stats. */
+const memo=new Map(); /* asked for every exercise of every workout, so remember the answers */
 function groupOf(e){
+  const key=[e.name,e.muscle,e.group,!!root.PQCoach].join('\n');let g=memo.get(key);
+  if(!g)memo.set(key,g=work(e));return g;
+}
+function work(e){
   const fits=g=>g&&(!own(GROUPS,g)?false:GROUPS[g][1]===e.muscle),name=String(e.name||'');
   const coach=root.PQCoach?.LIB?.find(x=>root.PQCoach.same(x,name));
-  for(const g of [e.group,byName.get(name.trim().toLowerCase())?.group,coach&&byName.get(coach.name.toLowerCase())?.group,hint(name)])if(fits(g))return g;
+  for(const g of [e.group,find(name)?.group,coach&&find(coach.name)?.group,...HINTS.filter(([,re])=>re.test(name)).map(h=>h[0])])if(fits(g))return g;
   return {arms:'biceps',other:'misc'}[e.muscle]||(own(GROUPS,e.muscle)?e.muscle:'misc');
 }
-/* The same exercise under another name you might already use, such as "Barbell bench" */
-const same=(x,name)=>{const n=String(name).trim().toLowerCase();return x.name.toLowerCase()===n||!!root.PQCoach?.LIB?.some(c=>c.name===x.name&&root.PQCoach.same(c,n))};
-const api={GROUPS,LIST,groupOf,hint,same,of:g=>LIST.filter(x=>x.group===g)};
+/* The same exercise under another name you might already use, such as "Barbell bench".
+   A name with its own place in the list is its own exercise: a seated leg curl isn't a leg curl. */
+const same=(x,name)=>{const n=String(name).trim().toLowerCase(),k=find(n);if(k)return k.name===x.name||plain(k.name)===plain(x.name);return x.name.toLowerCase()===n||!!root.PQCoach?.LIB?.some(c=>c.name===x.name&&root.PQCoach.same(c,n))};
+const api={GROUPS,LIST,groupOf,hint,find,same,of:g=>LIST.filter(x=>x.group===g)};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.PQLibrary=api;
 })(typeof window!=='undefined'?window:globalThis);
