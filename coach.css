@@ -1,0 +1,18 @@
+/* Workout generator, saved workouts and weight tips. See coach.js. */
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.picks.four{grid-template-columns:repeat(4,1fr)}.picks.three{grid-template-columns:repeat(3,1fr)}
+.picks .btn{flex-direction:column;gap:3px;font-size:23px;padding:8px 6px}
+.picks .btn span{font:13px/1.25 var(--body);text-shadow:none;color:#F1E8CF}
+.picks [aria-pressed=true],.turns[aria-pressed=true]{color:#fff;background:#47732A;box-shadow:inset 2px 2px 0 #8DBB5C,inset -2px -2px 0 #29430F}
+.wks>button{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 8px;text-align:left;border-top:2px solid #0004}
+.wks>button[aria-current]{background:#0003}
+.wks .tag[data-now]{color:#17110B;background:#FFCF3F}
+.lift{padding:8px 0;border-top:2px solid #0003}
+.lift .row{gap:6px}
+.lift .mini{width:44px;height:44px}
+.lift .num{min-width:58px;text-align:center}
+.vol{display:grid;grid-template-columns:112px 1fr;gap:8px 10px;align-items:center}
+.tip{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 4px 8px;font-size:14px;line-height:1.35;color:var(--muted)}
+.tip .btn{flex:none;width:auto;min-height:48px;padding:6px 12px;font-size:21px}
+.why{padding-left:20px;margin:0}.why li+li{margin-top:8px}
+@media (max-width:359px){.picks.four{grid-template-columns:1fr 1fr}.vol{grid-template-columns:1fr}}
