@@ -2,7 +2,7 @@
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),os=require('os');
 const A=path.join(__dirname,'..'),S=path.join(os.tmpdir(),'pump-quest-shots/');fs.mkdirSync(S,{recursive:true});
 const T={html:'text/html',js:'text/javascript',json:'application/json',png:'image/png',css:'text/css',woff2:'font/woff2'};
-const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].slice(1)||'index.html';try{const b=fs.readFileSync(path.join(A,p));r.writeHead(200,{'content-type':T[p.split('.').pop()]});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(8125);
+const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].slice(1)||'index.html';try{const b=fs.readFileSync(path.join(A,p));r.writeHead(200,{'content-type':T[p.split('.').pop()]});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(8129);
 const ok=(n,c)=>{console.log((c?'ok   ':'FAIL ')+n);if(!c)process.exitCode=1};
 (async()=>{
  const b=await chromium.launch(),ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,serviceWorkers:'block'}),p=await ctx.newPage(),errs=[];p.setDefaultTimeout(5000);
@@ -10,7 +10,7 @@ const ok=(n,c)=>{console.log((c?'ok   ':'FAIL ')+n);if(!c)process.exitCode=1};
  const data=()=>p.evaluate(()=>JSON.parse(localStorage['pumpquest:data'])),pic=()=>p.evaluate(()=>document.querySelector('#app .hero canvas').toDataURL()),tab=v=>p.locator(`nav [data-v=${v}]`).click(),wait=t=>p.waitForTimeout(t);
  const item=async n=>{await p.locator(`.slot[aria-label^="${n}"]`).click()},wear=p.locator('[data-a="look.wear"]');
  await p.emulateMedia({reducedMotion:'reduce'}); /* a still hero, so pictures can be compared */
- await p.goto('http://localhost:8125/');await tab('hero');
+ await p.goto('http://localhost:8129/');await tab('hero');
  ok('no Wear button before anything is earned',(await item('Odd Sock'),await wear.count())===0);
  await p.evaluate(()=>{const day=864e5,now=Date.now();db.workouts=Array.from({length:75},(_,i)=>({id:'w'+i,start:now-(75-i)*2*day,end:now-(75-i)*2*day+36e5,savedAt:now,name:'x',exercises:db.plan.exercises.map(e=>({id:e.id,name:e.name,muscle:e.muscle,load:e.load,step:e.step,sets:[1,2,3].map(()=>({w:20+i/3,r:10,warm:false,t:now-(75-i)*2*day}))}))}));save()});
  await p.reload();await tab('hero');await wait(200);await p.screenshot({path:S+'look-hero.png'});
