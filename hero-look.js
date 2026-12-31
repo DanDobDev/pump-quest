@@ -33,7 +33,7 @@ function choose(ctx){
     own?.dress({look:now.look});ctx.render(); /* the hero on the page behind changes too */
   });
   /* hats come off in here, so you can see the hair you are choosing */
-  own=Hero.mount(document.querySelector('.lookhero'),{growth:Hero.growth(ctx.db.workouts),height:164,look:now.look,gear:{...gear(ctx),head:null}});
+  own=Hero.mount(document.querySelector('.lookhero'),{growth:Hero.growth(ctx.db.workouts),height:164*(PQ.sharp||1),still:PQ.sharp>1,look:now.look,gear:{...gear(ctx),head:null}});
 }
 
 PQ.add({
@@ -49,12 +49,12 @@ PQ.add({
     if(ctx.view!=='hero')return;
     const on=gear(ctx),list=loot(ctx),el=root.querySelector('.wearing div');
     root.querySelectorAll('.slot[data-k=loot]').forEach(b=>{
-      const l=list[b.dataset.i],pic=l&&Hero.icon(l),ic=b.querySelector('.ic');
+      const l=list[b.dataset.i],pic=l&&Hero.icon(l,Math.round(36*(PQ.sharp||1))),ic=b.querySelector('.ic');
       if(pic&&ic)ic.style.backgroundImage=`url(${pic})`;
       if(l&&on[l.slot]===l.id){b.classList.add('worn');b.setAttribute('aria-label',l.name+', worn')}
     });
     if(!el)return;
-    const hero=Hero.mount(el,{growth:Hero.growth(ctx.db.workouts),height:180,look:saved(ctx).look,gear:on,turn:el.dataset.slot==='back'?150:25});
+    const hero=Hero.mount(el,{growth:Hero.growth(ctx.db.workouts),height:180*(PQ.sharp||1),still:PQ.sharp>1,look:saved(ctx).look,gear:on,turn:el.dataset.slot==='back'?150:25});
     return()=>hero.destroy();
   },
   acts:{
