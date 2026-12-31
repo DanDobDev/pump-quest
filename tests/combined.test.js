@@ -22,7 +22,7 @@ run(8128,{
     await p.locator('[data-k=loot][aria-label$="not earned yet"]').first().click();ok('a locked one can be looked at',(await p.textContent('main')).includes('Not found yet.'));await nx(p);
     await k('loot').click();ok('and away again',await n('[data-k=loot][data-a=item]')===got&&!(await p.textContent('main')).includes('Not found yet.'));await nx(p);
     const b=await k('badge').boundingBox();await p.touchscreen.tap(b.x+9,b.y+9);await p.waitForTimeout(100);await p.touchscreen.tap(b.x+9,b.y+9);await nx(p);ok('a double tap opens once',await n('[data-k=badge][data-a=item]')===20);
-    await p.evaluate(()=>acts.go({v:'quests'}));ok('one map: here and next',await n('.trail li')===2&&await p.getByRole('heading',{name:'The road'}).count()===1&&await n('.forks button')===2);await k('road').click();ok('all places on a tap',await n('.trail li')===10);
+    await p.evaluate(()=>acts.go({v:'quests'}));ok('one map: here and next',await n('.trail li')===2&&await p.getByRole('heading',{name:'The road',exact:true}).count()===1&&await n('.forks button')===2);await k('road').click();ok('all places on a tap',await n('.trail li')===10);
     await p.evaluate(()=>acts.go({v:'hero'}));ok('folded again next time',await n('[data-k=loot][data-a=item]')===got);
     await p.evaluate(()=>{ui.open=db.workouts.at(-1).id;ui.head='x';ui.view='done';render('top')});await p.locator('.forked').click();ok('the finish screen leads to the fork',await n('.forks button')===2);ok('nothing saved or changed',JSON.stringify(await raw())===was)},
   async 'a big haul is folded on the finish screen'({p,seed,ok}){
@@ -30,6 +30,9 @@ run(8128,{
     const r=p.locator('.loots .row');ok('three first',await r.count()===3);await p.locator('[data-k=won]').click();ok('then all',await r.count()===7)},
   async 'a new hero with nothing yet'({p,seed,ok}){
     await seed(data(0));await p.evaluate(()=>acts.go({v:'hero'}));ok('says so',(await p.textContent('main')).includes('None yet. Workouts earn them.')&&await p.locator('[data-a=item]').count()===0);await p.locator('[data-k=badge]').click();ok('can still look',await p.locator('[data-a=item]').count()===20)},
+  async 'big saved data is never dropped quietly'({p,seed,ok,raw}){
+    const ex=i=>({id:'e'+i,name:'Exercise with quite a long name '+i,muscle:'chest',load:'total',step:2.5,sets:3,reps:10}),others=Array.from({length:60},(_,i)=>({name:'W'+i,turns:false,built:0,exercises:Array.from({length:12},(_,j)=>ex(j))}));
+    await seed(data(2,{extra:{coach:{others,at:0},gone:{x:'y'.repeat(9e4)}}}));await p.evaluate(()=>save());const x=(await raw()).extra;ok('all 60 workouts: '+JSON.stringify(x.coach).length,x.coach.others.length===60);ok('and data of a part that is not loaded',x.gone.x.length===9e4)},
   async 'undoing a restore keeps catches and stews made since'({p,seed,raw,file,yes,a,ok}){
     const now=Date.now(),t=await p.evaluate(()=>dayNo(Date.now()));await seed(data(9,{extra:{extras:{fish:{carp:[3,now-9e8]},stews:[t-9],roads:[0]},rest:{on:true,secs:75}}}));
     await file(data(3,{extra:{extras:{fish:{carp:[1,now-9e9],anchor:[1,now-9e9]},stews:[t-20]}}}));await yes();

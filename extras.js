@@ -108,7 +108,7 @@ function roadCard(finished){
   const just=!!r.arrived&&(finished?worked&&n===1+LEG*mine(H.db).roads.length||(chose===last?.id&&!r.on):!r.on),going=r.on&&(!finished||chose===last?.id);
   if(finished&&!r.fork&&!just&&!going)return '';
   let h='';
-  if(finished&&r.fork&&!just)return `<button class="card paper row forked" data-a="go" data-v="quests">${H.icon('map','l')}<span class="grow"><b>A fork in the road</b><br><span class="small muted">Pick your next side road on Quests.</span></span></button>`;
+  if(finished&&r.fork&&!just)return `<button class="card paper row forked" data-a="extras.fork">${H.icon('map','l')}<span class="grow"><b>A fork in the road</b><br><span class="small muted">Pick your next side road on Quests.</span></span></button>`;
   if(just)h+=`<div class="row" style="align-items:flex-start">${pic(A('keep',r.arrived.keep.icon),48,48)}<div class="grow"><h3>Road's end: ${H.esc(r.arrived.name)}</h3><p class="small">${H.esc(r.arrived.tale)}</p><p class="small muted" style="margin-top:4px"><b>${H.esc(r.arrived.keep.name)}.</b> ${H.esc(r.arrived.keep.text)}</p></div></div>`;
   if(going)h+=`<div class="row" style="align-items:flex-start">${pic(A('road',r.on.road.terrain),96,60,'frame')}<div class="grow"><b>${H.esc(r.on.road.name)}</b><p class="small muted">${H.esc(r.on.road.line)}</p></div></div><p class="small">${r.on.left===1?'One more workout':r.on.left+' more workouts'} to the end of this road, and a keepsake.</p>`;
   if(r.fork&&finished)h+='<p class="small">Another fork is waiting on Quests.</p>';
@@ -220,7 +220,7 @@ root.PQ.add({id:'extras',clean,since,
   /* stand each trophy on its plinth: pictures have different amounts of air under them */
   mount(el){for(const x of el.querySelectorAll('.hall button>*')){const u=/url\("?(data:[^")]+)/.exec(getComputedStyle(x).backgroundImage)?.[1];if(u)air(u).then(k=>x.style.translate=`0 ${k*x.offsetHeight}px`)}},
   pages:{hall(ctx){H=ctx;return hall()}},
-  acts:{pond:use(openPond),
+  acts:{pond:use(openPond),fork:use(()=>H.go('quests')),
     cook:use(()=>{keep(db=>cook(db,Date.now()));H.render()}),
     road:use(d=>{if(performance.now()-choseAt<600)return; /* the next fork may be under the same finger */
       if(keep(db=>choose(db,count(),d.id,+d.i))){choseAt=performance.now();chose=H.db.workouts[H.db.workouts.length-1]?.id}H.render()}),

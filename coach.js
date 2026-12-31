@@ -11,7 +11,7 @@
    Swapping puts db.plan into the gap the other one leaves, so nothing can be lost or doubled. Not allowed during a workout. */
 'use strict';
 {
-const C=window.PQCoach,MAX=12,ROOM=45e3; /* the app keeps at most 50,000 characters for one feature */
+const C=window.PQCoach,MAX=12,ROOM=45e3; /* saved workouts, and characters for all of them */
 let draft=null,wipe=false;
 const text=(s,n,f)=>typeof s==='string'&&s.trim()?s.trim().slice(0,n):f;
 const whole=(n,a,b,f)=>typeof n==='number'&&isFinite(n)?C.clamp(Math.round(n),a,b):f;
@@ -63,16 +63,16 @@ function mine(ctx){
 
 /* ---------- the Plan tab ---------- */
 function planTop(ctx){
-  const {list,now}=all(ctx);if(list.length<2)return '';
+  const {list,now}=all(ctx);const build='<button class="btn" data-a="coach.start">Build me a plan</button>';if(list.length<2)return build;
   const {esc}=ctx,turns=list.filter(w=>w.turns).length;
   return `<div class="card"><h2 style="margin-bottom:8px">Your workouts</h2><div class="wks">${list.map((w,i)=>`<button data-a="coach.pick" data-i="${i}" ${i===now?'aria-current="true"':''}><span class="grow"><b>${esc(w.name)}</b><br><span class="small muted">${count(w.exercises.length,'exercise')}, ${count(size(w),'set')}${w.turns?'':', set aside'}</span></span>${i===now?'<span class="tag" data-now>Up next</span>':''}</button>`).join('')}</div>
-  <p class="small muted" style="margin-top:8px">${turns>1?'Finish one and the next in turn comes up. ':''}Tap a workout to put it up next and edit it below.</p></div>`;
+  <p class="small muted" style="margin-top:8px">${turns>1?'Finish one and the next in turn comes up. ':''}Tap a workout to put it up next and edit it below.</p></div>${build}`;
 }
 function planEnd(ctx){
   const {s,list,now}=all(ctx),w=list[now],many=list.length>1;
   return (many?`<div class="row"><button class="btn turns" data-a="coach.turns" aria-pressed="${w.turns}">Takes turns: ${w.turns?'on':'off'}</button><button class="btn" data-a="coach.drop">Delete workout</button></div>`:'')+
-  `<div class="card stack"><div class="row">${ctx.icon('map','l')}<div class="grow"><h2>Build me a plan</h2><p class="small muted">Pick a goal, your days and your kit. ${many?'Your workouts are':'Your own workout is'} kept.</p></div></div>
-  <button class="btn" data-a="coach.start">Build a plan</button><button class="btn" data-a="coach.add">Add an empty workout</button>
+  `<div class="card stack"><div class="row"><h2 class="grow">More options</h2></div>
+  <button class="btn" data-a="coach.add">Add an empty workout</button>
   <button class="btn turns" data-a="coach.tips" aria-pressed="${s.tips}">Weight tips: ${s.tips?'on':'off'}</button><p class="small muted">Tips say when you look ready for more weight. They never change your numbers unless you tap.</p></div>`;
 }
 function campStart(ctx){

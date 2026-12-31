@@ -132,7 +132,7 @@ function cleanExtra(x){
     if(!/^[a-z]{1,20}$/.test(k)||!x[k]||typeof x[k]!=='object')continue;
     let v=x[k];const p=PQ.parts.find(p=>p.id===k);
     if(p?.clean)try{v=p.clean(v)||{}}catch(e){console.warn('part',k,e)}
-    try{if(JSON.stringify(v).length<5e4)out[k]=v}catch{}
+    out[k]=v; /* however big: if it won't fit on the phone, save() says so. Never drop it quietly */
   }
   return out;
 }
