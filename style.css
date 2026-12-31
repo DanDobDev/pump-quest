@@ -87,6 +87,7 @@ nav button[aria-current=page]{color:#FFE9A8;background:#7E2016;box-shadow:inset 
 .top .clk{font:20px/1.1 var(--head);text-align:right;color:#FFE9A8;text-shadow:1px 1px 0 #000;white-space:nowrap}
 .foe{position:relative;flex:none;background:center/100% 100% no-repeat;image-rendering:pixelated}
 
+.ex{scroll-margin-top:calc(var(--top) + 80px)}
 .exhead{display:block;width:100%;text-align:left;padding:12px 14px 10px}
 .exhead .row{margin-bottom:8px}
 .ex .body{padding:0 10px 10px}

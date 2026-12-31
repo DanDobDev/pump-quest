@@ -91,7 +91,7 @@ function clean(d){
   const objs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object');
   const wk=(w,live)=>{
     const start=time(w.start);if(!start)return null;
-    const exercises=objs(w.exercises).map(e=>({...base(e),sets:objs(e.sets).slice(0,200).map(s=>({w:num(s.w,999,live?null:0),r:Math.round(num(s.r,999,live?10:0)),warm:!!s.warm,t:time(s.t)})).filter(s=>live||s.t)})).filter(e=>e.sets.length);
+    const exercises=objs(w.exercises).map(e=>({...base(e),sets:objs(e.sets).slice(0,200).map(s=>({w:num(s.w,999,live?null:0),r:Math.round(num(s.r,999,live?10:0)),warm:!!s.warm,t:time(s.t),...(live&&s.auto===true?{auto:true}:{})})).filter(s=>live||s.t),...(live&&e.added===true?{added:true}:{}),...(live&&Number.isInteger(e.n0)?{n0:e.n0}:{})})).filter(e=>e.sets.length);
     if(!live&&!exercises.length)return null;
     let id=str(w.id,40,uid());if(!live){if(wids.has(id))id=uid();wids.add(id)}
     const savedAt=live?null:time(w.savedAt)||time(w.end)||start,last=time(d.lastBackup);
@@ -151,7 +151,7 @@ function liveExercise(p){
   const blank={w:p.load==='body'?0:null,r:p.reps};
   const sets=warm.map(s=>({w:s.w,r:s.r,warm:true,t:null}));
   for(let i=0;i<p.sets;i++){const s=work[i]||work[work.length-1]||blank;sets.push({w:s.w,r:s.r,warm:false,t:null})}
-  return {id:p.id,name:p.name,muscle:p.muscle,load:p.load,step:p.step,sets};
+  return {id:p.id,name:p.name,muscle:p.muscle,load:p.load,step:p.step,sets,n0:p.sets}; /* n0: working sets planned, to spot changes made today */
 }
 function totals(w){
   let sets=0,warm=0,reps=0,vol=0,body=false,planned=0;
@@ -393,7 +393,7 @@ function sheet(html,onAct){
 }
 function closeSheet(){$('#modal').innerHTML='';modalDone=null;if(back&&back.isConnected)back.focus({preventScroll:true})}
 function ask(title,text,yes,fn,bad=true,extra=''){
-  sheet(`<h2>${title}</h2><p>${text}</p>${extra}<button class="btn ${bad?'bad':'go'}" data-m="yes">${yes}</button><button class="btn" data-m="no">Cancel</button>`,m=>{const box=$('.sheet input[type=checkbox]')?.checked;closeSheet();if(m==='yes')fn(box)});
+  sheet(`<h2>${title}</h2><p>${text}</p>${extra}<button class="btn ${bad?'bad':'go'}" data-m="yes">${yes}</button><button class="btn" data-m="no">Cancel</button>`,m=>{const box={};document.querySelectorAll('.sheet input[type=checkbox]').forEach(x=>box[x.name]=x.checked);closeSheet();if(m==='yes')fn(box)});
 }
 let toastT,toastFn;
 function toast(msg,label,fn){
@@ -425,7 +425,8 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
     const err=!name?'Give the exercise a name.':!sets?'Sets must be 1 to 20.':!reps?'Reps must be 1 or more.':'';
     const list=fromWorkout?db.active.exercises:db.plan.exercises;
     const dup=list.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase());
-    if(err||dup){$('#xe').textContent=err||'That exercise is already in this workout.';return}
+    const inPlan=live&&db.plan.exercises.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase());
+    if(err||dup||inPlan){$('#xe').textContent=err||(dup?'That exercise is already in this workout.':'My workout already has an exercise with that name.');return}
     const out={...e,name,muscle:$('#xm').value,load:$('#xl').value,sets,reps,step:+$('#xp').value};
     if(isNew){const old=knownId(name,out.load);if(old&&!list.some(x=>x.id===old))out.id=old}
     closeSheet();cb(out);
@@ -441,8 +442,12 @@ function knownId(name,load){
 /* ---------- workout logic ---------- */
 const curEx=()=>db.active.exercises[ui.ei];
 const cur=()=>curEx()?.sets[ui.si];
+/* the exercise with the newest tick: where you are, even if you went out of order */
+const lastEx=()=>{let i=0,m=0;db.active.exercises.forEach((e,k)=>e.sets.forEach(s=>{if(s.t>m){m=s.t;i=k}}));return i};
 function nextOpen(ei=0,si=-1){
   const ex=db.active.exercises,n=ex.length;
+  /* later sets first, then any skipped earlier ones, then the next exercise */
+  if(si>=0&&ex[ei]&&!ex[ei].sets.some((s,j)=>!s.t&&j>si))si=-1;
   for(let k=0;k<=n;k++){const i=(ei+k)%n,s=ex[i]?.sets.findIndex((s,j)=>!s.t&&(k||j>si));if(s>=0){ui.ei=i;ui.si=s;return}}
   ui.ei=-1;ui.si=-1;
 }
@@ -450,7 +455,8 @@ function tick(si){
   /* After a tick the next set slides under your thumb, so ignore a double tap */
   if(performance.now()-(ui.tickAt??-1e4)<600)return; /* not the wall clock: that can jump backwards */
   const e=curEx(),s=e.sets[si];ui.tickAt=performance.now();
-  if(s.t){s.t=null;ui.si=si;clearFx();save();return render()}
+  if(s.t){const t=s.t,ei=ui.ei;s.t=null;ui.si=si;clearFx();save();render();
+    return toast('Set '+(si+1)+' unticked.','Undo',()=>{if(db.active?.exercises[ei]!==e||!e.sets.includes(s)||s.t||s.w==null||!s.r)return;s.t=t;nextOpen(ei,e.sets.indexOf(s));save();render()})}
   if(s.w==null||!s.r){
     const f=s.w==null?'#fw':'#fr';if(ui.si!==si){ui.si=si;render()}
     $(f).focus();return toast(s.w==null?'Enter the weight first. Use 0 for none.':'Enter at least 1 rep.');
@@ -471,26 +477,27 @@ function tick(si){
   toast(beat?'Up on last time. Nice.':e.sets.every(x=>x.t)&&MLINES[e.muscle]?MLINES[e.muscle]:pick(LINES),'Undo',()=>{
     if(!db.active||db.active.exercises[ei]!==e)return;s.t=null;clearFx();unfill();ui.tickAt=-1e4;ui.ei=ei;ui.si=e.sets.indexOf(s);save();render('cur')});
 }
-/* Updating the plan only ever adds. Skipping something today never deletes it. */
+/* Updating the plan only ever adds. Skipping something today never deletes it, and changes made in the plan itself are left alone. */
 function planChanged(){
-  const n=e=>e.sets.filter(s=>!s.warm).length,p=id=>db.plan.exercises.find(p=>p.id===id);
-  return {added:db.active.exercises.filter(e=>!p(e.id)),counts:db.active.exercises.filter(e=>p(e.id)&&n(e)&&n(e)!==p(e.id).sets).map(e=>[p(e.id),clamp(n(e),1,20)])};
+  const n=e=>e.sets.filter(s=>!s.warm).length,p=id=>db.plan.exercises.find(p=>p.id===id),
+    named=e=>db.plan.exercises.some(p=>p.name.toLowerCase()===e.name.toLowerCase());
+  return {added:db.active.exercises.filter(e=>!p(e.id)&&!named(e)&&(e.added||e.n0==null)&&e.sets.some(s=>s.t&&!s.warm)),counts:db.active.exercises.filter(e=>p(e.id)&&n(e)&&n(e)!==p(e.id).sets&&n(e)!==e.n0).map(e=>[p(e.id),clamp(n(e),1,20)])};
 }
-function finish(updatePlan){
+function finish(update={}){
   const w=db.active,before=JSON.stringify(db);
-  if(updatePlan){
-    const ch=planChanged();ch.counts.forEach(([p,n])=>p.sets=n);
-    ch.added.forEach(e=>{const work=e.sets.filter(s=>!s.warm);db.plan.exercises.push({id:e.id,name:e.name,muscle:e.muscle,load:e.load,step:e.step,sets:clamp(work.length,1,20),reps:clamp(work[0]?.r||10,1,999)})});
+  if(update.added||update.counts){
+    const ch=planChanged();if(update.counts)ch.counts.forEach(([p,n])=>p.sets=n);
+    if(update.added)ch.added.forEach(e=>{const work=e.sets.filter(s=>!s.warm);db.plan.exercises.push({id:e.id,name:e.name,muscle:e.muscle,load:e.load,step:e.step,sets:clamp(work.length,1,20),reps:clamp(work[0]?.r||10,1,999)})});
   }
   db.plan.starter=false;
   const ticks=w.exercises.flatMap(e=>e.sets.map(s=>s.t||0)),lastT=Math.max(...ticks),now=Date.now();
   /* If you forgot to press Finish, the clock stops at your last set. */
   const end=Math.max(w.start,now-lastT>18e5?lastT:now);
-  db.workouts.push({...w,end,savedAt:now,bk:false,exercises:w.exercises.map(e=>({...e,sets:e.sets.filter(s=>s.t)})).filter(e=>e.sets.length)});
+  db.workouts.push({...w,end,savedAt:now,bk:false,exercises:w.exercises.map(({added,n0,...e})=>({...e,sets:e.sets.filter(s=>s.t).map(({auto,...s})=>s)})).filter(e=>e.sets.length)});
   db.workouts.sort((a,b)=>a.start-b.start);db.active=null;
   if(!save()){db=JSON.parse(before);return render()}
   const at=+/^{"at":(\d+)/.exec(kept(KEY_UNDO))?.[1];if(at&&now-at>30*864e5)try{localStorage.removeItem(KEY_UNDO)}catch{} /* the undo copy of a restore lasts a month */
-  $('#toast').classList.remove('on');ui.open=w.id;ui.head=pick(HEADS);ui.seen=false;ui.view='done';render('top');ui.seen=true;
+  $('#toast').classList.remove('on');ui.open=w.id;ui.head=pick(HEADS);ui.seen=false;ui.view='done';ui.moved=performance.now();render('top');ui.seen=true;
 }
 
 /* ---------- backup ---------- */
@@ -551,6 +558,8 @@ function restoreText(text){
 }
 
 /* ---------- actions ---------- */
+/* already added again by hand: undoing the delete as well would make two */
+const already=(list,e)=>list.some(x=>x.id===e.id||x.name.toLowerCase()===e.name.toLowerCase())&&(toast(e.name+' is already back.'),true);
 const planEdit=()=>{db.plan.starter=false;save();render()};
 const acts={
   go(d){ui.view=d.v;ui.open=null;ui.item=null;render('top')},
@@ -560,34 +569,35 @@ const acts={
     const w={id:uid(),start:Date.now(),day:dayNo(Date.now()),end:null,name:db.plan.name,exercises:db.plan.exercises.map(liveExercise)};
     db.active=w;if(!save()){db.active=null;return render()}
     ui.view='workout';nextOpen();render('top');navigator.storage?.persist?.().catch(()=>{})},
-  resume(){ui.view='workout';nextOpen();render('cur');stale()},
+  resume(){ui.view='workout';nextOpen(lastEx());render('cur');stale()},
   ex(d){const i=+d.i;if(ui.ei===i){ui.ei=-1;return render()}
     const s=db.active.exercises[i].sets.findIndex(s=>!s.t);ui.ei=i;ui.si=s;render();$$ex(i)},
   pick(d){ui.si=+d.i;render()},
   tick(d){tick(+d.i)},
   warm(){const s=cur();s.warm=!s.warm;save();render()},
   addset(){const e=curEx();if(e.sets.length>=30)return toast('30 sets is the limit. Go home.');
-    const l=e.sets[e.sets.length-1];e.sets.push({w:l.w,r:l.r,warm:false,t:null});ui.si=e.sets.length-1;save();render()},
+    const l=e.sets[e.sets.length-1];e.sets.push({w:l.w,r:l.r,warm:false,t:null,...(l.t||l.auto?{auto:true}:{})}); /* auto: follows the set before it until you change it */ui.si=e.sets.length-1;save();render()},
   rmset(){const e=curEx(),i=ui.si>=0?ui.si:e.sets.length-1,s=e.sets[i],ei=ui.ei;
     if(e.sets.length===1)return acts.rmex();
     e.sets.splice(i,1);ui.si=e.sets.findIndex(s=>!s.t);save();render();
     toast('Set '+(i+1)+' removed.','Undo',()=>{if(db.active?.exercises[ei]!==e)return;e.sets.splice(i,0,s);ui.ei=ei;ui.si=i;save();render()})},
   rmex(){const i=ui.ei,w=db.active,e=w.exercises[i];w.exercises.splice(i,1);nextOpen(Math.min(i,Math.max(0,w.exercises.length-1)));save();render();
-    toast(e.name+' removed.','Undo',()=>{if(db.active!==w)return;w.exercises.splice(i,0,e);nextOpen(i);save();render()})},
+    toast(e.name+' removed.','Undo',()=>{if(db.active!==w||already(w.exercises,e))return;w.exercises.splice(i,0,e);nextOpen(i);save();render()})},
   editlive(){const w=db.active,e=curEx(),i=ui.ei;exerciseSheet(e,false,out=>{
     if(!out)return acts.rmex();
     const {name,muscle,load,step}=out,p=db.plan.exercises.find(p=>p.id===e.id);
     if(load!==e.load)e.sets.forEach(s=>{if(!s.t)s.w=load==='body'?0:null});
     Object.assign(e,{name,muscle,load,step});if(p)Object.assign(p,{name,muscle,load,step});save();render()},true)},
-  addex(){exerciseSheet({id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5},true,e=>{db.active.exercises.push(liveExercise(e));ui.ei=db.active.exercises.length-1;ui.si=0;save();render('cur')},true)},
+  addex(){exerciseSheet({id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5},true,e=>{db.active.exercises.push({...liveExercise(e),added:true});ui.ei=db.active.exercises.length-1;ui.si=0;save();render('cur')},true)},
   finish(){const t=totals(db.active),left=t.planned-t.ticked;
     if(!t.ticked)return ask('No sets ticked yet','Only ticked sets are saved, so there is nothing to finish. Discard this workout?','Discard workout',discard);
-    const c=planChanged(),ch=c.added.length||c.counts.length?`<label class="check"><input type="checkbox" ${c.counts.length?'':'checked'}>Save today's ${[c.added.length?'new exercises':'',c.counts.length?'set counts':''].filter(Boolean).join(' and ')} to My workout</label>`:'';
+    const c=planChanged(),box=(n,on,t)=>`<label class="check"><input type="checkbox" name="${n}" ${on}><span>${t}</span></label>`,
+      ch=(c.added.length?box('added','checked',`Add ${esc(c.added.map(e=>e.name).join(', '))} to My workout`):'')+(c.counts.length?box('counts','',"Use today's number of sets from now on"):'');
     ask('Finish workout?',left?`${plural(left,'set')} not ticked. ${left===1?"It won't":"They won't"} be saved.`:'Every set is ticked.','Finish',finish,false,ch)},
   discard(){ask('Discard this workout?',`${plural(totals(db.active).ticked,'ticked set')} will be deleted. This can't be undone.`,'Discard workout',discard)},
   edit(d){const i=+d.i,isNew=i<0,e=isNew?{id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5}:db.plan.exercises[i];
     exerciseSheet(e,isNew,out=>{const p=db.plan;
-      if(!out){p.exercises.splice(i,1);planEdit();return toast(e.name+' deleted.','Undo',()=>{p.exercises.splice(i,0,e);planEdit()})}
+      if(!out){p.exercises.splice(i,1);planEdit();return toast(e.name+' deleted.','Undo',()=>{if(already(p.exercises,e))return;p.exercises.splice(i,0,e);planEdit()})}
       isNew?p.exercises.push(out):p.exercises[i]=out;planEdit()})},
   up(d){const x=db.plan.exercises,i=+d.i;[x[i-1],x[i]]=[x[i],x[i-1]];planEdit()},
   down(d){const x=db.plan.exercises,i=+d.i;[x[i+1],x[i]]=[x[i],x[i+1]];planEdit()},
@@ -617,15 +627,20 @@ function stale(){
   const ts=w.exercises.flatMap(e=>e.sets.map(s=>s.t||0)),last=Math.max(0,...ts);
   if(Date.now()-Math.max(last,w.start)<216e5)return;
   if(!last){w.start=Date.now();w.day=dayNo(w.start);save();return render()}
-  ask('Still on this workout?',`Your last set was ${daysAgo(last)} at ${new Date(last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}. Finish it to save what you ticked, or cancel to carry on with it.`,'Finish it',()=>finish(false),false);
+  ask('Still on this workout?',`Your last set was ${daysAgo(last)} at ${new Date(last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}. Finish it to save what you ticked, or cancel to carry on with it.`,'Finish it',()=>finish(),false);
 }
 function discard(){$('#toast').classList.remove('on');db.active=null;save();ui.view='home';render('top')}
 function $$ex(i){document.querySelectorAll('.ex')[i]?.scrollIntoView({block:'nearest'})}
 
 document.addEventListener('click',ev=>{
+  /* Some taps move the page, so the second half of a double tap must not press what lands under your thumb */
+  const now=performance.now(),x0=ui.tapX,y0=ui.tapY;ui.tapX=ev.clientX;ui.tapY=ev.clientY;
+  const second=ev.detail>0&&now-(ui.moved??-1e4)<400&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<40;
   const m=ev.target.closest('[data-m]');if(m)return performance.now()-sheetAt<450?0:modalDone?.(m.dataset.m); /* the second half of a double tap must not answer a sheet */
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
-  const [id,n]=b.dataset.a.split('.');if(!n)return acts[id](b.dataset);
+  const x=b.dataset.a;if(second)return;
+  if(/^(pick|ex|addset|start|resume)$/.test(x))ui.moved=now;
+  const [id,n]=x.split('.');if(!n)return acts[id](b.dataset);
   const p=PQ.parts.find(p=>p.id===id);if(p?.acts?.[n])partTry(p,c=>p.acts[n](b.dataset,c));
 });
 document.addEventListener('submit',e=>e.preventDefault());
@@ -636,7 +651,7 @@ document.addEventListener('keydown',e=>{
 /* + and −: tap once, or hold to keep going */
 let holdT;
 function bump(b){
-  const s=cur(),e=curEx();if(!s)return;const d=+b.dataset.d;s.auto=false;
+  const s=cur(),e=curEx();if(!s||!b.isConnected)return;const d=+b.dataset.d;s.auto=false;
   if(b.dataset.hold==='w')s.w=clamp(Math.round(((s.w||0)+d*e.step)*100)/100,0,999);else s.r=clamp(s.r+d,1,999);
   save();if(s.t)foeLater();const f=b.dataset.hold==='w'?$('#fw'):$('#fr');if(f)f.value=b.dataset.hold==='w'?kg(s.w):s.r;
 }
@@ -687,7 +702,7 @@ if('serviceWorker'in navigator){
 
 PQArt.install();
 db=load();
-if(db.active){ui.view='workout';nextOpen()}
+if(db.active){ui.view='workout';nextOpen(lastEx())}
 render();stale();
 </script>
 </body>
