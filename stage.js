@@ -47,15 +47,16 @@ function light(x,W,H){
 }
 function paint(m){lit=m;root.className=root.className.replace(/\bm-\w+/g,'').trim()+' m-'+m;const t=document.querySelector('meta[name=theme-color]');if(t)t.content=DEEP[m]}
 const today=()=>M[dayNo(Date.now())%4]; /* a new colour each day until you pick one */
-const heroBox=(m,poses,cls)=>`<div class="hero ${cls}" data-h="400" data-turn="${poses[m][0]}" data-pose="${poses[m][1]||'idle'}"></div>`;
+const heroBox=(m,poses,cls)=>`<div class="hero ${cls}" data-h="340" data-turn="${poses[m][0]}" data-pose="${poses[m][1]||'idle'}"></div>`;
 
 /* Pictures of him that never move by themselves. Kept, so a tap in a workout doesn't draw him again */
-const shots=new Map();
+const shots=new Map(),size={};
 function shot(el,turn,pose,h,extra={}){
-  const last=db.workouts[db.workouts.length-1],k=[turn,pose,h,lit,db.workouts.length,last?.id,last?.savedAt,JSON.stringify(db.extra?.look||0),extra.gear?'bare':''].join('|');
+  if(size.of!==db.workouts||size.n!==db.workouts.length){size.of=db.workouts;size.n=db.workouts.length;size.now=growth(db.workouts);size.key=JSON.stringify(size.now)}
+  const k=[turn,pose,h,lit,size.key,JSON.stringify(db.extra?.look||0),extra.gear?'bare':size.n].join('|');
   let cv=shots.get(k);
   if(!cv){const opt=Object.assign({},...PQ.parts.map(p=>p.heroOptions&&partTry(p,c=>p.heroOptions(c))||{}));
-    const m=Hero.mount(document.createElement('div'),{...opt,growth:growth(db.workouts),turn,pose,height:h,...extra});cv=m.canvas;m.destroy();if(!cv)return;
+    const m=Hero.mount(document.createElement('div'),{...opt,growth:size.now,turn,pose,height:h,...extra});cv=m.canvas;m.destroy();if(!cv)return;
     if(shots.size>7)shots.delete(shots.keys().next().value);shots.set(k,cv)}
   el.replaceChildren(cv);
 }
@@ -66,14 +67,14 @@ function home(c){
   if(!isOn(c))return null;
   const act=db.active,g=game('state',db),foe=foeNow(),n=db.plan.exercises.length,m=lit&&lit!=='all'?lit:today();paint(m);
   const sub=act?(t=>`${t.ticked} of ${t.planned} sets done`)(totals(act)):`${esc(db.plan.name)}: ${plural(n,'exercise')}, ${plural(db.plan.exercises.reduce((s,e)=>s+e.sets,0),'set')}`;
-  const [go,label]=act?['data-a="resume"','Resume workout']:n?['data-a="start"','Start workout']:['data-a="go" data-v="plan"','Add exercises'];
+  const empty=!act&&!n,[go,label]=act?['data-a="resume"','Resume workout']:n?['data-a="start"','Start workout']:['data-a="go" data-v="plan"','Add exercises'];
   const legs=growth(db.workouts)?.quads,at=k=>k==='other'?null:g.skills[k].level;
   let h=notes();h=`<h1 class="logo">Pump Quest</h1>${h?`<div class="stack st-notes">${h}</div>`:''}<div class="st-home"><div class="st-show">${setOf(504,416,46,g?plinth(g.need?g.pct:1):plinth(0))}${heroBox(m,CAMP,'st-hero')}`;
-  if(g)h+=`<div class="st-lv"><span>Level</span><b class="big">${g.level}</b></div><div class="st-week"><span>${g.streak.weeks?plural(g.streak.weeks,'week')+'<br>streak':'New<br>streak'}</span><span class="pips" aria-hidden="true">${Array.from({length:g.streak.goal},(_,i)=>`<i class="${i<g.streak.done?'d':''}"></i>`).join('')}</span><span class="small">${g.streak.done} of ${g.streak.goal}<br>this week</span></div><p class="st-xp">${g.need?big(g.into)+' / '+big(g.need)+' XP':'Top level'}</p>`;
+  if(g)h+=`<div class="st-lv"><span>Level</span><b class="big">${g.level}</b></div><div class="st-week"><span>${g.streak.weeks?g.streak.weeks+'-week':'New'}<br>streak</span><span class="pips" aria-hidden="true">${Array.from({length:g.streak.goal},(_,i)=>`<i class="${i<g.streak.done?'d':''}"></i>`).join('')}</span><span class="small">${g.streak.done} of ${g.streak.goal}<br>this week</span></div><p class="st-xp"><b>${esc(g.rank)}</b>${g.need?big(g.into)+' / '+big(g.need)+' XP':'Top level'}</p>`;
   h+=`</div><div class="st-panel">`;
   if(g)h+=`<div class="st-pick" role="group" aria-label="Light a muscle">${M.map(k=>`<button data-a="stage.lit" data-k="${k}" aria-pressed="${k===m}"><span>${NAME[k]}</span>${k==='other'?icon('legs','s'):`<b class="big">${at(k)}</b>`}</button>`).join('')}</div>`;
   if(foe)h+=`<button class="st-foe" data-a="go" data-v="quests">${foePic(foe,66)}<span class="grow"><span class="row"><b class="grow">${esc(foe.name)}</b><span class="n">${foe.beaten?'Defeated':foe.guard?'Guarding':big(foe.hp)+' / '+big(foe.max)}</span></span>${meter(foe.hp,foe.max,{cls:'hp'})}</span></button>`;
-  h+=`<button class="btn go big st-go" ${go}><span class="grow"><b>${label}</b><span>${sub}</span></span><svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true"><path d="M2 1l19 11L2 23z"/></svg></button>${act?'':slot('start')}</div></div><div class="stack st-more">`;
+  h+=`<button class="btn go big st-go" ${go}><span class="grow"><b>${label}</b><span>${empty?'Pick what you do in the gym':sub}</span></span><svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true"><path d="${empty?'M9 2h4v8h8v4h-8v8H9v-8H1v-4h8z':'M2 1l19 11L2 23z'}"/></svg></button>${act?'':slot('start')}</div></div><div class="stack st-more">`;
   if(!db.workouts.length&&!act)h+=`<div class="card"><p>${foe?`<b>${esc(foe.name)} has taken over the gym.</b> `:''}Every set you tick lands a hit and grows your hero.</p><p class="small muted">Enter your weights as you go. Next time, every set starts with what you did last.</p></div>`;
   return h+slot('camp')+lastCard()+slot('settings')+backupCard()+'</div>';
 }
@@ -87,33 +88,36 @@ function workout(c){
   if(!isOn(c))return null;
   const w=db.active,t=totals(w),foe=foeNow(),[g,here]=pickGroup(w),e=w.exercises[ui.ei],m=e?.muscle||'all';paint(m);
   const segs=t.planned>72?`<i style="flex:${t.ticked};background:#fff"></i><i style="flex:${t.planned-t.ticked}"></i>`:w.exercises.map(x=>`<span>${x.sets.map(s=>`<i class="${s.t?'d':''}"></i>`).join('')}</span>`).join('');
+  const all=!!t.planned&&t.ticked===t.planned,FINISH='<button class="btn go big st-end" data-a="finish">Finish workout</button>';
   let h=`<div class="st-arena">${setOf(318,300,46)}<div class="st-fighter"></div><div class="st-flash"></div>${foe?`${foePic(foe,178)}<div class="st-hud"><b id="st-name">${esc(foe.name)}</b><div id="foehp">${foeBar(foe)}</div></div><div class="st-dmg big" aria-hidden="true"></div>${Array.from({length:9},()=>'<i class="st-shard"></i>').join('')}`:''}</div>
   <div class="top st-top"><button class="back" data-a="go" data-v="home" aria-label="Back to camp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><div class="st-ticks" aria-hidden="true">${segs}</div><div class="clk" id="clock">${clock()}</div></div>`;
-  h+=`<div class="st-body" data-fits>${slot('timer')}`;
+  h+=slot('timer')+`<div class="st-body" data-fits>`;
   if(e){
     const n=e.sets.length,s=e.sets[ui.si],l=s&&lastWorking(e,ui.si),unit=e.load==='hand'?'kg each':e.load==='body'?'kg added':'kg';
     h+=`<section class="ex"><div class="st-name"><div class="grow"><h2>${esc(e.name)}</h2><p class="muted">${s?`Set ${ui.si+1} of ${n}${s.t?', done':''}${l?`. Last time ${setText(l,e.load)}`:''}`:`All ${n} sets done`}</p></div><button class="link" data-a="editlive">Edit</button></div>
     <div class="st-row">${groupPicker(w,g)}${s?`<button class="st-warm" data-a="warm" aria-pressed="${s.warm}">Warm-up<i></i></button>`:''}</div>${slot('hint',e)}
-    <div class="st-rail" role="group" aria-label="Sets">${e.sets.map((x,i)=>`<button class="st-slot ${x.t?'d':''} ${ui.fresh?.[0]===ui.ei&&ui.fresh[1]===i?'fresh':''}" data-a="pick" data-i="${i}" ${i===ui.si?'aria-current="true"':''} aria-label="Set ${i+1}, ${setText(x,e.load)}${x.warm?', warm-up':''}${x.t?', done':''}">${x.t?CK:`<small>${x.warm?'W':i+1}</small>`}<span>${i===ui.si&&!x.t?'Now':brief(x,e)}</span></button>`).join('')}<button class="st-slot st-plus" data-a="addset" aria-label="Add a set">+</button></div>`;
+    <div class="st-rail" role="group" aria-label="Sets">${e.sets.map((x,i)=>`<button class="st-slot ${x.t?'d':''} ${ui.fresh?.[0]===ui.ei&&ui.fresh[1]===i?'fresh':''}" data-a="pick" data-i="${i}" ${i===ui.si?'aria-current="true"':''} aria-label="Set ${i+1}, ${setText(x,e.load)}${x.warm?', warm-up':''}${x.t?', done':''}">${x.t?CK:''}${x.warm||!x.t?`<small>${x.warm?'W':i+1}</small>`:''}<span>${i===ui.si&&!x.t?'Now':brief(x,e)}</span></button>`).join('')}<button class="st-slot st-plus" data-a="addset" aria-label="Add a set">+</button></div>`;
     if(s)h+=`<div class="cur"><div class="st-dials">${dial('w','Weight in '+unit,unit,['Less weight','More weight'],s.w==null?'':kg(s.w))}${dial('r','Reps','reps',['Fewer reps','More reps'],s.r)}</div><button class="btn tickbig ${s.t?'':'go'}" data-a="tick" data-i="${ui.si}">${s.t?'Untick set':CK+'Set done'}</button></div>`;
     h+=`</section>`;
-  }else h+=`<div class="st-name"><div class="grow"><h2>${!w.exercises.length?'Nothing here yet':t.ticked===t.planned?'Every set is done':here.length?'Pick what is next':'Pick an exercise'}</h2><p class="muted">${t.ticked===t.planned&&t.planned?'Finish below, or add something.':'Tap an exercise to start on it.'}</p></div></div><div class="st-row">${groupPicker(w,g)}</div>`;
+  }else h+=`<div class="st-name"><div class="grow"><h2>${!w.exercises.length?'Nothing here yet':t.ticked===t.planned?'Every set is done':here.length?'Pick what is next':'Pick an exercise'}</h2><p class="muted">${t.ticked===t.planned&&t.planned?'Nothing left to lift.':here.length?'Tap an exercise to start on it.':'Tap one below to add it to today.'}</p></div></div>${all?FINISH:''}<div class="st-row">${groupPicker(w,g)}</div>`;
   h+=`</div><div class="stack st-more">${e?`<div class="tools"><button class="link" data-a="addset">Add set</button><button class="link" data-a="rmset">Remove set</button><button class="link" data-a="editlive">Edit exercise</button></div>`:''}${slot('rest')}`;
   const rest=here.map(x=>[x,w.exercises.indexOf(x)]).filter(([,i])=>i!==ui.ei);
   if(rest.length)h+=`<div class="card st-list"><h2>${g==='all'?'The rest of today':'More '+groupName(g).toLowerCase()+' today'}</h2>${rest.map(([x,i])=>{const d=x.sets.filter(s=>s.t).length,k=x.sets.find(s=>!s.t);return `<button class="exhead" data-a="ex" data-i="${i}" aria-expanded="false">${exIcon(x)}<span class="grow"><b>${esc(x.name)}</b><span class="small muted">${k?setText(k,x.load):'Done'}</span></span><span class="num">${d}/${x.sets.length}</span></button>`}).join('')}</div>`;
   h+=adder(w,g,here.length);
-  return h+`<button class="btn ${t.ticked===t.planned&&t.planned?'go big':''}" data-a="finish">Finish workout</button><button class="link more" data-a="discard">Discard workout</button></div>`;
+  return h+`${all&&!e?'':all?FINISH:'<button class="btn" data-a="finish">Finish workout</button>'}<button class="link more" data-a="discard">Discard workout</button></div>`;
 }
 /* the arena takes whatever height the controls leave, so Set done is always in reach */
 function fit(){
   if(!on||ui.view!=='workout')return;
   const arena=$('.st-arena'),cur=$('.st-body .cur')||$('.st-body');if(!arena||!cur)return;
   const bot=parseFloat(getComputedStyle($('.st-body')).getPropertyValue('scroll-padding-bottom'))||0;
-  const need=cur.getBoundingClientRect().bottom-$('.st-body').getBoundingClientRect().top;
+  const need=cur.getBoundingClientRect().bottom-($('main>.rest')||$('.st-body')).getBoundingClientRect().top;
   root.style.setProperty('--ar',Math.round(clamp(innerHeight-need-bot-10,132,340))+'px');sizeNumbers();
 }
 /* long weights such as 102.5 get smaller figures */
-function sizeNumbers(){for(const f of document.querySelectorAll('.st-dial input'))f.style.fontSize=f.value.length>4?'50px':f.value.length>3?'62px':''}
+function sizeNumbers(){for(const f of document.querySelectorAll('.st-dial input'))f.style.fontSize=f.value.length>4?'50px':f.value.length>3?'62px':'';
+  /* a finished set you are correcting: its button above keeps up */
+  const s=db.active&&cur(),b=s?.t&&$('.st-slot[aria-current]');if(b){const e=curEx(),t=brief(s,e);if(b.lastElementChild.textContent!==t){b.lastElementChild.textContent=t;b.setAttribute('aria-label',`Set ${ui.si+1}, ${setText(s,e.load)}${s.warm?', warm-up':''}, done`)}}}
 
 /* ---------- a set lands ---------- */
 const SAYS=['It says that didn’t hurt.','It is filing a complaint.','It would like a rest day.','It has seen better weeks.','It wants to speak to your manager.'];
@@ -152,7 +156,7 @@ PQ.add({
     else if(was){delete root.dataset.look;delete root.dataset.view;PQ.sharp=1;lit=null;root.className=root.className.replace(/\bm-\w+/g,'').trim();document.querySelector('meta[name=theme-color]').content='#1D1712'}
   },
   after(c,v){if(!on)return;
-    if(v==='workout'){const p=FIGHT[lit]||FIGHT.all,el=$('.st-fighter');try{if(el)shot(el,p[0],p[1]||'idle',760)}catch(e){console.warn('hero',e)}fit();const r=$('.st-rail'),n=$('.st-slot[aria-current]');if(n&&r.scrollWidth>r.clientWidth)r.scrollLeft=n.offsetLeft-r.clientWidth/2+n.offsetWidth/2}
+    if(v==='workout'){const p=FIGHT[lit]||FIGHT.all,el=$('.st-fighter');try{if(el)shot(el,p[0],p[1]||'idle',660)}catch(e){console.warn('hero',e)}fit();const r=$('.st-rail'),n=$('.st-slot[aria-current]');if(n&&r.scrollWidth>r.clientWidth)r.scrollLeft=n.offsetLeft-r.clientWidth/2+n.offsetWidth/2}
     if(v==='history')strength()},
   reward:(c,r)=>hit(r),
   foeArt:(c,f,[build,colour,state])=>on?window.StageFoe?.url(build,colour,state):'',
@@ -167,7 +171,7 @@ PQ.add({
   }
 });
 addEventListener('resize',()=>{try{fit()}catch{}});
-document.addEventListener('input',e=>{if(on&&/^f[wr]$/.test(e.target.id))sizeNumbers()});
+document.addEventListener('input',e=>{if(on&&/^f[wr]$/.test(e.target.id))setTimeout(sizeNumbers)});
 /* + and − change the boxes without an input event, also while held down */
 let holding=0;const follow=()=>{if(!holding)return;sizeNumbers();requestAnimationFrame(follow)};
 document.addEventListener('pointerdown',e=>{if(on&&e.target.closest?.('[data-hold]')){holding=1;follow()}});

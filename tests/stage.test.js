@@ -22,7 +22,7 @@ run(8161,{
   async 'Set done is on the screen, on every size of iPhone'({p,seed,a,ok}){
     for(const [w,h] of [[320,568],[375,667],[390,844],[430,932]]){await p.setViewportSize({width:w,height:h});const d=on(many());await seed(d);await a('start').click();await p.waitForTimeout(450);
       for(const k of ['a','b','c','d','e']){const r=await p.evaluate(k=>{ui.group='all';const i=db.active.exercises.findIndex(e=>e.id===k);nextOpen(i,-1);db.active.exercises[i].sets[0].w=102.5;render('top');const b=document.querySelector('.tickbig').getBoundingClientRect(),f=document.querySelector('#fw');return {end:b.bottom-innerHeight,cut:f.scrollWidth-f.clientWidth}},k);
-        if(r.end>0&&h>600||r.cut>0)ok(`${w}x${h} ${k} ${JSON.stringify(r)}`,false)}
+        if(r.end>0||r.cut>0)ok(`${w}x${h} ${k} ${JSON.stringify(r)}`,false)}
       ok(w+' no sideways scroll',await wide(p)<=0);const s=await small(p);ok(w+' buttons big enough '+s.join(),!s.length)}
   },
   async 'every tab opens without errors or sideways scroll'({p,seed,a,ok}){
@@ -31,6 +31,13 @@ run(8161,{
       for(const v of ['home','hero','quests','plan','history']){await p.locator(`nav [data-v=${v}]`).click();ok(w+' '+v,await wide(p)<=0)}
       await p.locator('[data-v=charts]').click();for(const t of ['strength','muscles','habit','records','body']){await p.locator(`[data-a="charts.tab"][data-v=${t}]`).click();ok(w+' '+t,await wide(p)<=0)}}
     ok('nothing failed quietly '+warn.join(),!warn.length);
+  },
+  async 'a finished set can be corrected, and its button keeps up'({p,seed,a,ok}){
+    await seed(on(many()));await a('start').click();await p.waitForTimeout(450);await p.locator('#fw').fill('40');await p.locator('.tickbig').click();await p.waitForTimeout(700);
+    await p.locator('.st-slot').first().click();await p.waitForTimeout(450);await p.locator('#fw').fill('102.5');ok('typed',/102.5/.test(await p.locator('.st-slot').first().textContent()));
+    await p.locator('[data-hold=w][data-d="1"]').click();await p.waitForTimeout(150);ok('plus',/105/.test(await p.locator('.st-slot').first().getAttribute('aria-label')));
+    await p.evaluate(()=>{for(const e of db.active.exercises)for(const s of e.sets)s.t??=Date.now();nextOpen();render('top')});
+    ok('Finish is in reach when every set is done',await p.locator('.st-end').evaluate(b=>b.getBoundingClientRect().bottom<innerHeight));
   },
   async 'first day: empty log, empty plan, damaged setting'({p,seed,a,ok}){
     await seed(on(data(0)));ok('home',await a('start').count()===1);await seed(on(data(0,{plan:{name:'x',starter:false,exercises:[]}})));ok('asks for exercises',await p.locator('.st-go').textContent().then(t=>/Add exercises/.test(t)));
