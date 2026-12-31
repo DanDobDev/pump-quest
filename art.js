@@ -215,7 +215,7 @@ function install(){
   css+=':root{'+Object.entries(v).map(([k,u])=>u?`--t-${k}:url(${u});`:'').join('')+'}';
   const s=document.createElement('style');s.textContent=css;document.head.append(s);
 }
-return {install,ICONS,BUILDS,SKINS,when,
+return {install,make,ICONS,BUILDS,SKINS,when,
   scene:()=>{const k=when();return safe('scene-'+k,()=>scene(k))},
   foe:(build,skin=0,eye='#FFCF3F',st='')=>safe(`foe-${build}-${skin%SKINS.length}-${eye}-${st}`,()=>make(64,64,t=>foePose(t,build,skin,eye,st)))};
 })();
