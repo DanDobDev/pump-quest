@@ -164,7 +164,7 @@ function muscles(c,all,now){
 
 /* ---------- Consistency ---------- */
 function grid(list,today){
-  const ws=list.slice(-53),W=width(),L=24,n=Math.max(ws.length,8),cell=Math.min(26,(W-L)/n),H=20+7*cell,tone=k=>k>24?'#4B3617':k>12?'#7D6033':'#A5854D';
+  const ws=list.slice(-53),W=width(),L=24,n=Math.max(ws.length,8),cell=Math.min(26,(W-L)/n),H=20+7*cell,usual=Q.median(ws.flatMap(w=>[...w.days.values()])),tone=k=>k>usual*1.25?'#4B3617':k<usual*.75?'#A5854D':'#7D6033';
   let s=`<svg class="chart" viewBox="0 0 ${W} ${f1(H)}" role="img" aria-label="Calendar of the days you trained">`;
   ['M','','W','','F','','S'].forEach((d,i)=>{if(d)s+=text(0,20+(i+.5)*cell+5,d)});
   let was='',edge=-99;ws.forEach((w,i)=>{
@@ -173,7 +173,7 @@ function grid(list,today){
     for(let d=0;d<7;d++){const day=Q.monday(w.no)+d,k=w.days.get(day);if(day>today)break;
       s+=`<rect x="${f1(x)}" y="${f1(20+d*cell)}" width="${f1(cell-Math.min(2,cell/4))}" height="${f1(cell-Math.min(2,cell/4))}" fill="${k?tone(k):'#CBB785'}"/>`}
   });
-  return s+'</svg><div class="keys small muted">'+[['#CBB785','Rest'],['#A5854D','1 to 12 sets'],['#7D6033','13 to 24'],['#4B3617','25 or more']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+'</div>'+(list.length>53?note('The last year.'):'');
+  return s+'</svg><div class="keys small muted">'+[['#CBB785','Rest'],['#A5854D','Lighter day'],['#7D6033','Usual sets'],['#4B3617','Bigger day']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+'</div>'+(list.length>53?note('The last year.'):'');
 }
 function habit(c,all,now){
   const list=Q.weeks(c.db,S.range,now),today=Q.dayOf(now),t=Q.habits(c.db,S.range,now);let h=picker();
@@ -320,8 +320,9 @@ if(doc){
     const dx=Math.abs(ev.clientX-from.x),dy=Math.abs(ev.clientY-from.y);
     if(from.on||(dx>8&&dx>dy)){from.on=true;point(g,ev.clientX)}
   });
-  for(const t of ['pointerup','pointercancel'])doc.addEventListener(t,()=>from=null);
-  doc.addEventListener('click',ev=>{const g=chart(ev);if(g)point(g,ev.clientX)});
+  /* a swipe that scrolls ends in pointercancel, so a pointerup that hardly moved is a tap */
+  doc.addEventListener('pointerup',ev=>{const g=chart(ev);if(g&&from&&!from.on&&Math.abs(ev.clientX-from.x)<9&&Math.abs(ev.clientY-from.y)<9)point(g,ev.clientX);from=null});
+  doc.addEventListener('pointercancel',()=>from=null);
   /* the Log tab always opens on the lists, not on the last exercise looked at */
   doc.addEventListener('click',ev=>{if(ev.target.closest?.('[data-a=go]'))S.key=null},true);
   /* typing here must not reach the workout logger, which listens for its own boxes */
