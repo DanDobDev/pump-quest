@@ -11,6 +11,8 @@
               turn     starting angle in degrees; 0 faces you, 180 shows his back
               look     {skin, hair, style, face}: ids from Hero.LOOKS
               gear     {slot: loot id}: what he wears, from Hero.outfit
+              still    true: drawn once, sharply, and again only when he moves. For big pictures: he is worked out dot by dot
+              light    called with (canvas context, width, height) after each drawing: see stage.js
    Hero.outfit(loot, wear)        -> the gear to draw: earned loot only, see the rules beside it
    Hero.icon(loot item)           -> a small picture of that item, as a data URL
    Hero.clean(saved)              -> {look, wear} tidied up; never throws
@@ -368,7 +370,7 @@ function twinkle(px,W,H,gear,now){
     dot(x,y,[255,255,240],255);for(let q=1;q<=r;q++)for(const [a,b] of [[q,0],[-q,0],[0,q],[0,-q]])dot(x+a,y+b,c,255);
   }
 }
-function draw(ctx,W,H,tris,angle,glow,gear,now,fit,sizes){
+function draw(ctx,W,H,tris,angle,glow,gear,now,fit,sizes,soft){
   const img=ctx.createImageData(W,H),px=img.data,deep=new Float32Array(W*H).fill(-1e9);
   let k=H/112,cx=W/2,cy=H-6.5*k;const ca=Math.cos(angle),sa=Math.sin(angle),cp=Math.cos(PITCH),sp=Math.sin(PITCH);
   const view=p=>{const x=p[0]*ca+p[2]*sa,z=p[2]*ca-p[0]*sa;return[x,p[1]*cp-z*sp,z*cp+p[1]*sp]};
@@ -404,7 +406,7 @@ function draw(ctx,W,H,tris,angle,glow,gear,now,fit,sizes){
   /* dark outline, then a speckled shadow on the ground */
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(solid(i))continue;
     if((x&&solid(i-1))||(x<W-1&&solid(i+1))||(y&&solid(i-W))||(y<H-1&&solid(i+W))){px[i*4]=26;px[i*4+1]=18;px[i*4+2]=12;px[i*4+3]=255}
-    else if(!fit&&(x+y)%2&&((x-cx)/(23*k))**2+((y-cy+.5*k)/(5*k))**2<1)px[i*4+3]=130;
+    else if(!fit&&(soft||(x+y)%2)){const d=((x-cx)/(23*k))**2+((y-cy+.5*k)/(5*k))**2;if(d<1)px[i*4+3]=soft?150*Math.min(1,(1-d)*2.5):130}
   }
   twinkle(px,W,H,gear,now);
   ctx.putImageData(img,0,0);
@@ -439,7 +441,7 @@ function start(el,opt){
   cv.setAttribute('role','img');
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   let to=sizes(opt.growth),from=opt.before?sizes(opt.before):null,t0=performance.now(),angle=opt.turn!=null?opt.turn*Math.PI/180:kept;
-  let flexTo=opt.pose==='flex'?1:0,flex=calm?flexTo:0,flexEnd=0,last=0,raf=0,drag=null,dead=false,seen=false,visible=true;
+  let flexTo=opt.pose==='flex'?1:0,flex=calm||opt.still&&!opt.before?flexTo:0,flexEnd=0,last=0,raf=0,drag=null,dead=false,seen=false,visible=true;
   const label=g=>cv.setAttribute('aria-label','Your adventurer. '+PARTS.map(m=>`${NAMES[m]} stage ${g?.[m]?.stage||1} of 10`).join(', ')+'.');
   const GROW=1500,WAIT=500;
   function paint(now){try{frame(now)}catch{destroy()}}
@@ -451,7 +453,8 @@ function start(el,opt){
       if(t===1)from=glow=null;
     }
     const f=flex*flex*(3-2*flex);
-    draw(ctx,cv.width,cv.height,build(z,f,calm?0:Math.sin(now/900),look,gear),angle,glow,gear,calm?450:now,false,z);
+    draw(ctx,cv.width,cv.height,build(z,f,calm||opt.still?0:Math.sin(now/900),look,gear),angle,glow,gear,calm||opt.still&&!from?450:now,false,z,opt.still);
+    try{opt.light?.(ctx,cv.width,cv.height)}catch{} /* a look may shine its own light on the finished picture */
   }
   function loop(now){
     if(dead)return;
@@ -463,17 +466,22 @@ function start(el,opt){
     const dt=Math.min(100,now-last);last=now;
     if(flexEnd&&now>flexEnd){flexEnd=0;flexTo=opt.pose==='flex'?1:0}
     flex=calm?flexTo:flexTo>flex?Math.min(flexTo,flex+dt/350):Math.max(flexTo,flex-dt/350);
+    if(opt.still){const moving=drag?.moved||from||flex!==flexTo;size(moving?.5:1);paint(now);if(!moving&&!flexEnd){cancelAnimationFrame(raf);raf=0}return}
     paint(now);
   }
-  function doFlex(){flexTo=1;flexEnd=performance.now()+1800;if(calm)wakeUp()}
+  /* fewer dots while he moves, so it stays smooth */
+  const W0=cv.width,H0=cv.height;
+  function size(q){const w=Math.round(W0*q);if(cv.width!==w){cv.width=w;cv.height=Math.round(H0*q)}}
+  function kick(){if(opt.still&&!calm&&!raf&&!dead)raf=requestAnimationFrame(loop)}
+  function doFlex(){flexTo=opt.still&&opt.pose==='flex'?0:1;flexEnd=performance.now()+1800;if(calm)wakeUp();kick()}
   function destroy(){dead=true;cancelAnimationFrame(raf);eye?.disconnect();cv.remove()}
   /* with Reduce Motion on, he is only redrawn when something changes */
-  function wakeUp(){if(!calm||dead)return;flex=flexTo;paint(performance.now());
+  function wakeUp(){kick();if(!calm||dead)return;flex=flexTo;paint(performance.now());
     if(flexEnd)setTimeout(()=>{if(!dead&&performance.now()>=flexEnd){flexEnd=0;flexTo=opt.pose==='flex'?1:0;wakeUp()}},1850)}
-  cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,a:angle,moved:false};cv.setPointerCapture?.(e.pointerId)});
-  cv.addEventListener('pointermove',e=>{if(!drag)return;const d=e.clientX-drag.x;if(Math.abs(d)>5)drag.moved=true;if(drag.moved){angle=kept=drag.a+d*.014;if(calm)wakeUp()}});
-  cv.addEventListener('pointerup',()=>{if(drag&&!drag.moved)doFlex();drag=null});
-  cv.addEventListener('pointercancel',()=>{drag=null});
+  cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,a:angle,moved:false};cv.setPointerCapture?.(e.pointerId);kick()});
+  cv.addEventListener('pointermove',e=>{if(!drag)return;const d=e.clientX-drag.x;if(Math.abs(d)>5)drag.moved=true;if(drag.moved){angle=kept=drag.a+d*.014;if(calm)wakeUp();kick()}});
+  cv.addEventListener('pointerup',()=>{if(drag&&!drag.moved)doFlex();drag=null;kick()});
+  cv.addEventListener('pointercancel',()=>{drag=null;kick()});
   /* browsers already pause this kind of drawing when the app is hidden; this covers scrolling */
   const eye=typeof IntersectionObserver==='function'?new IntersectionObserver(es=>{
     const v=es[es.length-1].isIntersecting;if(v&&!visible&&from)t0=performance.now();visible=v;

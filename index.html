@@ -47,6 +47,11 @@
 <link rel="stylesheet" href="./coach.css">
 <script src="./coach-data.js"></script>
 <script src="./coach.js"></script>
+<!-- The Stage: the second look -->
+<link rel="stylesheet" href="./stage.css">
+<script src="./stage-icons.js"></script>
+<script src="./stage-foe.js"></script>
+<script src="./stage.js"></script>
 <script>
 'use strict';
 /* If a helper file didn't arrive, log without it */
@@ -55,7 +60,7 @@ window.PQ??={parts:[],add(){}};
 window.PQArt??={ICONS:{},BUILDS:{none:0},foe:()=>'',scene:()=>'',install(){}};
 /* ---------- constants ---------- */
 const KEY='pumpquest:data', KEY_UNDO='pumpquest:before-restore', KEY_BROKEN='pumpquest:unreadable', KEY_BROKEN2=KEY_BROKEN+'-2';
-const MUSCLES={shoulders:['Shoulders','#5BA3D9'],chest:['Chest','#D9543F'],back:['Back','#A283D6'],arms:['Arms','#E09A24'],other:['Legs and core','#5FB3A1']};
+const MUSCLES={shoulders:['Shoulders','var(--m-shoulders,#5BA3D9)'],chest:['Chest','var(--m-chest,#D9543F)'],back:['Back','var(--m-back,#A283D6)'],arms:['Arms','var(--m-arms,#E09A24)'],other:['Legs and core','var(--m-other,#5FB3A1)']};
 /* the muscle groups you pick from, and which one an exercise belongs in: see library.js */
 const Lib=window.PQLibrary??{GROUPS:Object.fromEntries(Object.entries(MUSCLES).map(([k,v])=>[k,[v[0],k,k]])),LIST:[],of:()=>[],groupOf:e=>Object.hasOwn(MUSCLES,e.muscle)?e.muscle:'other',hint:()=>null,same:(x,n)=>x.name.toLowerCase()===n.toLowerCase()};
 const groupName=g=>Lib.GROUPS[g][0],exIcon=(e,c)=>icon(Lib.GROUPS[Lib.groupOf(e)][2],c);
@@ -217,8 +222,11 @@ const growth=ws=>{try{return Hero.growth(ws)}catch{return null}};
 const ALIAS={campfire:'flame',book:'history'};
 const icon=(n,c='')=>`<span class="ic ${c} i-${Object.hasOwn(PQArt.ICONS,n)?n:ALIAS[n]||'medal'}"></span>`;
 const meter=(v,n,o={})=>`<div class="pb ${o.cls||''}" role="progressbar" aria-label="${esc(o.label||(/\bhp\b/.test(o.cls)?'Foe health':'Progress'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(n>0?clamp(v/n*100,0,100):100)}" ${o.text?`aria-valuetext="${esc(o.text)}"`:''} ${o.color?`style="--c:${o.color}"`:''}><i style="width:${n>0?clamp(v/n*100,0,100):100}%"></i>${o.text?`<span>${o.text}</span>`:''}</div>`;
-const foeArt=f=>{const k=Object.keys(PQArt.BUILDS),n=[...String(f.id)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
-  const [b,c]=FOES[f.icon]||FOES[f.id]||[k[n%k.length],n%7];return PQArt.foe(b,c+(f.recolour||0),undefined,f.beaten?'beaten':f.hp<f.max/2?'hurt':'')};
+const foeArt=f=>{for(const p of PQ.parts){const u=p.foeArt&&partTry(p,c=>p.foeArt(c,f,foeLook(f)));if(u)return u}
+  return PQArt.foe(...foeLook(f).slice(0,2),undefined,foeLook(f)[2])};
+/* [build, colours, state] */
+const foeLook=f=>{const k=Object.keys(PQArt.BUILDS),n=[...String(f.id)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
+  const [b,c]=FOES[f.icon]||FOES[f.id]||[k[n%k.length],n%7];return [b,c+(f.recolour||0),f.beaten?'beaten':f.hp<f.max/2?'hurt':'']};
 /* which picture each foe wears: build and colours from art.js */
 const FOES={bench:['ogre',1],helmet:['knight',0],plates:['plates',2],rope:['wyrm',4],scroll:['sage',3],mirror:['wraith',5],drop:['blob',3],moon:['duke',4],mountain:['mesa',6],orb:['orb',4]};
 const foePic=(f,px)=>`<div class="foe" style="width:${px}px;height:${px}px;background-image:url(${foeArt(f)})"></div>`;
@@ -228,7 +236,7 @@ function placeHero(){
   const el=$('.hero');if(!el)return;
   try{
     const now=growth(db.workouts),before=ui.view==='done'?growth(db.workouts.filter(w=>w.id!==ui.open)):null;
-    if(now)heroNow=Hero.mount(el,{...Object.assign({},...PQ.parts.map(p=>p.heroOptions&&partTry(p,c=>p.heroOptions(c))||{})),growth:now,before:ui.seen?null:before,pose:ui.view==='done'?'flex':'idle',height:+el.dataset.h});
+    if(now)heroNow=Hero.mount(el,{...Object.assign({},...PQ.parts.map(p=>p.heroOptions&&partTry(p,c=>p.heroOptions(c))||{})),growth:now,before:ui.seen?null:before,pose:el.dataset.pose||(ui.view==='done'?'flex':'idle'),height:Math.round(el.dataset.h*(PQ.sharp||1)),...(el.dataset.turn?{turn:+el.dataset.turn}:{})});
   }catch(e){console.warn('hero',e)}
 }
 /* Rewards that float up after a tick. They sit above the page and ignore taps. */
@@ -265,7 +273,7 @@ function mountParts(){
 }
 function clearFx(){clearTimeout(fanfareT);fanfareT=0;fanfareQ=[];$('#fx').replaceChildren()}
 function rewards(r,at){
-  if(!r)return;
+  if(!r)return;tellParts('reward',r);
   if(r.xp)fx('drop',icon(r.skill||'star','')+'+'+big(r.xp)+' XP',at.x,at.y,1500);
   if(r.foe?.damage){const f=$('.top .foe'),b=f?.getBoundingClientRect();if(b)fx('splat'+(r.foe.crit?' crit':''),big(r.foe.damage),b.left+b.width/2,b.top+b.height/2,1000);
     const t=$('.top');if(t){t.classList.remove('hit');void t.offsetWidth;t.classList.add('hit')}}
@@ -278,17 +286,17 @@ const TABS={home:['Camp','camp'],hero:['Hero','hero'],quests:['Quests','quests']
 function render(scroll){
   const v=ui.view,a=$('#app');
   if(v!==ui.drawn){ui.drawn=v;clearFx()} /* no leftover fanfares on the next screen */
-  a.className=v==='workout'||v==='done'?'wide':'';
+  a.className=v==='workout'||v==='done'?'wide':'';tellParts('before',v);
   /* keep keyboard and VoiceOver users where they were: find the same button again after the redraw */
   const f=document.activeElement,was=f?.dataset?.a&&!f.closest('#modal')&&f;
-  a.innerHTML=(v in TABS&&takeOver(v))||(({home,hero,quests,plan,history,workout,done,page})[v])();
+  a.innerHTML=takeOver(v)||(({home,hero,quests,plan,history,workout,done,page})[v])();
   $('#nav').hidden=!(v in TABS);
   $('#nav').innerHTML='<div>'+Object.entries(TABS).map(([k,[t,i]])=>`<button data-a="go" data-v="${k}" ${k===v?'aria-current="page"':''}>${icon(i)}${t}</button>`).join('')+'</div>';
   $('#toast').classList.toggle('nav',v in TABS);
   placeHero();mountParts();
-  if(scroll==='top')scrollTo(0,0);
+  if(scroll==='top'||scroll==='cur'&&$('[data-fits]'))scrollTo(0,0); /* data-fits: a look that keeps the current set at the top */
   /* show as much above the current set as fits: the whole top, else its exercise from the name down, else just the set */
-  const c=scroll==='cur'&&$('.cur');if(c){
+  const c=scroll==='cur'&&!$('[data-fits]')&&$('.cur');if(c){
     const y=e=>e.getBoundingClientRect().top+scrollY,end=y(c)+c.offsetHeight+84-innerHeight,name=y(c.closest('.ex'))-($('.top')?.offsetHeight||0)-8; /* 84: room for the message at the bottom */
     scrollTo({top:end<=0?0:end<=name?name:Math.max(end,0),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
   if(was&&!was.isConnected){
@@ -296,19 +304,35 @@ function render(scroll){
     const t=(/^(tick|pick|start|resume|addset|rmset)$/.test(was.dataset.a)&&$('.tickbig'))||$(same)||$('main h1,main h2,main h3');
     if(t){if(!t.matches('button'))t.tabIndex=-1;t.focus({preventScroll:true})}
   }
-  ui.fresh=null;wake();
+  tellParts('after',v);ui.fresh=null;wake();
 }
 const heading=(ic,t)=>`<div class="title">${icon(ic,'l')}<h1>${t}</h1></div>`;
 const unbacked=()=>db.workouts.filter(w=>!w.bk).length;
 
-function home(){
-  const act=db.active,last=db.workouts[db.workouts.length-1],un=unbacked();
-  let h='<div class="stack">';
+/* what must be said before anything else, in every look */
+function notes(){
+  let h='';
   if(isIOS&&!standalone())h+=`<div class="note warn"><b>Install me before you log anything.</b><p class="small">In Safari, tap Share, then Add to Home Screen, and open Pump Quest from its icon. The icon keeps its own separate data, so workouts logged in this browser tab won't appear there.</p></div>`;
   if(ui.update)h+=`<div class="note row"><span class="grow">A new version is ready.</span><button class="btn" style="width:auto" data-a="update">Update</button></div>`;
   if(ui.block==='read')h+=`<div class="note warn stack"><b>Your saved workouts couldn't be opened.</b><p class="small">Nothing has been deleted, and nothing will be saved over them. If trying again doesn't help, close the app and open it again.</p><button class="btn" data-a="reload">Try again</button></div>`;
   else if(ui.block||kept(KEY_BROKEN)!=null||kept(KEY_BROKEN2)!=null)h+=`<div class="note warn stack"><b>Some saved data couldn't be read.</b><p class="small">${ui.block?"There's no room to set it aside, so nothing new will be saved until you save a copy of it.":'The original is still on this phone. Save a copy of it, then restore your latest backup below if workouts are missing.'}</p><button class="btn" data-a="savebroken">Save a copy</button>${ui.block?'':'<button class="link" style="padding:0" data-a="dropbroken">Remove it from this phone</button>'}</div>`;
   if(saveFailed)h+=`<div class="note warn"><b>Saving isn't working.</b><p class="small">The app's storage may be full, or Private Browsing may be on. Back up now.</p></div>`;
+  return h;
+}
+function lastCard(){
+  const last=db.workouts[db.workouts.length-1];if(!last)return '';const t=totals(last);
+  return `<div class="card stack"><div class="row"><h3 class="grow">Last workout</h3><span class="muted">${daysAgo(last.start)}</span></div>${barbell(allSets(last),'')}<p class="muted">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></div>`;
+}
+function backupCard(){
+  const act=db.active,un=unbacked();let h='';
+  h+=`<div class="card stack"><div class="row">${icon('disk')}<h3>Backup</h3></div><p class="${un>=3?'':'muted'} small">${!db.workouts.length?'Your workouts are stored only on this phone, and deleting the app icon can delete them. Once you have logged one, save a backup file here.':(!db.lastBackup?'Never backed up. ':db.lastBackup>Date.now()+864e5?'':'Last backed up '+daysAgo(db.lastBackup)+'. ')+(un?plural(un,'workout')+' would be lost if this phone went missing.':'Every finished workout is backed up.')+(act?' Back up again after finishing the one in progress.':'')}</p>
+  <div class="row"><button class="btn ${un>=3?'go':''}" data-a="backup">Back up</button><button class="btn" data-a="restore">Restore</button></div>`;
+  h+=`<div class="tools"><button class="link" data-a="paste">Restore from text</button>${kept(KEY_UNDO)?'<button class="link" data-a="unrestore">Undo last restore</button>':''}</div>`;
+  return h+'</div>';
+}
+function home(){
+  const act=db.active;
+  let h='<div class="stack">'+notes();
   const g=game('state',db),foe=foeNow();
   h+=`<h1 class="logo">Pump Quest</h1><div class="camp" style="background-image:url(${PQArt.scene()})"><div class="fire"></div><div class="hero" data-h="280"></div>`;
   if(g)h+=`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div><div class="plaque r">${icon('flame','s')}<span>${g.streak.weeks?`<b>${g.streak.weeks}</b> ${g.streak.weeks===1?'week':'weeks'}`:'New streak'}</span></div>`;
@@ -326,11 +350,9 @@ function home(){
   if(foe)h+=`<button class="row" style="width:100%;text-align:left" data-a="go" data-v="quests">${foePic(foe,64)}<div class="grow"><h3>${esc(foe.name)}</h3><p class="small muted" style="margin:2px 0 6px">${esc(foe.beaten?'Defeated. A new foe arrives next week.':foe.text||foe.line)}</p>${meter(foe.hp,foe.max,{cls:'hp',text:foe.beaten?'Defeated':big(foe.hp)+' / '+big(foe.max)})}</div></button>`;
   if(g||foe)h+='</div>';
   h+=slot('camp');
-  if(last){const t=totals(last);h+=`<div class="card stack"><div class="row"><h3 class="grow">Last workout</h3><span class="muted">${daysAgo(last.start)}</span></div>${barbell(allSets(last),'')}<p class="muted">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></div>`}
-  h+=`<div class="card stack"><div class="row">${icon('disk')}<h3>Backup</h3></div><p class="${un>=3?'':'muted'} small">${!db.workouts.length?'Your workouts are stored only on this phone, and deleting the app icon can delete them. Once you have logged one, save a backup file here.':(!db.lastBackup?'Never backed up. ':db.lastBackup>Date.now()+864e5?'':'Last backed up '+daysAgo(db.lastBackup)+'. ')+(un?plural(un,'workout')+' would be lost if this phone went missing.':'Every finished workout is backed up.')+(act?' Back up again after finishing the one in progress.':'')}</p>
-  <div class="row"><button class="btn ${un>=3?'go':''}" data-a="backup">Back up</button><button class="btn" data-a="restore">Restore</button></div>`;
-  h+=`<div class="tools"><button class="link" data-a="paste">Restore from text</button>${kept(KEY_UNDO)?'<button class="link" data-a="unrestore">Undo last restore</button>':''}</div>`;
-  return h+'</div></div>';
+  h+=lastCard();
+  h+=slot('settings')+backupCard();
+  return h+'</div>';
 }
 
 function plan(){
@@ -364,15 +386,19 @@ function history(){
 const foeBar=f=>meter(f.hp,f.max,{cls:'hp',text:f.beaten?'Defeated':f.guard?'Guarding':big(f.hp)+' / '+big(f.max)});
 /* after changing a set that was already ticked: refresh the foe without closing the keyboard */
 let foeT;const foeLater=()=>{clearTimeout(foeT);foeT=setTimeout(()=>{const f=$('#foehp')&&db.active&&foeNow();if(f)$('#foehp').innerHTML=foeBar(f)},400)};
-function workout(){
-  const w=db.active,t=totals(w);
-  const foe=foeNow();
-  let h=`<div class="top"><button class="back" data-a="go" data-v="home" aria-label="Back to camp">‹</button>${foe?foePic(foe,56):''}<div class="grow"><div class="who">${esc(w.exercises[ui.ei]?.name||(foe?foe.name:db.plan.name))}</div>${foe?`<div id="foehp">${foeBar(foe)}</div>`:''}</div><div class="clk" id="clock">${clock()}</div>${slot('timer')}</div><div class="stack">`; /* rest timer */
-  /* the drop-down follows the exercise you're on, unless you asked for the whole workout */
+/* the drop-down follows the exercise you're on, unless you asked for the whole workout */
+function pickGroup(w){
   pickView();
   if(ui.group!=='all'&&w.exercises[ui.ei])ui.group=Lib.groupOf(w.exercises[ui.ei]);
   if(ui.group!=='all'&&!Object.hasOwn(Lib.GROUPS,ui.group??''))ui.group=w.exercises.length?Lib.groupOf(w.exercises[0]):Object.keys(Lib.GROUPS)[0];
   const g=ui.group,here=w.exercises.filter(e=>g==='all'||Lib.groupOf(e)===g);
+  return [g,here];
+}
+function workout(){
+  const w=db.active,t=totals(w);
+  const foe=foeNow();
+  let h=`<div class="top"><button class="back" data-a="go" data-v="home" aria-label="Back to camp">‹</button>${foe?foePic(foe,56):''}<div class="grow"><div class="who">${esc(w.exercises[ui.ei]?.name||(foe?foe.name:db.plan.name))}</div>${foe?`<div id="foehp">${foeBar(foe)}</div>`:''}</div><div class="clk" id="clock">${clock()}</div>${slot('timer')}</div><div class="stack">`; /* rest timer */
+  const [g,here]=pickGroup(w);
   h+=groupPicker(w,g);
   w.exercises.forEach((e,ei)=>{
     if(!here.includes(e))return;
@@ -441,7 +467,7 @@ function done(){
 }
 
 /* ---------- hero and quests ---------- */
-const lootPic=l=>{try{return Hero.icon(l)||''}catch{return''}};
+const lootPic=l=>{try{return Hero.icon(l,Math.round(36*(PQ.sharp||1)))||''}catch{return''}};
 const lootIcon=l=>({head:'helm',helm:'helm',body:'body',chest:'body',hands:'gloves',gloves:'gloves',waist:'belt',belt:'belt',feet:'boots',boots:'boots',back:'cape',cape:'cape',ring:'ring',held:'dumbbell',relic:'ring'})[l.slot]||'loot';
 function hero(){
   const g=game('state',db),loot=game('loot',db)||[],gr=growth(db.workouts);
@@ -673,7 +699,7 @@ const acts={
     ui.view='workout';ui.group=null;ui.all=null;pickView();nextOpen();render('top');navigator.storage?.persist?.().catch(()=>{})},
   resume(){ui.view='workout';nextOpen(lastEx());render('cur');stale()},
   ex(d){const i=+d.i;if(ui.ei===i){ui.ei=-1;return render()}
-    const s=db.active.exercises[i].sets.findIndex(s=>!s.t);ui.ei=i;ui.si=s;render();$$ex(i)},
+    const s=db.active.exercises[i].sets.findIndex(s=>!s.t);ui.ei=i;ui.si=s;render($('[data-fits]')?'top':'');if(!$('[data-fits]'))$$ex(i)},
   pick(d){ui.si=+d.i;render()},
   tick(d){tick(+d.i)},
   warm(){const s=cur();s.warm=!s.warm;save();render()},
