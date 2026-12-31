@@ -250,3 +250,6 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--top);ba
 .line>.grow{display:flex;align-items:center;gap:12px;min-height:54px;text-align:left}
 .go-on{color:var(--muted);font-size:22px}
 .duo>*+*{margin-top:14px;padding-top:14px;border-top:1px solid var(--rule);border-radius:0}
+.picker select:focus-visible{outline:none}
+.picker:has(select:focus-visible){outline:2px solid #A9D8F2;outline-offset:1px}
+@media (max-height:740px){.exhead .bar{display:none}.exhead[aria-expanded=true] .row{margin-bottom:0}}
