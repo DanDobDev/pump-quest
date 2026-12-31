@@ -35,7 +35,7 @@ const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].replace('/gym/',
   await p.goto('http://localhost:8142/gym/');
   /* four workouts, the last one two days ago */
   await p.evaluate(()=>{const n=Date.now(),H=864e5;db.workouts=[9,7,4,2].map((d,i)=>({id:'h'+i,start:n-d*H,end:n-d*H+36e5,savedAt:n-d*H,name:'My workout',exercises:db.plan.exercises.map(e=>({...e,sets:[0,1,2].map(j=>({w:e.load==='body'?0:20+i*2.5,r:10+(e.load==='body'?i:0),warm:false,t:n-d*H+j*1e5}))}))}));db.extra={};save();render()});
-  await p.locator('[data-a="extras.cook"]').scrollIntoViewIfNeeded();await shot('camp');await p.locator('[data-a="extras.cook"]').click();ok('stew saved',(await store()).stews.length===1);await shot('camp2');
+  const visit=()=>p.locator('[data-p="village.main"]').click();await visit();await p.locator('[data-a="extras.cook"]').scrollIntoViewIfNeeded();await shot('camp');await p.locator('[data-a="extras.cook"]').click();ok('stew saved',(await store()).stews.length===1);await shot('camp2');await p.locator('[data-a=go]').first().click();
   await p.locator('nav [data-v=quests]').click();await shot('quests');await p.locator('[data-a="extras.road"][data-i="1"]').click();ok('road saved, next fork offered',(await store()).roads[0]===1&&await p.locator('[data-id=f2]').count()===2);
   await p.locator('[data-id=f2][data-i="0"]').click();await shot('quests2');
   await p.locator('nav [data-v=home]').click();await p.locator('[data-a=start]').click();await p.waitForTimeout(450);ok('no pond before a set is done',await p.locator('[data-a="extras.pond"]').count()===0);
@@ -60,7 +60,7 @@ const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].replace('/gym/',
     await p.evaluate(()=>{db.active.start-=7*36e5;db.active.exercises.forEach(e=>e.sets.forEach(s=>{if(s.t)s.t-=7*36e5}));save();document.dispatchEvent(new Event('visibilitychange'))});
     ok('back hours later: asks about the workout, not the pond',(await p.textContent('.sheet')).includes('Still on this workout'));await p.waitForTimeout(500);await p.locator('[data-m=no]').click();await p.locator('[data-a=discard]').click();await p.waitForTimeout(500);await p.locator('[data-m=yes]').click()}
   const kept=JSON.stringify(await store());await p.reload();ok('survives reopening',JSON.stringify(await p.evaluate(()=>db.extra.extras))===kept);
-  await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('full')}});const n=await p.evaluate(()=>db.extra.extras.stews.length);await p.evaluate(()=>{db.workouts.pop();db.extra.extras.stews=[];render()});await p.locator('nav [data-v=home]').click();await p.locator('[data-a="extras.cook"]').click();ok('full phone: nothing pretends to be saved',await p.evaluate(()=>db.extra.extras.stews.length)===0);
+  await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('full')}});const n=await p.evaluate(()=>db.extra.extras.stews.length);await p.evaluate(()=>{db.workouts.pop();db.extra.extras.stews=[];render()});await p.locator('nav [data-v=home]').click();await visit();await p.locator('[data-a="extras.cook"]').click();ok('full phone: nothing pretends to be saved',await p.evaluate(()=>db.extra.extras.stews.length)===0);
   ok('no errors '+errs.filter(e=>!/full/.test(e)),!errs.filter(e=>!/full/.test(e)).length);
   await b.close();srv.close();console.log(bad?bad+' failed':'All passed');
 })().catch(e=>{console.error(e);process.exit(1)});
