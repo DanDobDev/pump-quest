@@ -8,6 +8,9 @@ const tests={
     await seed(data(10));await file(data(2));ok('warns about workouts in no backup',(await p.textContent('.sheet')).includes('including 10 not in any backup'));await yes();
     await a('start').click();await p.waitForTimeout(450);await p.locator('.tickbig').click();await a('finish').click();await yes();await a('go').click();
     await a('unrestore').click();await yes();const d=await raw();ok('10 old and 1 new',d.workouts.length===11&&d.workouts.filter(w=>!w.bk).length===11)},
+  async 'body entries are mentioned, and entries added after a restore survive its undo'({p,seed,raw,file,yes,a,ok}){
+    const t=await p.evaluate(()=>dayNo(Date.now()));await seed(data(2,{extra:{charts:{rows:[[t-9,79],[t-2,80]],at:1}}}));await file(data(1,{extra:{charts:{rows:[[t-30,99]]}}}));ok('mentioned',(await p.textContent('.sheet')).includes('your 2 body entries'));await yes();
+    await p.evaluate(t=>{db.extra={...db.extra,charts:{rows:[[t-30,99],[t,81]]}};save()},t);await a('unrestore').click();await yes();ok('both kept, the other file dropped',JSON.stringify((await raw()).extra.charts.rows.map(r=>r[1]))==='[79,80,81]')},
   async 'a backup holding a workout in progress says so'({p,seed,file,ok}){await seed(data(1));await file(data(2,{active:{...wo(9),end:null}}));ok('mentioned',(await p.textContent('.sheet')).includes('one still in progress'))},
   async 'a page woken by Back reloads'({p,seed,raw,a,ok}){
     await seed(data(3));await p.evaluate(()=>{const d=JSON.parse(localStorage['pumpquest:data']);d.workouts.push({...d.workouts[0],id:'new'});localStorage['pumpquest:data']=JSON.stringify(d)});

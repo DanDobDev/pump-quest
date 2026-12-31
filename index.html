@@ -541,7 +541,13 @@ function backup(){
 /* What was on the phone before a restore. Nothing logged since is ever dropped: see since(). */
 const undoCopy=()=>{try{const j=JSON.parse(kept(KEY_UNDO));return j&&{at:+j.at||0,db:clean(j)}}catch{return null}};
 const since=u=>{const has=new Set(u.db.workouts.map(w=>w.id));return db.workouts.filter(w=>!has.has(w.id)&&(!w.bk||w.savedAt>u.at))};
-const withSince=u=>({...u.db,workouts:[...u.db.workouts,...since(u)].sort((a,b)=>a.start-b.start)});
+/* body weight and tape entries from the stats vault: [day, ...numbers] */
+const bodyRows=d=>Array.isArray(d.extra?.charts?.rows)?d.extra.charts.rows.filter(Array.isArray):[];
+function withSince(u){
+  const old=bodyRows(u.db),rows=bodyRows(db).filter(r=>u.at&&r[0]>=dayNo(u.at)&&!old.some(o=>o[0]===r[0])),x=u.db.extra||{};
+  return {...u.db,workouts:[...u.db.workouts,...since(u)].sort((a,b)=>a.start-b.start),
+    extra:rows.length?{...x,charts:{...db.extra.charts,...x.charts,rows:[...old,...rows].sort((a,b)=>a[0]-b[0])}}:x};
+}
 const canRestore=()=>db.active?toast('Finish or discard your current workout first.'):ui.block?toast(ui.block==='read'?'Close the app and open it again first.':'Save a copy of the unreadable data first.'):true;
 async function restoreFile(file){
   if(!file)return;
@@ -557,9 +563,9 @@ function restoreText(text){
     d=clean(j);
   }catch(e){return badFile(e)}
   if(canRestore()!==true)return;
-  const n=d.workouts.length,last=d.workouts[n-1],un=unbacked();
+  const n=d.workouts.length,last=d.workouts[n-1],un=unbacked(),body=bodyRows(db).length;
   d.workouts.forEach(w=>w.bk=true);
-  ask('Restore this backup?',`It has ${plural(n,'workout')}${last?', the latest from '+day(last.start):''}${d.active?', and one still in progress':''}. It will replace the ${plural(db.workouts.length,'workout')} on this phone${un?`, including ${un} not in any backup`:''}. You can undo this in Camp for a month.`,'Replace my data',()=>{
+  ask('Restore this backup?',`It has ${plural(n,'workout')}${last?', the latest from '+day(last.start):''}${d.active?', and one still in progress':''}. It will replace the ${plural(db.workouts.length,'workout')} on this phone${un?`, including ${un} not in any backup`:''}${body?`, and your ${body} body ${body===1?'entry':'entries'}`:''}. You can undo this in Camp for a month.`,'Replace my data',()=>{
     const old=db,oldUndo=kept(KEY_UNDO),u=undoCopy();
     try{localStorage.setItem(KEY_UNDO,pack({at:Date.now(),...(u?withSince(u):db)}))}catch{return toast('Not enough room to restore safely. Nothing was changed.')}
     db=d;
