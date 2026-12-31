@@ -18,7 +18,8 @@
 <body>
 <main id="app"></main>
 <nav id="nav" aria-label="Main"></nav>
-<div id="toast" role="status"></div>
+<div id="toast"></div>
+<div id="say" role="status"></div>
 <div id="fx" aria-hidden="true"></div>
 <div id="modal"></div>
 <input id="file" type="file" hidden>
@@ -33,8 +34,12 @@
 <script src="./extras.js"></script>
 <script>
 'use strict';
+/* If a helper file didn't arrive, log without it */
+Object.hasOwn??=(o,k)=>Object.prototype.hasOwnProperty.call(o,k); /* iOS before 15.4 */
+window.PQ??={parts:[],add(){}};
+window.PQArt??={ICONS:{},BUILDS:{none:0},foe:()=>'',scene:()=>'',install(){}};
 /* ---------- constants ---------- */
-const KEY='pumpquest:data', KEY_UNDO='pumpquest:before-restore', KEY_BROKEN='pumpquest:unreadable';
+const KEY='pumpquest:data', KEY_UNDO='pumpquest:before-restore', KEY_BROKEN='pumpquest:unreadable', KEY_BROKEN2=KEY_BROKEN+'-2';
 const MUSCLES={shoulders:['Shoulders','#5BA3D9'],chest:['Chest','#D9543F'],back:['Back','#A283D6'],arms:['Arms','#E09A24'],other:['Other','#A09480']};
 const LOADS={total:'Total (barbell, machine, cable)',hand:'Weight in each hand (dumbbells)',body:'Bodyweight (log added kg)'};
 const STEPS=[0.5,1,1.25,2,2.5,5,10];
@@ -56,13 +61,18 @@ const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const day=t=>new Date(t).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:new Date(t).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
 const daysAgo=t=>{const a=new Date(t),b=new Date();a.setHours(12,0,0,0);b.setHours(12,0,0,0);const d=Math.round((b-a)/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago'};
 const mins=ms=>{const m=Math.max(1,Math.round(ms/6e4));return m<60?m+' min':Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'};
+/* which calendar day a moment falls on, counted from 1970, on the phone's own clock */
+const dayNo=t=>{const d=new Date(t);return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+/* Safari stores all text at double size if any of it is an emoji or a curly quote, so write those as plain codes */
+const pack=o=>JSON.stringify(o).replace(/[\u0080-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+const kept=k=>{try{return localStorage.getItem(k)}catch{return null}};
 /* "22,5" and "22.5" both work; anything else is null */
 function parseNum(s,max,whole){
   s=String(s).trim().replace(',','.');
   if(!/^\d*\.?\d*$/.test(s)||!/\d/.test(s))return null;
   const n=clamp(parseFloat(s),0,max);return whole?Math.round(n):Math.round(n*100)/100;
 }
-const setText=(s,load)=>load==='body'?(s.w?'+'+kg(s.w)+' kg':'Bodyweight')+' × '+s.r:kg(s.w)+' kg'+(load==='hand'?' each':'')+' × '+s.r;
+const setText=(s,load)=>load==='body'?(s.w?'+'+kg(s.w)+' kg':'Bodyweight')+' ×\u00a0'+s.r:kg(s.w)+'\u00a0kg'+(load==='hand'?' each':'')+' ×\u00a0'+s.r;
 
 /* ---------- data ---------- */
 function starter(){
@@ -77,6 +87,7 @@ function starter(){
 /* Everything read from storage or a backup file goes through here, so damaged data can't break the app. */
 function clean(d){
   if(!d||typeof d!=='object'||!d.plan||!Array.isArray(d.plan.exercises)||!Array.isArray(d.workouts))throw Error('This is not a Pump Quest backup.');
+  if(typeof d.v!=='number')throw Error('This is not a Pump Quest backup.');
   if(!(d.v<=1))throw Error('This backup comes from a newer version of Pump Quest. Update the app first.');
   const str=(s,n,f)=>typeof s==='string'&&s.trim()?s.trim().slice(0,n):f;
   const num=(n,max,f)=>typeof n==='number'&&isFinite(n)?clamp(n,0,max):f;
@@ -85,11 +96,15 @@ function clean(d){
   const objs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object');
   const wk=(w,live)=>{
     const start=time(w.start);if(!start)return null;
-    const exercises=objs(w.exercises).map(e=>({...base(e),sets:objs(e.sets).slice(0,200).map(s=>({w:num(s.w,999,live?null:0),r:Math.round(num(s.r,999,live?10:0)),warm:!!s.warm,t:time(s.t)})).filter(s=>live||s.t)})).filter(e=>e.sets.length);
+    const exercises=objs(w.exercises).map(e=>({...base(e),sets:objs(e.sets).slice(0,200).map(s=>({w:num(s.w,999,live?null:0),r:Math.round(num(s.r,999,live?10:0)),warm:!!s.warm,t:time(s.t),...(live&&s.auto===true?{auto:true}:{})})).filter(s=>live||s.t),...(live&&e.added===true?{added:true}:{}),...(live&&Number.isInteger(e.n0)?{n0:e.n0}:{})})).filter(e=>e.sets.length);
     if(!live&&!exercises.length)return null;
-    return {id:str(w.id,40,uid()),start,end:live?null:Math.max(start,time(w.end)||start),savedAt:live?null:time(w.savedAt)||time(w.end)||start,name:str(w.name,40,'Workout'),exercises};
+    let id=str(w.id,40,uid());if(!live){if(wids.has(id))id=uid();wids.add(id)}
+    const savedAt=live?null:time(w.savedAt)||time(w.end)||start,last=time(d.lastBackup);
+    return {id,start,day:Number.isInteger(w.day)&&Math.abs(w.day-start/864e5)<=2?w.day:dayNo(start), /* the day where you trained, so a trip abroad can't move it */
+      end:live?null:Math.max(start,time(w.end)||start),savedAt,...(live?{}:{bk:typeof w.bk==='boolean'?w.bk:!!last&&last<Date.now()+864e5&&savedAt<=last}), /* bk: is it in a backup file? */
+      name:str(w.name,40,'Workout'),exercises};
   };
-  const ids=new Set();
+  const ids=new Set(),wids=new Set();
   return {v:1,
     plan:{name:str(d.plan.name,40,'My workout'),starter:!!d.plan.starter,exercises:objs(d.plan.exercises).map(e=>({...base(e),sets:clamp(Math.round(num(e.sets,20,3)),1,20),reps:clamp(Math.round(num(e.reps,999,10)),1,999)})).filter(e=>!ids.has(e.id)&&ids.add(e.id))},
     workouts:objs(d.workouts).map(w=>wk(w)).filter(Boolean).sort((a,b)=>a.start-b.start),
@@ -109,16 +124,23 @@ function cleanExtra(x){
 }
 let db, saveFailed=false;
 function load(){
-  let raw=null;
-  try{raw=localStorage.getItem(KEY)}catch{saveFailed=true}
+  let raw=null;ui.block=null;
+  try{raw=localStorage.getItem(KEY)}catch{ui.block='read';return starter()} /* couldn't look, which is not the same as empty */
   if(!raw)return starter();
-  try{return clean(JSON.parse(raw))}
-  catch{try{localStorage.setItem(KEY_BROKEN,raw)}catch{} ui.broken=true;return starter()}
+  try{const j=JSON.parse(raw),d=clean(j);if(d.workouts.length<j.workouts.length)keepBroken(raw);return d}
+  catch{keepBroken(raw);return starter()}
+}
+/* Set unreadable data aside, never over an older copy. If it won't fit, ui.block stops save() from writing over the only original. */
+function keepBroken(raw){
+  try{const old=[KEY_BROKEN,KEY_BROKEN2].map(k=>localStorage.getItem(k));if(old.includes(raw))return;
+    const i=old.indexOf(null);if(i<0)throw 0;localStorage.setItem([KEY_BROKEN,KEY_BROKEN2][i],raw)}
+  catch{ui.block='broken'}
 }
 /* Called after every single tap that changes something: iOS may close the app at any moment. */
-function save(){
-  try{localStorage.setItem(KEY,JSON.stringify(db));saveFailed=false;return true}
-  catch{saveFailed=true;toast("Couldn't save. Your phone's storage may be full. Back up now.");return false}
+function save(quiet){
+  if(ui.block){if(!quiet)toast(ui.block==='read'?"Your saved workouts couldn't be opened. Close the app and open it again.":'Not saved. See the note about unreadable data in Camp.');return false}
+  try{localStorage.setItem(KEY,pack(db));saveFailed=false;return true}
+  catch{saveFailed=true;if(!quiet)toast("Couldn't save. The app's storage may be full. Back up now.");return false}
 }
 /* Last session with real sets, logged with the same meaning of "weight" */
 function lastSets(id,load){
@@ -134,7 +156,7 @@ function liveExercise(p){
   const blank={w:p.load==='body'?0:null,r:p.reps};
   const sets=warm.map(s=>({w:s.w,r:s.r,warm:true,t:null}));
   for(let i=0;i<p.sets;i++){const s=work[i]||work[work.length-1]||blank;sets.push({w:s.w,r:s.r,warm:false,t:null})}
-  return {id:p.id,name:p.name,muscle:p.muscle,load:p.load,step:p.step,sets};
+  return {id:p.id,name:p.name,muscle:p.muscle,load:p.load,step:p.step,sets,n0:p.sets}; /* n0: working sets planned, to spot changes made today */
 }
 function totals(w){
   let sets=0,warm=0,reps=0,vol=0,body=false,planned=0;
@@ -163,7 +185,7 @@ function barbell(sets,color,opt={}){
 const allSets=w=>w.exercises.flatMap(e=>e.sets.map(s=>({...s,color:MUSCLES[e.muscle][1]})));
 
 /* ---------- screens ---------- */
-const ui={view:'home',item:null,ei:0,si:0,open:null,edit:null,fresh:null,broken:false,update:null,head:''};
+const ui={view:'home',item:null,ei:0,si:0,open:null,edit:null,fresh:null,block:null,update:null,head:''};
 const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -176,7 +198,7 @@ const foeNow=()=>game('foe',db,db.active?.start);
 const growth=ws=>{try{return Hero.growth(ws)}catch{return null}};
 const ALIAS={campfire:'flame',book:'history'};
 const icon=(n,c='')=>`<span class="ic ${c} i-${Object.hasOwn(PQArt.ICONS,n)?n:ALIAS[n]||'medal'}"></span>`;
-const meter=(v,n,o={})=>`<div class="pb ${o.cls||''}" ${o.color?`style="--c:${o.color}"`:''}><i style="width:${n>0?clamp(v/n*100,0,100):100}%"></i>${o.text?`<span>${o.text}</span>`:''}</div>`;
+const meter=(v,n,o={})=>`<div class="pb ${o.cls||''}" role="progressbar" aria-label="${esc(o.label||(/\bhp\b/.test(o.cls)?'Foe health':'Progress'))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(n>0?clamp(v/n*100,0,100):100)}" ${o.text?`aria-valuetext="${esc(o.text)}"`:''} ${o.color?`style="--c:${o.color}"`:''}><i style="width:${n>0?clamp(v/n*100,0,100):100}%"></i>${o.text?`<span>${o.text}</span>`:''}</div>`;
 const foeArt=f=>{const k=Object.keys(PQArt.BUILDS),n=[...String(f.id)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
   const [b,c]=FOES[f.icon]||FOES[f.id]||[k[n%k.length],n%7];return PQArt.foe(b,c)};
 /* which picture each foe wears: build and colours from art.js */
@@ -198,7 +220,10 @@ function fx(cls,html,x,y,ms){
   $('#fx').append(d);setTimeout(()=>d.remove(),ms);
 }
 let fanfareQ=[],fanfareT=0;
+/* read out by VoiceOver; never seen */
+const speak=t=>{const s=$('#say');s.textContent=s.textContent===t?t+'\u00a0':t};
 function fanfare(ic,title,text){
+  speak(title+' '+(text||''));
   fanfareQ=[...fanfareQ,[ic,title,text]].slice(-2);if(fanfareT)return;
   const next=()=>{const f=fanfareQ.shift();fanfareT=0;if(!f)return;
     fx('fanfare',icon(f[0],'l')+`<div><b>${esc(f[1])}</b><span class="small">${esc(f[2]||'')}</span></div>`,null,null,3200);fanfareT=setTimeout(next,3250)};next();
@@ -236,6 +261,8 @@ function render(scroll){
   const v=ui.view,a=$('#app');
   if(v!==ui.drawn){ui.drawn=v;clearFx()} /* no leftover fanfares on the next screen */
   a.className=v==='workout'||v==='done'?'wide':'';
+  /* keep keyboard and VoiceOver users where they were: find the same button again after the redraw */
+  const f=document.activeElement,was=f?.dataset?.a&&!f.closest('#modal')&&f;
   a.innerHTML=(v in TABS&&takeOver(v))||(({home,hero,quests,plan,history,workout,done,page})[v])();
   $('#nav').hidden=!(v in TABS);
   $('#nav').innerHTML='<div>'+Object.entries(TABS).map(([k,[t,i]])=>`<button data-a="go" data-v="${k}" ${k===v?'aria-current="page"':''}>${icon(i)}${t}</button>`).join('')+'</div>';
@@ -243,18 +270,24 @@ function render(scroll){
   placeHero();mountParts();
   if(scroll==='top')scrollTo(0,0);
   if(scroll==='cur')$('.cur')?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  if(was&&!was.isConnected){
+    const same=['a','v','i','k','id','p'].filter(k=>was.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(was.dataset[k])}"]`).join('');
+    const t=(/^(tick|pick|start|resume|addset|rmset)$/.test(was.dataset.a)&&$('.tickbig'))||$(same)||$('main h1,main h2,main h3');
+    if(t){if(!t.matches('button'))t.tabIndex=-1;t.focus({preventScroll:true})}
+  }
   ui.fresh=null;wake();
 }
 const heading=(ic,t)=>`<div class="title">${icon(ic,'l')}<h1>${t}</h1></div>`;
-function unbacked(){return db.workouts.filter(w=>!db.lastBackup||w.savedAt>db.lastBackup).length}
+const unbacked=()=>db.workouts.filter(w=>!w.bk).length;
 
 function home(){
   const act=db.active,last=db.workouts[db.workouts.length-1],un=unbacked();
   let h='<div class="stack">';
   if(isIOS&&!standalone())h+=`<div class="note warn"><b>Install me before you log anything.</b><p class="small">In Safari, tap Share, then Add to Home Screen, and open Pump Quest from its icon. The icon keeps its own separate data, so workouts logged in this browser tab won't appear there.</p></div>`;
   if(ui.update)h+=`<div class="note row"><span class="grow">A new version is ready.</span><button class="btn" style="width:auto" data-a="update">Update</button></div>`;
-  if(ui.broken)h+=`<div class="note warn"><b>Your saved data couldn't be read.</b><p class="small">A copy has been kept on this phone. Restore your latest backup below.</p></div>`;
-  if(saveFailed)h+=`<div class="note warn"><b>Saving isn't working.</b><p class="small">Turn off Private Browsing, or free up storage on your phone.</p></div>`;
+  if(ui.block==='read')h+=`<div class="note warn stack"><b>Your saved workouts couldn't be opened.</b><p class="small">Nothing has been deleted, and nothing will be saved over them. If trying again doesn't help, close the app and open it again.</p><button class="btn" data-a="reload">Try again</button></div>`;
+  else if(ui.block||kept(KEY_BROKEN)!=null||kept(KEY_BROKEN2)!=null)h+=`<div class="note warn stack"><b>Some saved data couldn't be read.</b><p class="small">${ui.block?"There's no room to set it aside, so nothing new will be saved until you save a copy of it.":'The original is still on this phone. Save a copy of it, then restore your latest backup below if workouts are missing.'}</p><button class="btn" data-a="savebroken">Save a copy</button>${ui.block?'':'<button class="link" style="padding:0" data-a="dropbroken">Remove it from this phone</button>'}</div>`;
+  if(saveFailed)h+=`<div class="note warn"><b>Saving isn't working.</b><p class="small">The app's storage may be full, or Private Browsing may be on. Back up now.</p></div>`;
   const g=game('state',db),foe=foeNow();
   h+=`<h1 class="logo">Pump Quest</h1><div class="camp" style="background-image:url(${PQArt.scene()})"><div class="fire"></div><div class="hero" data-h="280"></div>`;
   if(g)h+=`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div><div class="plaque r">${icon('flame','s')}<span>${g.streak.weeks?`<b>${g.streak.weeks}</b> ${g.streak.weeks===1?'week':'weeks'}`:'New streak'}</span></div>`;
@@ -270,10 +303,10 @@ function home(){
   if(foe)h+=`<button class="card row" style="width:100%;text-align:left" data-a="go" data-v="quests">${foePic(foe,64)}<div class="grow"><h3>${esc(foe.name)}</h3><p class="small muted" style="margin:2px 0 6px">${esc(foe.beaten?'Defeated. A new foe arrives next week.':foe.text||foe.line)}</p>${meter(foe.hp,foe.max,{cls:'hp',text:foe.beaten?'Defeated':big(foe.hp)+' / '+big(foe.max)})}</div></button>`;
   h+=slot('camp');
   if(last){const t=totals(last);h+=`<div class="card stack"><div class="row"><h3 class="grow">Last workout</h3><span class="muted">${daysAgo(last.start)}</span></div>${barbell(allSets(last),'')}<p class="muted">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></div>`}
-  h+=`<div class="card stack"><div class="row">${icon('disk')}<h3>Backup</h3></div><p class="${un>=3?'':'muted'} small">${!db.workouts.length?'Your workouts are stored only on this phone. Once you have logged one, save a backup file here.':(db.lastBackup?'Last backed up '+daysAgo(db.lastBackup)+'. ':'Never backed up. ')+(un?plural(un,'workout')+' would be lost if this phone went missing.':'Every finished workout is backed up.')+(act?' Back up again after finishing the one in progress.':'')}</p>
+  h+=`<div class="card stack"><div class="row">${icon('disk')}<h3>Backup</h3></div><p class="${un>=3?'':'muted'} small">${!db.workouts.length?'Your workouts are stored only on this phone, and deleting the app icon can delete them. Once you have logged one, save a backup file here.':(!db.lastBackup?'Never backed up. ':db.lastBackup>Date.now()+864e5?'':'Last backed up '+daysAgo(db.lastBackup)+'. ')+(un?plural(un,'workout')+' would be lost if this phone went missing.':'Every finished workout is backed up.')+(act?' Back up again after finishing the one in progress.':'')}</p>
   <div class="row"><button class="btn ${un>=3?'go':''}" data-a="backup">Back up</button><button class="btn" data-a="restore">Restore</button></div>`;
-  let undo=false;try{undo=!!localStorage.getItem(KEY_UNDO)}catch{}
-  if(undo)h+=`<button class="link" data-a="unrestore">Undo last restore</button>`;
+  h+=`<button class="link" data-a="paste">Restore from pasted text</button>`;
+  if(kept(KEY_UNDO))h+=`<button class="link" data-a="unrestore">Undo last restore</button>`;
   return h+'</div></div>';
 }
 
@@ -295,7 +328,7 @@ function history(){
     const t=totals(w),o=ui.open===w.id;
     h+=`<div class="card paper"><button class="hist" data-a="open" data-id="${esc(w.id)}" aria-expanded="${o}"><div class="row"><h3 class="grow">${day(w.start)}</h3><span class="muted small">${mins(w.end-w.start)}</span></div><p class="muted small">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></button>`;
     if(o){h+='<div class="stack" style="margin-top:14px">';
-      for(const e of w.exercises)h+=`<div><b>${esc(e.name)}</b><div class="sets num">${e.sets.map(s=>`<span>${setText(s,e.load)}${s.warm?' warm-up':''}</span>`).join('')}</div></div>`;
+      w.exercises.forEach((e,ei)=>h+=`<div><div class="row"><b class="grow">${esc(e.name)}</b><button class="link" data-a="editlog" data-id="${esc(w.id)}" data-i="${ei}" aria-label="Correct ${esc(e.name)}">Correct</button></div><div class="sets num">${e.sets.map(s=>`<span>${setText(s,e.load)}${s.warm?' warm-up':''}</span>`).join('')}</div></div>`);
       h+=`<button class="link" style="padding:0" data-a="del" data-id="${esc(w.id)}">Delete this workout</button></div>`}
     h+='</div>';
   }
@@ -354,9 +387,9 @@ const lootIcon=l=>({head:'helm',helm:'helm',body:'body',chest:'body',hands:'glov
 function hero(){
   const g=game('state',db),loot=game('loot',db)||[],gr=growth(db.workouts);
   let h=`<div class="stack">${heading('hero','Hero')}<div class="card stage"><div class="hero" data-h="320"></div>${g?`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div>`:''}</div><p class="small muted" style="text-align:center">Swipe sideways to turn. Tap to flex.</p>`+slot('hero');
-  if(g)h+=`<div class="card"><h2 style="margin-bottom:10px">Skills</h2><div class="skills">${['shoulders','chest','back','arms'].map(k=>{const x=g.skills[k];return `<div class="skill">${icon(k)}<h3 style="color:var(--chalk)">${MUSCLES[k][0]}</h3><span class="num">${x.level}</span>${meter(x.pct,1,{cls:'thin',color:MUSCLES[k][1]})}<span class="small muted" style="grid-column:1/-1">${x.need?big(x.need-x.into)+' XP to go':'Mastered'}${gr?.[k]?`<br>Size ${gr[k].stage} of 10`:''}</span></div>`}).join('')}</div></div>`;
+  if(g)h+=`<div class="card"><h2 style="margin-bottom:10px">Skills</h2><div class="skills">${['shoulders','chest','back','arms'].map(k=>{const x=g.skills[k];return `<div class="skill">${icon(k)}<h3 style="color:var(--chalk)">${MUSCLES[k][0]}</h3><span class="num">${x.level}</span>${meter(x.pct,1,{cls:'thin',color:MUSCLES[k][1],label:MUSCLES[k][0]+' level '+x.level})}<span class="small muted" style="grid-column:1/-1">${x.need?big(x.need-x.into)+' XP to go':'Mastered'}${gr?.[k]?`<br>Size ${gr[k].stage} of 10`:''}</span></div>`}).join('')}</div></div>`;
   const shelf=(key,title,list,ic)=>{if(!list.length)return'';const sel=ui.item?.[0]===key?list[ui.item[1]]:null;
-    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow">${title}</h2><span class="num muted">${list.filter(x=>x.got).length} / ${list.length}</span></div><div class="shelf" ${key==='loot'?'style="grid-template-columns:repeat(6,1fr)"':''}>${list.map((x,i)=>`<button class="slot" data-a="item" data-k="${key}" data-i="${i}" aria-pressed="${sel===x}" ${x.rarity&&x.got?`data-r="${x.rarity}"`:''} aria-label="${esc(x.name)}${x.got?'':', not earned yet'}">${icon(ic(x),x.got?'':'off')}</button>`).join('')}</div><p class="small" style="margin-top:10px;min-height:44px">${sel?`<b>${esc(sel.name)}</b><br><span class="muted">${esc(sel.desc||sel.text||'')}${sel.got?'':sel.progress?` (${big(sel.progress.n)} of ${big(sel.progress.of)})`:' Not found yet.'}</span>`:'<span class="muted">Tap one to see what it is.</span>'}</p>${sel&&key==='loot'?slot('lootItem',sel):''}</div>`};
+    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow">${title}</h2><span class="num muted">${list.filter(x=>x.got).length} / ${list.length}</span></div><div class="shelf" ${key==='loot'?'style="grid-template-columns:repeat(6,1fr)"':''}>${list.map((x,i)=>`<button class="slot" data-a="item" data-k="${key}" data-i="${i}" aria-pressed="${sel===x}" ${x.rarity&&x.got?`data-r="${x.rarity}"`:''} aria-label="${esc(x.name)}${x.got?'':', not earned yet'}">${icon(ic(x),x.got?'':'off')}</button>`).join('')}</div><p class="small" style="margin-top:10px;min-height:44px">${sel?`<b>${esc(sel.name)}</b><br><span class="muted">${esc(sel.desc||sel.text||'')}${sel.got?(sel.rarity?` ${sel.rarity[0].toUpperCase()+sel.rarity.slice(1)}.`:''):sel.progress?` (${big(sel.progress.n)} of ${big(sel.progress.of)})`:' Not found yet.'}</span>`:'<span class="muted">Tap one to see what it is.</span>'}</p>${sel&&key==='loot'?slot('lootItem',sel):''}</div>`};
   return h+shelf('badge','Badges',g?.badges||[],x=>x.icon==='chest'?'loot':x.icon)+shelf('loot','Loot',loot,lootIcon)+slot('heroEnd')+'</div>';
 }
 function quests(){
@@ -371,23 +404,23 @@ function quests(){
 /* ---------- sheets and toasts ---------- */
 let modalDone=null,back=null,sheetAt=-1e4;
 function sheet(html,onAct){
-  sheetAt=performance.now();back=document.activeElement;$('#modal').innerHTML=`<div class="veil"><div class="sheet paper stack" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;modalDone=onAct;$('.sheet').focus({preventScroll:true});
+  sheetAt=performance.now();back=document.activeElement;$('#modal').innerHTML=`<div class="veil"><div class="sheet paper stack" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;modalDone=onAct;$('.sheet').setAttribute('aria-label',$('.sheet h2')?.textContent||'Options');$('#toast').classList.remove('on');for(const i of ['#app','#nav'])$(i).inert=true;$('.sheet').focus({preventScroll:true});
 }
-function closeSheet(){$('#modal').innerHTML='';modalDone=null;if(back&&back.isConnected)back.focus({preventScroll:true})}
+function closeSheet(){for(const i of ['#app','#nav'])$(i).inert=false;$('#modal').innerHTML='';modalDone=null;if(back&&back.isConnected)back.focus({preventScroll:true})}
 function ask(title,text,yes,fn,bad=true,extra=''){
-  sheet(`<h2>${title}</h2><p>${text}</p>${extra}<button class="btn ${bad?'bad':'go'}" data-m="yes">${yes}</button><button class="btn" data-m="no">Cancel</button>`,m=>{const box=$('.sheet input[type=checkbox]')?.checked;closeSheet();if(m==='yes')fn(box)});
+  sheet(`<h2>${title}</h2><p>${text}</p>${extra}<button class="btn ${bad?'bad':'go'}" data-m="yes">${yes}</button><button class="btn" data-m="no">Cancel</button>`,m=>{const box={};document.querySelectorAll('.sheet input[type=checkbox]').forEach(x=>box[x.name]=x.checked);closeSheet();if(m==='yes')fn(box)});
 }
 let toastT,toastFn;
 function toast(msg,label,fn){
   clearTimeout(toastT);toastFn=fn;const t=$('#toast');
-  t.innerHTML=`<span>${esc(msg)}</span>${label?`<button class="btn" data-a="toast">${label}</button>`:''}`;t.classList.add('on');
+  t.innerHTML=`<span>${esc(msg)}</span>${label?`<button class="btn" data-a="toast">${label}</button>`:''}`;t.classList.remove('up');t.classList.add('on');speak(msg);
   toastT=setTimeout(()=>t.classList.remove('on'),label?5000:3500);
 }
 /* Guess muscle and weight type from the name, so adding mid-workout is just typing and tapping Add */
 function guess(n){
   const t=(re,v)=>re.test(n)?v:null;
   return {muscle:t(/tricep|bicep|curl|push ?down|skull|\bdips?\b/i,'arms')||t(/shoulder|lateral|delt|overhead|front raise|shrug|face ?pull/i,'shoulders')||t(/bench|chest|pec|fly|flies|push.?up|press.?up/i,'chest')||t(/row|pull|lat\b|chin.?up|deadlift/i,'back')||'other',
-    load:t(/pull.?up|chin.?up|\bdips?\b|push.?up|press.?up/i,'body')||t(/dumbbell|\bdb\b|lateral/i,'hand')||'total'};
+    load:t(/pull.?up|chin.?up|\bdips?\b|push.?up|press.?up/i,'body')||(!/cable|machine|dumbbell|weighted/i.test(n)&&t(/sit.?up|crunch|plank|leg raise|knee raise|burpee/i,'body'))||t(/dumbbell|\bdb\b|lateral/i,'hand')||'total'};
 }
 function exerciseSheet(e,isNew,cb,fromWorkout){
   const live=fromWorkout&&!isNew;
@@ -407,7 +440,8 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
     const err=!name?'Give the exercise a name.':!sets?'Sets must be 1 to 20.':!reps?'Reps must be 1 or more.':'';
     const list=fromWorkout?db.active.exercises:db.plan.exercises;
     const dup=list.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase());
-    if(err||dup){$('#xe').textContent=err||'That exercise is already in this workout.';return}
+    const inPlan=live&&db.plan.exercises.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase());
+    if(err||dup||inPlan){$('#xe').textContent=err||(dup?'That exercise is already in this workout.':'My workout already has an exercise with that name.');return}
     const out={...e,name,muscle:$('#xm').value,load:$('#xl').value,sets,reps,step:+$('#xp').value};
     if(isNew){const old=knownId(name,out.load);if(old&&!list.some(x=>x.id===old))out.id=old}
     closeSheet();cb(out);
@@ -423,8 +457,12 @@ function knownId(name,load){
 /* ---------- workout logic ---------- */
 const curEx=()=>db.active.exercises[ui.ei];
 const cur=()=>curEx()?.sets[ui.si];
+/* the exercise with the newest tick: where you are, even if you went out of order */
+const lastEx=()=>{let i=0,m=0;db.active.exercises.forEach((e,k)=>e.sets.forEach(s=>{if(s.t>m){m=s.t;i=k}}));return i};
 function nextOpen(ei=0,si=-1){
   const ex=db.active.exercises,n=ex.length;
+  /* later sets first, then any skipped earlier ones, then the next exercise */
+  if(si>=0&&ex[ei]&&!ex[ei].sets.some((s,j)=>!s.t&&j>si))si=-1;
   for(let k=0;k<=n;k++){const i=(ei+k)%n,s=ex[i]?.sets.findIndex((s,j)=>!s.t&&(k||j>si));if(s>=0){ui.ei=i;ui.si=s;return}}
   ui.ei=-1;ui.si=-1;
 }
@@ -432,10 +470,11 @@ function tick(si){
   /* After a tick the next set slides under your thumb, so ignore a double tap */
   if(performance.now()-(ui.tickAt??-1e4)<600)return; /* not the wall clock: that can jump backwards */
   const e=curEx(),s=e.sets[si];ui.tickAt=performance.now();
-  if(s.t){s.t=null;ui.si=si;clearFx();save();return render()}
+  if(s.t){const t=s.t,ei=ui.ei;s.t=null;ui.si=si;clearFx();save();render();
+    return toast('Set '+(si+1)+' unticked.','Undo',()=>{if(db.active?.exercises[ei]!==e||!e.sets.includes(s)||s.t||s.w==null||!s.r)return;s.t=t;nextOpen(ei,e.sets.indexOf(s));save();render()})}
   if(s.w==null||!s.r){
     const f=s.w==null?'#fw':'#fr';if(ui.si!==si){ui.si=si;render()}
-    $(f).focus();return toast(s.w==null?'Enter the weight first. Use 0 for none.':'Enter at least 1 rep.');
+    $(f).focus();toast(s.w==null?'Enter the weight first. Use 0 for none.':'Enter at least 1 rep.');return $('#toast').classList.add('up'); /* clear of the keyboard */
   }
   const l=lastWorking(e,si),ei=ui.ei;
   s.t=Date.now();
@@ -443,113 +482,142 @@ function tick(si){
   ui.fresh=[ei,si];
   const unfill=()=>filled.forEach(([x,w,a])=>{if(!x.t&&x.auto){x.w=w;x.auto=a}});
   if(!save()){s.t=null;unfill();return render()}
-  const at={x:innerWidth/2};
   nextOpen(ei,si);render('cur');
-  /* just above where the current set comes to rest, so the numbers stay readable */
-  at.y=clamp((innerHeight-($('.cur')?.offsetHeight||280))/2-44,150,innerHeight-160);
+  /* over the clock in the header, so it never covers a number you need */
+  const at={x:innerWidth-72,y:($('.top')?.getBoundingClientRect().bottom||90)-46};
   /* the tick shows first, then the sums: they can take a moment on a phone with years of workouts */
   setTimeout(()=>{if(s.t&&db.active?.exercises[ei]===e&&e.sets[si]===s)rewards(game('setReward',db,ei,si),at)},30);
   const beat=l&&((s.w>l.w&&s.r>=l.r)||(s.w===l.w&&s.r>l.r));
   toast(beat?'Up on last time. Nice.':e.sets.every(x=>x.t)&&MLINES[e.muscle]?MLINES[e.muscle]:pick(LINES),'Undo',()=>{
     if(!db.active||db.active.exercises[ei]!==e)return;s.t=null;clearFx();unfill();ui.tickAt=-1e4;ui.ei=ei;ui.si=e.sets.indexOf(s);save();render('cur')});
 }
-/* Updating the plan only ever adds. Skipping something today never deletes it. */
+/* Updating the plan only ever adds. Skipping something today never deletes it, and changes made in the plan itself are left alone. */
 function planChanged(){
-  const n=e=>e.sets.filter(s=>!s.warm).length,p=id=>db.plan.exercises.find(p=>p.id===id);
-  return {added:db.active.exercises.filter(e=>!p(e.id)),counts:db.active.exercises.filter(e=>p(e.id)&&n(e)&&n(e)!==p(e.id).sets).map(e=>[p(e.id),clamp(n(e),1,20)])};
+  const n=e=>e.sets.filter(s=>!s.warm).length,p=id=>db.plan.exercises.find(p=>p.id===id),
+    named=e=>db.plan.exercises.some(p=>p.name.toLowerCase()===e.name.toLowerCase());
+  return {added:db.active.exercises.filter(e=>!p(e.id)&&!named(e)&&(e.added||e.n0==null)&&e.sets.some(s=>s.t&&!s.warm)),counts:db.active.exercises.filter(e=>p(e.id)&&n(e)&&n(e)!==p(e.id).sets&&n(e)!==e.n0).map(e=>[p(e.id),clamp(n(e),1,20)])};
 }
-function finish(updatePlan){
+function finish(update={}){
   const w=db.active,before=JSON.stringify(db);
-  if(updatePlan){
-    const ch=planChanged();ch.counts.forEach(([p,n])=>p.sets=n);
-    ch.added.forEach(e=>{const work=e.sets.filter(s=>!s.warm);db.plan.exercises.push({id:e.id,name:e.name,muscle:e.muscle,load:e.load,step:e.step,sets:clamp(work.length,1,20),reps:clamp(work[0]?.r||10,1,999)})});
+  if(update.added||update.counts){
+    const ch=planChanged();if(update.counts)ch.counts.forEach(([p,n])=>p.sets=n);
+    if(update.added)ch.added.forEach(e=>{const work=e.sets.filter(s=>!s.warm);db.plan.exercises.push({id:e.id,name:e.name,muscle:e.muscle,load:e.load,step:e.step,sets:clamp(work.length,1,20),reps:clamp(work[0]?.r||10,1,999)})});
   }
   db.plan.starter=false;
   const ticks=w.exercises.flatMap(e=>e.sets.map(s=>s.t||0)),lastT=Math.max(...ticks),now=Date.now();
   /* If you forgot to press Finish, the clock stops at your last set. */
   const end=Math.max(w.start,now-lastT>18e5?lastT:now);
-  db.workouts.push({...w,end,savedAt:now,exercises:w.exercises.map(e=>({...e,sets:e.sets.filter(s=>s.t)})).filter(e=>e.sets.length)});
+  db.workouts.push({...w,end,savedAt:now,bk:false,exercises:w.exercises.map(({added,n0,...e})=>({...e,sets:e.sets.filter(s=>s.t).map(({auto,...s})=>s)})).filter(e=>e.sets.length)});
   db.workouts.sort((a,b)=>a.start-b.start);db.active=null;
   if(!save()){db=JSON.parse(before);return render()}
-  try{localStorage.removeItem(KEY_UNDO)}catch{}
-  $('#toast').classList.remove('on');ui.open=w.id;ui.head=pick(HEADS);ui.seen=false;ui.view='done';render('top');ui.seen=true;
+  const at=+/^{"at":(\d+)/.exec(kept(KEY_UNDO))?.[1];if(at&&now-at>30*864e5)try{localStorage.removeItem(KEY_UNDO)}catch{} /* the undo copy of a restore lasts a month */
+  $('#toast').classList.remove('on');ui.open=w.id;ui.head=pick(HEADS);ui.seen=false;ui.view='done';ui.moved=performance.now();render('top');ui.seen=true;
 }
 
 /* ---------- backup ---------- */
-let sharing=false;
-async function backup(){
-  if(sharing)return;
-  const at=Date.now(),d=new Date(at),name=`pump-quest-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.txt`;
-  const text=JSON.stringify({app:'pump-quest',saved:d.toISOString(),...db,lastBackup:at});
+const stamp=(d=new Date())=>{const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`};
+/* Hand a text file to the person. done() runs only when they have it, as far as the phone will tell us. */
+let sharing=0;
+async function giveFile(name,text,done){
+  if(sharing&&Date.now()-sharing<3000)return;
   const file=new File([text],name,{type:'text/plain'});
-  const ok=()=>{db.lastBackup=at;save();render();toast('Backup file created.')};
-  if(navigator.canShare?.({files:[file]})){
-    sharing=true;
-    try{await navigator.share({files:[file]});return ok()}
-    catch(e){if(e.name==='AbortError')return toast('Backup cancelled. Nothing was saved.')}
-    finally{sharing=false}
+  if(!sharing&&navigator.canShare?.({files:[file]})){
+    const me=sharing=Date.now();
+    try{await navigator.share({files:[file]});sharing=0;return done()}
+    catch(e){if(e.name==='AbortError'){sharing=0;return toast('Cancelled. No file was saved.')}}
+    if(sharing===me)sharing=0;
   }
-  if(isIOS){ /* sharing failed: hand the text over instead of claiming success */
-    sheet(`<h2>Copy your backup</h2><p>File sharing isn't available. Copy this text and paste it into Notes. To restore it, save it as a text file first.</p><button class="btn go" data-m="copy">Copy backup text</button><button class="btn" data-m="no">Close</button>`,async m=>{
-      if(m==='no')return closeSheet();
-      try{await navigator.clipboard.writeText(text);closeSheet();ok()}catch{toast("Couldn't copy the backup.")}});
+  if(isIOS||sharing){ /* sharing failed or never came back: hand the text over instead of claiming success */
+    sharing=0;
+    sheet(`<h2>Copy it instead</h2><p>File sharing isn't working. Copy this text, paste it into a new note, and check it's there. Camp can restore from pasted text.</p><div class="form"><label for="ct">The text</label><textarea id="ct" readonly></textarea></div><p id="xe" role="alert"></p><button class="btn go" data-m="copy">Copy the text</button><button class="btn" data-m="done">I've pasted it somewhere safe</button><button class="btn" data-m="no">Cancel</button>`,async m=>{
+      if(m==='copy'){const say=t=>{const x=$('#xe');if(x)x.textContent=t};try{await navigator.clipboard.writeText(text);say('Copied. Now paste it into a note.')}catch{const t=$('#ct');t?.focus();t?.select();say('Copy the selected text by hand.')}return}
+      closeSheet();if(m==='done')done()});
+    $('#ct').value=text;
     return;
   }
-  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);ok();
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);done();
 }
+function backup(){
+  const at=Date.now(),ids=new Set(db.workouts.map(w=>w.id));
+  return giveFile(`pump-quest-backup-${stamp()}.txt`,pack({app:'pump-quest',saved:new Date(at).toISOString(),...db,lastBackup:at,workouts:db.workouts.map(w=>({...w,bk:true}))}),()=>{
+    db.lastBackup=at;db.workouts.forEach(w=>{if(ids.has(w.id))w.bk=true});const ok=save();render();if(ok)toast('Backup created.')});
+}
+/* What was on the phone before a restore. Nothing logged since is ever dropped: see since(). */
+const undoCopy=()=>{try{const j=JSON.parse(kept(KEY_UNDO));return j&&{at:+j.at||0,db:clean(j)}}catch{return null}};
+const since=u=>{const has=new Set(u.db.workouts.map(w=>w.id));return db.workouts.filter(w=>!has.has(w.id)&&(!w.bk||w.savedAt>u.at))};
+/* body weight and tape entries from the stats vault: [day, ...numbers] */
+const bodyRows=d=>Array.isArray(d.extra?.charts?.rows)?d.extra.charts.rows.filter(Array.isArray):[];
+function withSince(u){
+  const old=bodyRows(u.db),rows=bodyRows(db).filter(r=>u.at&&r[0]>=dayNo(u.at)&&!old.some(o=>o[0]===r[0])),x=u.db.extra||{};
+  return {...u.db,workouts:[...u.db.workouts,...since(u)].sort((a,b)=>a.start-b.start),
+    extra:rows.length?{...x,charts:{...db.extra.charts,...x.charts,rows:[...old,...rows].sort((a,b)=>a[0]-b[0])}}:x};
+}
+const canRestore=()=>db.active?toast('Finish or discard your current workout first.'):ui.block?toast(ui.block==='read'?'Close the app and open it again first.':'Save a copy of the unreadable data first.'):true;
 async function restoreFile(file){
   if(!file)return;
+  if(file.size>2e7)return badFile(Error());
+  restoreText(await file.text().catch(()=>''));
+}
+const badFile=e=>ask("That backup won't work",esc(e instanceof SyntaxError||!e.message?"It isn't a complete Pump Quest backup. Look for a file called pump-quest-backup.":e.message)+' Nothing on your phone was changed.','OK',()=>{},false);
+function restoreText(text){
   let d;
-  try{if(file.size>2e7)throw 0;d=clean(JSON.parse(await file.text()))}
-  catch(e){return ask("That file won't work",esc(e instanceof SyntaxError||!e.message?"It isn't a Pump Quest backup. Look for a file called pump-quest-backup.":e.message)+' Nothing on your phone was changed.','OK',()=>{},false)}
-  if(db.active)return toast('Finish or discard your current workout first.');
-  const n=d.workouts.length,last=d.workouts[n-1];
-  ask('Restore this backup?',`It has ${plural(n,'workout')}${last?', the latest from '+day(last.start):''}. It will replace the ${plural(db.workouts.length,'workout')} on this phone.`,'Replace my data',()=>{
-    const old=JSON.stringify(db);
-    try{localStorage.setItem(KEY_UNDO,old)}catch{return toast('Not enough storage to restore safely. Nothing was changed.')}
+  try{
+    text=text.replace(/^\uFEFF/,'');let j;
+    try{j=JSON.parse(text)}catch(e){j=JSON.parse(text.replace(/[\u201C\u201D]/g,'"').replace(/\u00A0/g,' '))} /* a notes app may curl the quotes */
+    d=clean(j);
+  }catch(e){return badFile(e)}
+  if(canRestore()!==true)return;
+  const n=d.workouts.length,last=d.workouts[n-1],un=unbacked(),body=bodyRows(db).length;
+  d.workouts.forEach(w=>w.bk=true);
+  ask('Restore this backup?',`It has ${plural(n,'workout')}${last?', the latest from '+day(last.start):''}${d.active?', and one still in progress':''}. It will replace the ${plural(db.workouts.length,'workout')} on this phone${un?`, including ${un} not in any backup`:''}${body?`, and your ${body} body ${body===1?'entry':'entries'}`:''}. You can undo this in Camp for a month.`,'Replace my data',()=>{
+    const old=db,oldUndo=kept(KEY_UNDO),u=undoCopy();
+    try{localStorage.setItem(KEY_UNDO,pack({at:Date.now(),...(u?withSince(u):db)}))}catch{return toast('Not enough room to restore safely. Nothing was changed.')}
     db=d;
-    if(!save()){db=JSON.parse(old);return render()}
-    ui.broken=false;render('top');toast(plural(n,'workout')+' restored.')});
+    if(!save(true)){db=old;saveFailed=false;try{oldUndo==null?localStorage.removeItem(KEY_UNDO):localStorage.setItem(KEY_UNDO,oldUndo)}catch{} render();return toast('That backup is too big for this phone. Nothing was changed.')}
+    render('top');toast(plural(n,'workout')+' restored.')});
 }
 
 /* ---------- actions ---------- */
+/* already added again by hand: undoing the delete as well would make two */
+const already=(list,e)=>list.some(x=>x.id===e.id||x.name.toLowerCase()===e.name.toLowerCase())&&(toast(e.name+' is already back.'),true);
 const planEdit=()=>{db.plan.starter=false;save();render()};
 const acts={
   go(d){ui.view=d.v;ui.open=null;ui.item=null;render('top')},
   page(d){if(ui.view!=='page')ui.from=ui.view==='done'?'home':ui.view;ui.view='page';ui.page=[d.p,d.arg];render('top')},
   toast(){$('#toast').classList.remove('on');toastFn?.()},
   start(){if(db.active)return acts.resume();
-    const w={id:uid(),start:Date.now(),end:null,name:db.plan.name,exercises:db.plan.exercises.map(liveExercise)};
+    const w={id:uid(),start:Date.now(),day:dayNo(Date.now()),end:null,name:db.plan.name,exercises:db.plan.exercises.map(liveExercise)};
     db.active=w;if(!save()){db.active=null;return render()}
     ui.view='workout';nextOpen();render('top');navigator.storage?.persist?.().catch(()=>{})},
-  resume(){ui.view='workout';nextOpen();render('cur');stale()},
+  resume(){ui.view='workout';nextOpen(lastEx());render('cur');stale()},
   ex(d){const i=+d.i;if(ui.ei===i){ui.ei=-1;return render()}
     const s=db.active.exercises[i].sets.findIndex(s=>!s.t);ui.ei=i;ui.si=s;render();$$ex(i)},
   pick(d){ui.si=+d.i;render()},
   tick(d){tick(+d.i)},
   warm(){const s=cur();s.warm=!s.warm;save();render()},
   addset(){const e=curEx();if(e.sets.length>=30)return toast('30 sets is the limit. Go home.');
-    const l=e.sets[e.sets.length-1];e.sets.push({w:l.w,r:l.r,warm:false,t:null});ui.si=e.sets.length-1;save();render()},
+    const l=e.sets[e.sets.length-1];e.sets.push({w:l.w,r:l.r,warm:false,t:null,...(l.t||l.auto?{auto:true}:{})}); /* auto: follows the set before it until you change it */ui.si=e.sets.length-1;save();render()},
   rmset(){const e=curEx(),i=ui.si>=0?ui.si:e.sets.length-1,s=e.sets[i],ei=ui.ei;
     if(e.sets.length===1)return acts.rmex();
     e.sets.splice(i,1);ui.si=e.sets.findIndex(s=>!s.t);save();render();
     toast('Set '+(i+1)+' removed.','Undo',()=>{if(db.active?.exercises[ei]!==e)return;e.sets.splice(i,0,s);ui.ei=ei;ui.si=i;save();render()})},
   rmex(){const i=ui.ei,w=db.active,e=w.exercises[i];w.exercises.splice(i,1);nextOpen(Math.min(i,Math.max(0,w.exercises.length-1)));save();render();
-    toast(e.name+' removed.','Undo',()=>{if(db.active!==w)return;w.exercises.splice(i,0,e);nextOpen(i);save();render()})},
+    toast(e.name+' removed.','Undo',()=>{if(db.active!==w||already(w.exercises,e))return;w.exercises.splice(i,0,e);nextOpen(i);save();render()})},
   editlive(){const w=db.active,e=curEx(),i=ui.ei;exerciseSheet(e,false,out=>{
     if(!out)return acts.rmex();
     const {name,muscle,load,step}=out,p=db.plan.exercises.find(p=>p.id===e.id);
     if(load!==e.load)e.sets.forEach(s=>{if(!s.t)s.w=load==='body'?0:null});
     Object.assign(e,{name,muscle,load,step});if(p)Object.assign(p,{name,muscle,load,step});save();render()},true)},
-  addex(){exerciseSheet({id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5},true,e=>{db.active.exercises.push(liveExercise(e));ui.ei=db.active.exercises.length-1;ui.si=0;save();render('cur')},true)},
+  addex(){exerciseSheet({id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5},true,e=>{db.active.exercises.push({...liveExercise(e),added:true});ui.ei=db.active.exercises.length-1;ui.si=0;save();render('cur')},true)},
   finish(){const t=totals(db.active),left=t.planned-t.ticked;
     if(!t.ticked)return ask('No sets ticked yet','Only ticked sets are saved, so there is nothing to finish. Discard this workout?','Discard workout',discard);
-    const c=planChanged(),ch=c.added.length||c.counts.length?`<label class="check"><input type="checkbox" ${c.counts.length?'':'checked'}>Save today's ${[c.added.length?'new exercises':'',c.counts.length?'set counts':''].filter(Boolean).join(' and ')} to My workout</label>`:'';
+    const c=planChanged(),box=(n,on,t)=>`<label class="check"><input type="checkbox" name="${n}" ${on}><span>${t}</span></label>`,
+      ch=(c.added.length?box('added','checked',`Add ${esc(c.added.map(e=>e.name).join(', '))} to My workout`):'')+(c.counts.length?box('counts','',"Use today's number of sets from now on"):'');
     ask('Finish workout?',left?`${plural(left,'set')} not ticked. ${left===1?"It won't":"They won't"} be saved.`:'Every set is ticked.','Finish',finish,false,ch)},
   discard(){ask('Discard this workout?',`${plural(totals(db.active).ticked,'ticked set')} will be deleted. This can't be undone.`,'Discard workout',discard)},
   edit(d){const i=+d.i,isNew=i<0,e=isNew?{id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5}:db.plan.exercises[i];
     exerciseSheet(e,isNew,out=>{const p=db.plan;
-      if(!out){p.exercises.splice(i,1);planEdit();return toast(e.name+' deleted.','Undo',()=>{p.exercises.splice(i,0,e);planEdit()})}
+      if(!out){p.exercises.splice(i,1);planEdit();return toast(e.name+' deleted.','Undo',()=>{if(already(p.exercises,e))return;p.exercises.splice(i,0,e);planEdit()})}
       isNew?p.exercises.push(out):p.exercises[i]=out;planEdit()})},
   up(d){const x=db.plan.exercises,i=+d.i;[x[i-1],x[i]]=[x[i],x[i-1]];planEdit()},
   down(d){const x=db.plan.exercises,i=+d.i;[x[i+1],x[i]]=[x[i],x[i+1]];planEdit()},
@@ -557,30 +625,56 @@ const acts={
   rename(){sheet(`<h2>Rename workout</h2><div class="form"><label for="pn">Name</label><input id="pn" maxlength="40" value="${esc(db.plan.name)}"></div><button class="btn go" data-m="yes">Save</button><button class="btn" data-m="no">Cancel</button>`,m=>{const v=$('#pn').value.trim();closeSheet();if(m==='yes'&&v){db.plan.name=v;save();render()}})},
   open(d){ui.open=ui.open===d.id?null:d.id;render()},
   item(d){ui.item=ui.item?.[0]===d.k&&ui.item[1]===+d.i?null:[d.k,+d.i];render()},
-  del(d){const w=db.workouts.find(w=>w.id===d.id);ask('Delete this workout?',`${day(w.start)} will be removed from your history. This can't be undone.`,'Delete',()=>{db.workouts=db.workouts.filter(x=>x!==w);save();render()})},
+  del(d){const w=db.workouts.find(w=>w.id===d.id);if(w)ask('Delete this workout?',`${day(w.start)} will be removed from your history. This can't be undone.`,'Delete',()=>{db.workouts=db.workouts.filter(x=>x.id!==w.id);save();render()})},
+  /* put right a slip in a finished workout; levels and bests are worked out again from the log */
+  editlog(d){const w=db.workouts.find(w=>w.id===d.id),e=w?.exercises[+d.i];if(!e)return;
+    sheet(`<h2>Correct ${esc(e.name)}</h2><p class="small">${day(w.start)}. Set the reps to 0 to remove a set.</p><div class="form fix"><span></span><span class="small">${e.load==='hand'?'kg each':e.load==='body'?'kg added':'kg'}</span><span class="small">Reps</span>${e.sets.map((s,i)=>`<b class="num">${i+1}</b><input data-w="${i}" inputmode="decimal" maxlength="6" autocomplete="off" aria-label="Set ${i+1} weight" value="${kg(s.w)}"><input data-r="${i}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Set ${i+1} reps" value="${s.r}">`).join('')}</div><p id="xe" role="alert" style="color:var(--bad)"></p><button class="btn go" data-m="yes">Save</button><button class="btn" data-m="no">Cancel</button>`,m=>{
+      if(m==='no')return closeSheet();
+      const sets=e.sets.map((s,i)=>({...s,w:parseNum($(`[data-w="${i}"]`).value,999),r:parseNum($(`[data-r="${i}"]`).value,999,true)}));
+      const say=t=>$('#xe').textContent=t;
+      if(sets.some(s=>s.w==null||s.r==null))return say('Every box needs a number.');
+      const left=sets.filter(s=>s.r);if(!left.length&&w.exercises.length===1)return say('To remove everything, delete the workout instead.');
+      closeSheet();const old=db.workouts;
+      const now={...w,bk:false,exercises:w.exercises.map(x=>x===e?{...e,sets:left}:x).filter(x=>x.sets.length)};
+      db.workouts=old.map(x=>x===w?now:x);const ok=save();if(!ok)db.workouts=old;render();if(ok)toast('Corrected.','Undo',()=>{db.workouts=db.workouts.map(x=>x===now?w:x);save();render()})})},
   backup,
-  restore(){if(db.active)return toast('Finish or discard your current workout first.');$('#file').value='';$('#file').click()},
-  unrestore(){if(db.active)return toast('Finish or discard your current workout first.');
-    ask('Undo the last restore?','This brings back the data you had before restoring.','Undo restore',()=>{try{db=clean(JSON.parse(localStorage.getItem(KEY_UNDO)));if(save())localStorage.removeItem(KEY_UNDO);render('top')}catch{toast("Couldn't undo the restore.")}},false)},
-  update(){ui.wantUpdate=true;ui.update?.postMessage('go')}
+  reload(){location.reload()},
+  savebroken(){const all=[kept(KEY_BROKEN),kept(KEY_BROKEN2),ui.block==='broken'?kept(KEY):null].filter(Boolean);
+    giveFile(`pump-quest-damaged-${stamp()}.txt`,all.join('\n\n'),()=>{if(ui.block==='broken')ui.block=null;render();toast('Copy saved. You can carry on.')})},
+  dropbroken(){ask('Remove the unreadable data?','Only do this once you have saved a copy, or if no workouts are missing.','Remove it',()=>{try{localStorage.removeItem(KEY_BROKEN);localStorage.removeItem(KEY_BROKEN2)}catch{} render()})},
+  paste(){if(canRestore()!==true)return;
+    sheet(`<h2>Restore from text</h2><div class="form"><label for="pt">Paste your whole backup here</label><textarea id="pt" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></div><button class="btn go" data-m="yes">Restore</button><button class="btn" data-m="no">Cancel</button>`,m=>{const t=$('#pt').value;closeSheet();if(m==='yes')restoreText(t)})},
+  restore(){if(canRestore()!==true)return;$('#file').value='';$('#file').click()},
+  unrestore(){if(canRestore()!==true)return;const u=undoCopy();if(!u)return toast("The undo copy couldn't be read.");
+    const k=since(u).length;
+    ask('Undo the last restore?',`This brings back the ${plural(u.db.workouts.length,'workout')} you had before restoring${k?`, and keeps the ${plural(k,'workout')} you have logged since`:''}.`,'Undo restore',()=>{
+      const old=db;db=withSince(u);if(!save(true)){db=old;saveFailed=false;return toast('Not enough room to undo. Nothing was changed.')}
+      try{localStorage.removeItem(KEY_UNDO)}catch{} render('top');toast('Restore undone.')},false)},
+  update(){if(ui.update?.state!=='installed')return location.reload();ui.wantUpdate=true;ui.update.postMessage('go')}
 };
 /* A workout left open for hours: offer to close it at its real end time */
 function stale(){
   const w=db.active;if(!w||modalDone)return;
   const ts=w.exercises.flatMap(e=>e.sets.map(s=>s.t||0)),last=Math.max(0,...ts);
   if(Date.now()-Math.max(last,w.start)<216e5)return;
-  if(!last){w.start=Date.now();save();return render()}
-  ask('Still on this workout?',`Your last set was ${daysAgo(last)} at ${new Date(last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}. Finish it to save what you ticked, or cancel to carry on with it.`,'Finish it',()=>finish(false),false);
+  if(!last){w.start=Date.now();w.day=dayNo(w.start);save();return render()}
+  ask('Still on this workout?',`Your last set was ${daysAgo(last)} at ${new Date(last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}. Finish it to save what you ticked, or cancel to carry on with it.`,'Finish it',()=>finish(),false);
 }
 function discard(){$('#toast').classList.remove('on');db.active=null;save();ui.view='home';render('top')}
 function $$ex(i){document.querySelectorAll('.ex')[i]?.scrollIntoView({block:'nearest'})}
 
 document.addEventListener('click',ev=>{
+  /* Some taps move the page, so the second half of a double tap must not press what lands under your thumb */
+  const now=performance.now(),x0=ui.tapX,y0=ui.tapY;ui.tapX=ev.clientX;ui.tapY=ev.clientY;
+  const second=ev.detail>0&&now-(ui.moved??-1e4)<400&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<40;
   const m=ev.target.closest('[data-m]');if(m)return performance.now()-sheetAt<450?0:modalDone?.(m.dataset.m); /* the second half of a double tap must not answer a sheet */
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
-  const [id,n]=b.dataset.a.split('.');if(!n)return acts[id](b.dataset);
+  const x=b.dataset.a;if(second)return;
+  if(/^(pick|ex|addset|start|resume)$/.test(x))ui.moved=now;
+  const [id,n]=x.split('.');if(!n)return acts[id](b.dataset);
   const p=PQ.parts.find(p=>p.id===id);if(p?.acts?.[n])partTry(p,c=>p.acts[n](b.dataset,c));
 });
+document.addEventListener('touchstart',()=>{},{passive:true}); /* iPhones only show buttons pressed in if a page listens for touches */
 document.addEventListener('submit',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&modalDone)closeSheet();
@@ -589,7 +683,7 @@ document.addEventListener('keydown',e=>{
 /* + and −: tap once, or hold to keep going */
 let holdT;
 function bump(b){
-  const s=cur(),e=curEx();if(!s)return;const d=+b.dataset.d;s.auto=false;
+  const s=cur(),e=curEx();if(!s||!b.isConnected)return;const d=+b.dataset.d;s.auto=false;
   if(b.dataset.hold==='w')s.w=clamp(Math.round(((s.w||0)+d*e.step)*100)/100,0,999);else s.r=clamp(s.r+d,1,999);
   save();if(s.t)foeLater();const f=b.dataset.hold==='w'?$('#fw'):$('#fr');if(f)f.value=b.dataset.hold==='w'?kg(s.w):s.r;
 }
@@ -612,7 +706,7 @@ document.addEventListener('focusin',e=>{if(e.target.id==='fw'||e.target.id==='fr
 document.addEventListener('focusout',e=>{const s=db.active&&cur();if(!s)return;
   if(e.target.id==='fw')e.target.value=s.w==null?'':kg(s.w);if(e.target.id==='fr')e.target.value=s.r||''});
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];if(f)restoreFile(f);e.target.value=''});
-addEventListener('storage',e=>{if(e.key===KEY){db=load();if(!db.active&&ui.view==='workout')ui.view='home';if(db.active)nextOpen();render()}});
+addEventListener('storage',e=>{if(e.key===KEY){if(modalDone)closeSheet();db=load();if(!db.active&&ui.view==='workout')ui.view='home';if(db.active)nextOpen();render()}});
 
 /* ---------- keep the screen on while lifting ---------- */
 let lock=null;
@@ -621,23 +715,26 @@ async function wake(){
   if(want&&!lock&&navigator.wakeLock){lock='asking';try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);if(ui.view!=='workout'){lock.release()}}catch{lock=null}}
   else if(!want&&lock?.release){lock.release();lock=null}
 }
-document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible'){reg?.update().catch(()=>{});if(ui.view in TABS&&!modalDone)render();if(ui.view==='workout')stale()}});
+document.addEventListener('visibilitychange',()=>{wake();if(document.visibilityState==='visible'){if(ui.block==='read'&&!db.active&&(()=>{try{localStorage.getItem(KEY);return 1}catch{}})())return location.reload();reg&&(reg.active||reg.waiting||reg.installing)?reg.update().catch(()=>{}):connect?.();if(ui.view in TABS&&!modalDone)render();if(ui.view==='workout')stale()}});
+/* Going Back in Safari can wake an old copy of the page. Start fresh, or it would save old data over new. */
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 setInterval(()=>{const c=$('#clock');if(c&&db.active)c.innerHTML=clock()},15000);
 
 /* ---------- offline copy and updates ---------- */
-let reg=null;
+let reg=null,connect=null;
 if('serviceWorker'in navigator){
   const had=!!navigator.serviceWorker.controller;let reloading=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if((had||ui.wantUpdate)&&!reloading){reloading=true;location.reload()}});
-  navigator.serviceWorker.register('./sw.js').then(r=>{
+  connect=()=>navigator.serviceWorker.register('./sw.js').then(r=>{
     reg=r;const ready=w=>{if(w&&navigator.serviceWorker.controller){ui.update=w;if(ui.view==='home')render()}};
     ready(r.waiting);r.addEventListener('updatefound',()=>{const w=r.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed')ready(w)})});
   }).catch(()=>{});
+  connect();
 }
 
 PQArt.install();
 db=load();
-if(db.active){ui.view='workout';nextOpen()}
+if(db.active){ui.view='workout';nextOpen(lastEx())}
 render();stale();
 </script>
 </body>

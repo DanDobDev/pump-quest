@@ -87,6 +87,7 @@ nav button[aria-current=page]{color:#FFE9A8;background:#7E2016;box-shadow:inset 
 .top .clk{font:20px/1.1 var(--head);text-align:right;color:#FFE9A8;text-shadow:1px 1px 0 #000;white-space:nowrap}
 .foe{position:relative;flex:none;background:center/100% 100% no-repeat;image-rendering:pixelated}
 
+.ex{scroll-margin-top:calc(var(--top) + 80px)}
 .exhead{display:block;width:100%;text-align:left;padding:12px 14px 10px}
 .exhead .row{margin-bottom:8px}
 .ex .body{padding:0 10px 10px}
@@ -149,7 +150,8 @@ svg.ck{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:4.5;str
 .loots{display:flex;flex-direction:column;gap:10px}
 
 .veil{position:fixed;inset:0;background:#000B;z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.sheet{width:100%;max-width:520px;max-height:88vh;overflow:auto;padding:20px 16px calc(var(--bot) + 18px);background:#D8C79C var(--t-paper) 0 0/128px}
+.sheet:focus{outline:none}
+.sheet{overscroll-behavior:contain;width:100%;max-width:520px;max-height:88vh;overflow:auto;padding:20px 16px calc(var(--bot) + 18px);background:#D8C79C var(--t-paper) 0 0/128px}
 .check{display:flex;gap:12px;align-items:center;min-height:52px}
 .check input{width:28px;height:28px;accent-color:#47732A;flex:none}
 /* messages look like an old chat box */
@@ -157,17 +159,28 @@ svg.ck{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:4.5;str
   background:#D8C79C var(--t-paper) 0 0/128px;color:#1F2F8A;border:2px solid var(--ink);box-shadow:inset 2px 2px 0 #F1E8CF,inset -2px -2px 0 #A08450,0 3px 0 #0008;padding:7px 8px 7px 14px;min-height:58px;font:21px/1.1 var(--head)}
 #toast.on{display:flex}
 #toast.nav{bottom:calc(var(--bot) + 88px)}
+#toast:not(:has(button)){pointer-events:none}
+/* above the keyboard, and above an open sheet */
+#toast.up,body:has(.veil) #toast{top:calc(var(--top) + 84px);bottom:auto}
+body:has(.veil) #toast{top:calc(var(--top) + 8px);z-index:25}
+body:has(.veil){overflow:hidden}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* text scrolling up never runs under the phone's clock */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--top);background:#211A13;z-index:3}
+.form.fix{display:grid;grid-template-columns:28px 1fr 1fr;gap:8px;align-items:center}
+.paper :focus-visible{outline-color:#1F2F8A}
+.form ::placeholder{color:#5E4A2E;opacity:1}
 #toast .btn{width:auto;min-height:44px;padding:0 18px;font-size:22px}
 
 /* rewards float above everything and never catch a tap */
 #fx{position:fixed;inset:0;z-index:12;pointer-events:none;overflow:hidden}
-.drop{position:absolute;display:flex;align-items:center;gap:6px;font:32px/1 var(--head);color:#FFCF3F;text-shadow:2px 0 0 #000,-2px 0 0 #000,0 2px 0 #000,0 -2px 0 #000;transform:translateX(-50%);animation:drop 1.5s ease-out both}
+.drop{position:absolute;display:flex;align-items:center;gap:6px;white-space:nowrap;padding:3px 9px 3px 5px;background:#17110B;box-shadow:inset 1px 1px 0 var(--hi);font:26px/1 var(--head);color:#FFCF3F;text-shadow:2px 0 0 #000,-2px 0 0 #000,0 2px 0 #000,0 -2px 0 #000;transform:translateX(-50%);animation:drop 1.5s ease-out both}
 .splat{position:absolute;width:44px;height:44px;margin:-22px;display:grid;place-items:center;font:25px/1 var(--head);color:#fff;text-shadow:1px 1px 0 #000;animation:splat 1s steps(12) both}
 .splat::before{content:"";position:absolute;inset:0;z-index:-1;background:#A3271C;clip-path:polygon(50% 0,63% 20%,88% 10%,80% 36%,100% 50%,80% 64%,88% 90%,63% 80%,50% 100%,37% 80%,12% 90%,20% 64%,0 50%,20% 36%,12% 10%,37% 20%)}
 .splat.crit{width:58px;height:58px;margin:-29px;color:#17110B;text-shadow:none}.splat.crit::before{background:#FFCF3F}
 .fanfare{position:absolute;left:50%;top:calc(var(--top) + 78px);width:min(92%,420px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:12px 14px;color:#2B2118;background:#D8C79C var(--t-paper) 0 0/128px;border:2px solid var(--ink);box-shadow:inset 0 0 0 3px #B8862A,0 4px 0 #0008;animation:fan 3.2s both;text-align:left}
 .fanfare b{display:block;font:28px/1 var(--head);color:#7A1D13}
-@keyframes drop{0%{opacity:0;translate:0 0}12%{opacity:1}70%{opacity:1}100%{opacity:0;translate:0 -60px}}
+@keyframes drop{0%{opacity:0;translate:0 0}12%{opacity:1}70%{opacity:1}100%{opacity:0;translate:0 -24px}}
 @keyframes splat{0%{scale:.2}15%{scale:1.15}25%,75%{scale:1;opacity:1}100%{opacity:0}}
 @keyframes fan{0%{opacity:0;translate:0 -30px}8%,88%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -12px}}
 @media (prefers-reduced-motion:reduce){.drop,.splat,.fanfare{animation-name:fade}@keyframes fade{0%,90%{opacity:1}100%{opacity:0}}}
@@ -187,8 +200,12 @@ svg.ck{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:4.5;str
 @media (max-height:700px){.curname{display:block}}
 .num.xpwon{font-size:46px;line-height:1;white-space:nowrap;color:var(--gold)}
 .fanfare{overflow-wrap:anywhere}
+.form textarea{width:100%;height:120px;border-radius:0;border:2px solid var(--ink);background:#F1E8CF;color:#17110B;padding:8px 12px;font:16px/1.3 var(--body);resize:none;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
 .form select{padding-right:40px;text-overflow:ellipsis;background:#F1E8CF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M0 0h12v2h-2v2H8v2H4V4H2V2H0z' fill='%237A1D13'/%3E%3C/svg%3E") right 14px center/18px 12px no-repeat}
+/* zoomed right in */
+@media (max-width:280px){.top .who{display:none}}
 @media (max-width:359px){
+  .paper .row>.num{font-size:18px}
   .num.xpwon{font-size:34px}
   .top .who{font-size:17px;line-height:1;white-space:normal}
 }

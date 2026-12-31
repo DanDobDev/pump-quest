@@ -6,12 +6,12 @@ const srv=http.createServer((q,r)=>{let p=q.url.split('?')[0];if(!p.startsWith('
 (async()=>{
  const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
  const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,acceptDownloads:true});
-let p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));
+let p=await ctx.newPage();p.setDefaultTimeout(8000);const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&errs.push(m.text()));
  const U='http://localhost:8123/gym/',shot=n=>p.screenshot({path:S+n+'.png'}),data=()=>p.evaluate(()=>JSON.parse(localStorage['pumpquest:data']));
  const a=(x,i)=>p.locator(`[data-a="${x}"]${i!=null?`[data-i="${i}"]`:''}`).first();
  const ok=(n,c)=>{console.log((c?'ok   ':'FAIL ')+n);if(!c)process.exitCode=1};
  /* fake clock step: every test click is treated as a separate, deliberate tap */
- await p.addInitScript(()=>addEventListener('pointerdown',()=>{if(!window.REAL){ui.tickAt=-1e4;sheetAt=-1e4}},true));
+ await p.addInitScript(()=>addEventListener('pointerdown',()=>{if(!window.REAL){ui.tickAt=ui.moved=-1e4;sheetAt=-1e4}},true));
  await p.goto(U);await p.waitForTimeout(600);await shot('1-home');
  await a('go').click();await p.locator('[data-v=plan]').click();await shot('2-plan');await p.locator('[data-v=home]').click();
  await a('start').click();await shot('3-first');
