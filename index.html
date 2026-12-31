@@ -26,6 +26,7 @@
 <div id="modal"></div>
 <input id="file" type="file" hidden>
 <script src="./parts.js"></script>
+<script src="./library.js"></script>
 <script src="./art.js"></script>
 <script src="./hero.js"></script>
 <script src="./game.js"></script>
@@ -54,7 +55,10 @@ window.PQ??={parts:[],add(){}};
 window.PQArt??={ICONS:{},BUILDS:{none:0},foe:()=>'',scene:()=>'',install(){}};
 /* ---------- constants ---------- */
 const KEY='pumpquest:data', KEY_UNDO='pumpquest:before-restore', KEY_BROKEN='pumpquest:unreadable', KEY_BROKEN2=KEY_BROKEN+'-2';
-const MUSCLES={shoulders:['Shoulders','#5BA3D9'],chest:['Chest','#D9543F'],back:['Back','#A283D6'],arms:['Arms','#E09A24'],other:['Other','#A09480']};
+const MUSCLES={shoulders:['Shoulders','#5BA3D9'],chest:['Chest','#D9543F'],back:['Back','#A283D6'],arms:['Arms','#E09A24'],other:['Legs and core','#5FB3A1']};
+/* the muscle groups you pick from, and which one an exercise belongs in: see library.js */
+const Lib=window.PQLibrary??{GROUPS:Object.fromEntries(Object.entries(MUSCLES).map(([k,v])=>[k,[v[0],k,k]])),LIST:[],of:()=>[],groupOf:e=>Object.hasOwn(MUSCLES,e.muscle)?e.muscle:'other',hint:()=>null,same:(x,n)=>x.name.toLowerCase()===n.toLowerCase()};
+const groupName=g=>Lib.GROUPS[g][0],exIcon=(e,c)=>icon(Lib.GROUPS[Lib.groupOf(e)][2],c);
 const LOADS={total:'Total (barbell, machine, cable)',hand:'Weight in each hand (dumbbells)',body:'Bodyweight (log added kg)'};
 const STEPS=[0.5,1,1.25,2,2.5,5,10];
 const LINES=['Logged. The iron noticed.','Gravity would like a word.','That weight had plans. Cancelled.','Another one in the books.','Smooth. Suspiciously smooth.','Science confirmed: it moved.','Clipboard guy approves.','Rest now. Brag later.','Tiny tick, mighty effort.','The weight blinked first.'];
@@ -106,7 +110,7 @@ function clean(d){
   const str=(s,n,f)=>typeof s==='string'&&s.trim()?s.trim().slice(0,n):f;
   const num=(n,max,f)=>typeof n==='number'&&isFinite(n)?clamp(n,0,max):f;
   const time=n=>typeof n==='number'&&n>0&&n<8e15?n:null;
-  const base=e=>({id:str(e.id,40,uid()),name:str(e.name,60,'Exercise'),muscle:Object.hasOwn(MUSCLES,e.muscle)?e.muscle:'other',load:Object.hasOwn(LOADS,e.load)?e.load:'total',step:STEPS.includes(e.step)?e.step:2.5});
+  const base=e=>({id:str(e.id,40,uid()),name:str(e.name,60,'Exercise'),muscle:Object.hasOwn(MUSCLES,e.muscle)?e.muscle:'other',load:Object.hasOwn(LOADS,e.load)?e.load:'total',step:STEPS.includes(e.step)?e.step:2.5,...(typeof e.group==='string'&&Object.hasOwn(Lib.GROUPS,e.group)?{group:e.group}:{})});
   const objs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object');
   const wk=(w,live)=>{
     const start=time(w.start);if(!start)return null;
@@ -170,7 +174,7 @@ function liveExercise(p){
   const blank={w:p.load==='body'?0:null,r:p.reps};
   const sets=warm.map(s=>({w:s.w,r:s.r,warm:true,t:null}));
   for(let i=0;i<p.sets;i++){const s=work[i]||work[work.length-1]||blank;sets.push({w:s.w,r:s.r,warm:false,t:null})}
-  return {id:p.id,name:p.name,muscle:p.muscle,load:p.load,step:p.step,sets,n0:p.sets}; /* n0: working sets planned, to spot changes made today */
+  return {id:p.id,name:p.name,muscle:p.muscle,...(p.group?{group:p.group}:{}),load:p.load,step:p.step,sets,n0:p.sets}; /* n0: working sets planned, to spot changes made today */
 }
 function totals(w){
   let sets=0,warm=0,reps=0,vol=0,body=false,planned=0;
@@ -314,14 +318,15 @@ function home(){
     if(!db.workouts.length)h+=`<p>${foe?`<b>${esc(foe.name)} has taken over the gym.</b> `:''}Every set you tick lands a hit and grows your hero.</p><p class="small muted">Enter your weights as you go. Next time, every set starts with what you did last.</p>`;
     h+='</div>';
   }
-  if(g)h+=`<div class="card"><div class="row" style="margin-bottom:7px"><h3 class="grow">${esc(g.rank)}</h3><span class="num muted">${g.streak.done} of ${g.streak.goal} this week</span></div>${meter(g.pct,1,{text:g.need?big(g.into)+' / '+big(g.need)+' XP':'Top level'})}</div>`;
-  if(foe)h+=`<button class="card row" style="width:100%;text-align:left" data-a="go" data-v="quests">${foePic(foe,64)}<div class="grow"><h3>${esc(foe.name)}</h3><p class="small muted" style="margin:2px 0 6px">${esc(foe.beaten?'Defeated. A new foe arrives next week.':foe.text||foe.line)}</p>${meter(foe.hp,foe.max,{cls:'hp',text:foe.beaten?'Defeated':big(foe.hp)+' / '+big(foe.max)})}</div></button>`;
+  if(g||foe)h+='<div class="card duo">';
+  if(g)h+=`<div><div class="row" style="margin-bottom:7px"><h3 class="grow">${esc(g.rank)}</h3><span class="num muted">${g.streak.done} of ${g.streak.goal} this week</span></div>${meter(g.pct,1,{text:g.need?big(g.into)+' / '+big(g.need)+' XP':'Top level'})}</div>`;
+  if(foe)h+=`<button class="row" style="width:100%;text-align:left" data-a="go" data-v="quests">${foePic(foe,64)}<div class="grow"><h3>${esc(foe.name)}</h3><p class="small muted" style="margin:2px 0 6px">${esc(foe.beaten?'Defeated. A new foe arrives next week.':foe.text||foe.line)}</p>${meter(foe.hp,foe.max,{cls:'hp',text:foe.beaten?'Defeated':big(foe.hp)+' / '+big(foe.max)})}</div></button>`;
+  if(g||foe)h+='</div>';
   h+=slot('camp');
   if(last){const t=totals(last);h+=`<div class="card stack"><div class="row"><h3 class="grow">Last workout</h3><span class="muted">${daysAgo(last.start)}</span></div>${barbell(allSets(last),'')}<p class="muted">${plural(t.sets,'set')}, ${plural(t.reps,'rep')}, ${big(t.vol)} kg lifted</p></div>`}
   h+=`<div class="card stack"><div class="row">${icon('disk')}<h3>Backup</h3></div><p class="${un>=3?'':'muted'} small">${!db.workouts.length?'Your workouts are stored only on this phone, and deleting the app icon can delete them. Once you have logged one, save a backup file here.':(!db.lastBackup?'Never backed up. ':db.lastBackup>Date.now()+864e5?'':'Last backed up '+daysAgo(db.lastBackup)+'. ')+(un?plural(un,'workout')+' would be lost if this phone went missing.':'Every finished workout is backed up.')+(act?' Back up again after finishing the one in progress.':'')}</p>
   <div class="row"><button class="btn ${un>=3?'go':''}" data-a="backup">Back up</button><button class="btn" data-a="restore">Restore</button></div>`;
-  h+=`<button class="link" data-a="paste">Restore from pasted text</button>`;
-  if(kept(KEY_UNDO))h+=`<button class="link" data-a="unrestore">Undo last restore</button>`;
+  h+=`<div class="tools"><button class="link" data-a="paste">Restore from text</button>${kept(KEY_UNDO)?'<button class="link" data-a="unrestore">Undo last restore</button>':''}</div>`;
   return h+'</div></div>';
 }
 
@@ -329,10 +334,13 @@ function plan(){
   const p=db.plan;let h=`<div class="stack">${heading('plan',esc(p.name))}`+slot('planTop');
   if(p.starter)h+=`<div class="note"><b>Your exercises are in.</b><p class="small">Each one starts with 3 sets, which is our guess. Tap an exercise to change it, and check what its weight means: barbell total, each dumbbell, or added to bodyweight.</p><button class="link" style="padding:0" data-a="keep">Got it</button></div>`;
   if(db.active)h+=`<p class="note small">Changes here apply from your next workout, not the one in progress.</p>`;
-  p.exercises.forEach((e,i)=>{h+=`<div class="card row" style="padding:10px"><button class="grow" style="text-align:left;min-height:48px" data-a="edit" data-i="${i}"><span class="row">${icon(e.muscle)}<span class="grow"><h3>${esc(e.name)}</h3><span class="small muted">${MUSCLES[e.muscle][0]}, ${plural(e.sets,'set')}</span></span></span></button>
-  <button class="mini" data-a="up" data-i="${i}" ${i?'':'disabled'} aria-label="Move ${esc(e.name)} up">↑</button><button class="mini" data-a="down" data-i="${i}" ${i<p.exercises.length-1?'':'disabled'} aria-label="Move ${esc(e.name)} down">↓</button></div>`});
+  const order=ui.all?.order,row=(e,i)=>`<div class="line"><button class="grow" data-a="edit" data-i="${i}">${exIcon(e)}<span class="grow"><h3>${esc(e.name)}</h3></span>${order?'':`<span class="num muted">${e.sets} × ${e.reps}</span><span class="go-on" aria-hidden="true">›</span>`}</button>${order?`<button class="mini" data-a="up" data-i="${i}" ${i?'':'disabled'} aria-label="Move ${esc(e.name)} up">↑</button><button class="mini" data-a="down" data-i="${i}" ${i<p.exercises.length-1?'':'disabled'} aria-label="Move ${esc(e.name)} down">↓</button>`:''}</div>`;
   if(!p.exercises.length)h+=`<p class="card muted">No exercises yet. Add the first one you do in the gym.</p>`;
-  return h+slot('plan')+`<button class="btn go" data-a="edit" data-i="-1">Add exercise</button><button class="link" data-a="rename">Rename workout</button></div>`;
+  else if(order)h+=`<div class="card lines">${p.exercises.map(row).join('')}</div>`;
+  else{const by=new Map();p.exercises.forEach((e,i)=>{const g=Lib.groupOf(e);by.set(g,(by.get(g)||'')+row(e,i))});
+    h+='<div class="card lines">'+[...by].map(([g,rows])=>`<h4>${groupName(g)}</h4>${rows}`).join('')+'</div>'}
+  h+=`<button class="btn go" data-a="library">Add exercises</button><div class="tools"><button class="link" data-a="edit" data-i="-1">Make your own</button>${p.exercises.length>1?`<button class="link" data-a="more" data-k="order" aria-expanded="${!!order}">${order?'Done moving':'Change order'}</button>`:''}<button class="link" data-a="rename">Rename</button></div>`;
+  return h+slot('plan')+'</div>';
 }
 
 function history(){
@@ -357,9 +365,15 @@ function workout(){
   const w=db.active,t=totals(w);
   const foe=foeNow();
   let h=`<div class="top"><button class="back" data-a="go" data-v="home" aria-label="Back to camp">‹</button>${foe?foePic(foe,56):''}<div class="grow">${foe?`<div class="who">${esc(foe.name)}</div><div id="foehp">${foeBar(foe)}</div>`:''}</div><div class="clk" id="clock">${clock()}</div>${slot('timer')}</div><div class="stack">`; /* rest timer */
+  /* the drop-down follows the exercise you're on, unless you asked for the whole workout */
+  if(ui.group!=='all'&&w.exercises[ui.ei])ui.group=Lib.groupOf(w.exercises[ui.ei]);
+  if(ui.group!=='all'&&!Object.hasOwn(Lib.GROUPS,ui.group??''))ui.group=w.exercises.length?Lib.groupOf(w.exercises[0]):Object.keys(Lib.GROUPS)[0];
+  const g=ui.group,here=w.exercises.filter(e=>g==='all'||Lib.groupOf(e)===g);
+  h+=groupPicker(w,g);
   w.exercises.forEach((e,ei)=>{
-    const open=ei===ui.ei,d=e.sets.filter(s=>s.t).length,col=MUSCLES[e.muscle][1];
-    h+=`<section class="ex"><button class="exhead" data-a="ex" data-i="${ei}" aria-expanded="${open}"><div class="row">${icon(e.muscle,'s')}<h3 class="grow">${esc(e.name)}</h3><span class="num ${d===e.sets.length?'':'muted'}" style="${d===e.sets.length?'color:var(--good)':''}">${d}/${e.sets.length}</span></div>${barbell(e.sets,col,{h:open?48:32,fresh:ui.fresh&&ui.fresh[0]===ei?ui.fresh[1]:-1})}</button>`;
+    if(!here.includes(e))return;
+    const open=ei===ui.ei,d=e.sets.filter(s=>s.t).length,all=d===e.sets.length,col=MUSCLES[e.muscle][1],next=e.sets.find(s=>!s.t)||e.sets[e.sets.length-1];
+    h+=`<section class="ex"><button class="exhead" data-a="ex" data-i="${ei}" aria-expanded="${open}"><div class="row">${exIcon(e)}<span class="grow"><h3>${esc(e.name)}</h3>${open?'':`<span class="small muted">${all?'Done':next.w==null?plural(e.sets.length,'set'):setText(next,e.load)}</span>`}</span><span class="num ${all?'full':'muted'}">${d}/${e.sets.length}</span></div>${open?barbell(e.sets,col,{h:48,fresh:ui.fresh&&ui.fresh[0]===ei?ui.fresh[1]:-1}):''}</button>`;
     if(open){
       h+='<div class="body">'+slot('hint',e);
       e.sets.forEach((s,si)=>{h+=si===ui.si?curSet(e,s,si):`<div class="set ${s.t?'done':''}"><button class="pick num" data-a="pick" data-i="${si}"><span class="n">${si+1}</span><span>${setText(s,e.load)}</span>${s.warm?'<span class="tag">Warm-up</span>':''}</button><button class="tick" data-a="tick" data-i="${si}" aria-label="${s.t?'Untick':'Tick'} set ${si+1}"><i>${CK}</i></button></div>`});
@@ -367,8 +381,29 @@ function workout(){
     }
     h+='</section>';
   });
-  if(!w.exercises.length)h+='<p class="card muted">No exercises left. Add one, or discard this workout.</p>';
-  return h+`<button class="btn" data-a="addex">Add exercise</button><button class="btn ${t.ticked===t.planned&&t.planned?'go big':'end'}" style="margin-top:28px" data-a="finish">Finish workout</button><button class="link" style="display:block;margin:12px auto 0" data-a="discard">Discard workout</button></div>`;
+  h+=adder(w,g,here.length);
+  return h+`<button class="btn ${t.ticked===t.planned&&t.planned?'go big':'end'}" style="margin-top:28px" data-a="finish">Finish workout</button><button class="link" style="display:block;margin:12px auto 0" data-a="discard">Discard workout</button></div>`;
+}
+/* Which muscle group to show. Today's groups come first, with how far along each is. */
+function groupPicker(w,g){
+  const today=new Map();for(const e of w.exercises){const k=Lib.groupOf(e),x=today.get(k)||[0,0];x[0]+=e.sets.filter(s=>s.t).length;x[1]+=e.sets.length;today.set(k,x)}
+  const opt=(k,t)=>`<option value="${k}" ${k===g?'selected':''}>${t}</option>`,t=totals(w),rest=Object.keys(Lib.GROUPS).filter(k=>!today.has(k)&&(k!=='misc'||k===g));
+  return `<div class="picker">${icon(g==='all'?'plan':Lib.GROUPS[g][2])}<label class="grow" for="grp"><span class="small muted">Muscle group</span><select id="grp">${today.size?`<optgroup label="Today">${[...today].map(([k,[d,n]])=>opt(k,`${groupName(k)}: ${d===n?'done':d+' of '+n}`)).join('')}${opt('all',`Whole workout: ${t.ticked} of ${t.planned}`)}</optgroup>`:''}<optgroup label="Add something else">${rest.map(k=>opt(k,groupName(k))).join('')}</optgroup></select></label></div>`;
+}
+/* Exercises of a group that aren't in `list` yet: your own from before first, then the library's */
+function choices(g,list){
+  const has=x=>list.some(e=>e.name.toLowerCase()===x.name.toLowerCase()||Lib.same(x,e.name)),own=[],seen=new Set();
+  for(const e of [...db.plan.exercises,...otherLifts(),...[...db.workouts].reverse().flatMap(w=>w.exercises)]){
+    const k=e.name.toLowerCase();if(seen.has(k)||Lib.groupOf(e)!==g)continue;seen.add(k);if(!has(e)&&!list.some(x=>x.id===e.id))own.push({...e,mine:true})}
+  return [...own,...Lib.of(g).filter(x=>!has(x)&&!own.some(e=>Lib.same(x,e.name)))];
+}
+const choiceRow=(x,attr,on)=>{const l=x.mine&&lastSets(x.id,x.load),b=l&&l[l.length-1];
+  return `<button class="choice" ${attr} ${on==null?'':`aria-pressed="${on}"`}>${exIcon(x,'s')}<span class="grow"><b>${esc(x.name)}</b>${b?`<span class="small muted">Last: ${setText(b,x.load)}</span>`:''}</span><span class="plus">${on?CK:'+'}</span></button>`};
+function adder(w,g,any){
+  if(g==='all')return `<button class="btn" data-a="addex">Add your own exercise</button>`;
+  const n=groupName(g).toLowerCase(),open=!any||ui.all?.lib,list=open?choices(g,w.exercises):[];
+  return (any?`<button class="btn" data-a="more" data-k="lib" aria-expanded="${!!open}">${open?'Hide the list':g==='misc'?'Add another exercise':'More for '+n}</button>`:'')+
+    (open?`<div class="card choices"><h2>${any?'Add one':g==='misc'?'Add an exercise':'Pick an exercise'}</h2>${list.map(x=>choiceRow(x,`data-a="addlib" data-g="${g}" data-n="${esc(x.name)}"`)).join('')}<button class="link" data-a="addex">Not listed? Make your own</button></div>`:'');
 }
 function curSet(e,s,si){
   const l=lastWorking(e,si),unit=e.load==='hand'?'kg each':e.load==='body'?'kg added':'kg';
@@ -439,7 +474,7 @@ function toast(msg,label,fn){
 /* Guess muscle and weight type from the name, so adding mid-workout is just typing and tapping Add */
 function guess(n){
   const t=(re,v)=>re.test(n)?v:null;
-  return {muscle:t(/tricep|bicep|curl|push ?down|skull|\bdips?\b/i,'arms')||t(/shoulder|lateral|delt|overhead|front raise|shrug|face ?pull/i,'shoulders')||t(/bench|chest|pec|fly|flies|push.?up|press.?up/i,'chest')||t(/row|pull|lat\b|chin.?up|deadlift/i,'back')||'other',
+  return {muscle:Lib.hint(n)||(window.PQLibrary?'misc':'other'),
     load:t(/pull.?up|chin.?up|\bdips?\b|push.?up|press.?up/i,'body')||(!/cable|machine|dumbbell|weighted/i.test(n)&&t(/sit.?up|crunch|plank|leg raise|knee raise|burpee/i,'body'))||t(/dumbbell|\bdb\b|lateral/i,'hand')||'total'};
 }
 function exerciseSheet(e,isNew,cb,fromWorkout){
@@ -447,7 +482,7 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
   const opt=(o,v)=>o.map(([k,t])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${t}</option>`).join('');
   sheet(`<h2>${isNew?'Add exercise':'Edit exercise'}</h2><form class="form stack" autocomplete="off">
   <div><label for="xn">Name</label><input id="xn" maxlength="60" value="${esc(e.name)}" placeholder="e.g. Cable fly" autocapitalize="sentences"></div>
-  <div><label for="xm">Muscle</label><select id="xm">${opt(Object.entries(MUSCLES).map(([k,v])=>[k,v[0]]),e.muscle)}</select></div>
+  <div><label for="xm">Muscle group</label><select id="xm">${opt(Object.entries(Lib.GROUPS).map(([k,v])=>[k,v[0]]),Lib.groupOf(e))}</select></div>
   <div><label for="xl">What the weight means</label><select id="xl">${opt(Object.entries(LOADS),e.load)}</select></div>
   <div class="two" ${live?'hidden style="display:none"':''}><div><label for="xs">Sets</label><input id="xs" inputmode="numeric" maxlength="2" value="${live?1:e.sets}"></div><div><label for="xr">Target reps</label><input id="xr" inputmode="numeric" maxlength="3" value="${live?1:e.reps}"></div></div>
   <div><label for="xp">Weight change per tap of + or −</label><select id="xp">${opt(STEPS.map(s=>[s,s+' kg']),e.step)}</select></div>
@@ -463,11 +498,12 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
     const inPlan=live&&db.plan.exercises.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase());
     const elsewhere=!isNew&&(db.extra?.coach?.others||[]).find(w=>w.exercises.some(x=>x.id===e.id)&&w.exercises.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase()));
     if(err||dup||inPlan||elsewhere){$('#xe').textContent=err||(elsewhere?elsewhere.name+' already has an exercise with that name.':dup?'That exercise is already in this workout.':db.plan.name+' already has an exercise with that name.');return}
-    const out={...e,name,muscle:$('#xm').value,load:$('#xl').value,sets,reps,step:+$('#xp').value};
+    const g=$('#xm').value,out={...e,name,muscle:Lib.GROUPS[g][1],group:g,load:$('#xl').value,sets,reps,step:+$('#xp').value};
+    if(Lib.groupOf({name,muscle:out.muscle})===g)delete out.group; /* the name says it already */
     if(isNew){const old=knownId(name,out.load);if(old&&!list.some(x=>x.id===old))out.id=old}
     closeSheet();cb(out);
   });
-  if(isNew){let m,l;$('#xm').onchange=()=>m=1;$('#xl').onchange=()=>l=1;$('#xn').oninput=ev=>{const g=guess(ev.target.value);if(!m)$('#xm').value=g.muscle;if(!l)$('#xl').value=g.load};$('#xn').focus()}
+  if(isNew){let m=!!e.group&&e.group!=='misc',l;$('#xm').onchange=()=>m=1;$('#xl').onchange=()=>l=1;$('#xn').oninput=ev=>{const g=guess(ev.target.value);if(!m)$('#xm').value=g.muscle;if(!l)$('#xl').value=g.load};$('#xn').focus()}
 }
 /* the exercises in the other saved workouts: see coach.js */
 const otherLifts=()=>{const o=db.extra?.coach?.others;return Array.isArray(o)?o.flatMap(p=>p?.exercises||[]):[]};
@@ -488,7 +524,9 @@ function nextOpen(ei=0,si=-1){
   const ex=db.active.exercises,n=ex.length;
   /* later sets first, then any skipped earlier ones, then the next exercise */
   if(si>=0&&ex[ei]&&!ex[ei].sets.some((s,j)=>!s.t&&j>si))si=-1;
-  for(let k=0;k<=n;k++){const i=(ei+k)%n,s=ex[i]?.sets.findIndex((s,j)=>!s.t&&(k||j>si));if(s>=0){ui.ei=i;ui.si=s;return}}
+  /* stay with this muscle group until it's finished */
+  const at=k=>ex[(ei+k)%n],g=ex[ei]&&Lib.groupOf(ex[ei]),rank=k=>k===0?0:k===n?3:Lib.groupOf(at(k))===g?1:2;
+  for(const k of [...Array(n?n+1:0).keys()].sort((a,b)=>rank(a)-rank(b)||a-b)){const i=(ei+k)%n,s=ex[i]?.sets.findIndex((s,j)=>!s.t&&(k||j>si));if(s>=0){ui.ei=i;ui.si=s;return}}
   ui.ei=-1;ui.si=-1;
 }
 function tick(si){
@@ -526,7 +564,7 @@ function finish(update={}){
   const w=db.active,before=JSON.stringify(db);
   if(update.added||update.counts){
     const ch=planChanged();if(update.counts)ch.counts.forEach(([p,n])=>p.sets=n);
-    if(update.added)ch.added.forEach(e=>{const work=e.sets.filter(s=>!s.warm);db.plan.exercises.push({id:e.id,name:e.name,muscle:e.muscle,load:e.load,step:e.step,sets:clamp(work.length,1,20),reps:clamp(work[0]?.r||10,1,999)})});
+    if(update.added)ch.added.forEach(e=>{const work=e.sets.filter(s=>!s.warm);db.plan.exercises.push({id:e.id,name:e.name,muscle:e.muscle,...(e.group?{group:e.group}:{}),load:e.load,step:e.step,sets:clamp(work.length,1,20),reps:clamp(work[0]?.r||10,1,999)})});
   }
   db.plan.starter=false;
   const ticks=w.exercises.flatMap(e=>e.sets.map(s=>s.t||0)),lastT=Math.max(...ticks),now=Date.now();
@@ -622,7 +660,7 @@ const acts={
   start(){if(db.active)return acts.resume();
     const w={id:uid(),start:Date.now(),day:dayNo(Date.now()),end:null,name:db.plan.name,exercises:db.plan.exercises.map(liveExercise)};
     db.active=w;if(!save()){db.active=null;return render()}
-    ui.view='workout';nextOpen();render('top');navigator.storage?.persist?.().catch(()=>{})},
+    ui.view='workout';ui.group=null;ui.all=null;nextOpen();render('top');navigator.storage?.persist?.().catch(()=>{})},
   resume(){ui.view='workout';nextOpen(lastEx());render('cur');stale()},
   ex(d){const i=+d.i;if(ui.ei===i){ui.ei=-1;return render()}
     const s=db.active.exercises[i].sets.findIndex(s=>!s.t);ui.ei=i;ui.si=s;render();$$ex(i)},
@@ -639,10 +677,15 @@ const acts={
     toast(e.name+' removed.','Undo',()=>{if(db.active!==w||already(w.exercises,e))return;w.exercises.splice(i,0,e);nextOpen(i);save();render()})},
   editlive(){const w=db.active,e=curEx(),i=ui.ei;exerciseSheet(e,false,out=>{
     if(!out)return acts.rmex();
-    const {name,muscle,load,step}=out,p=db.plan.exercises.find(p=>p.id===e.id);
+    const {name,muscle,group,load,step}=out,p=db.plan.exercises.find(p=>p.id===e.id);
     if(load!==e.load)e.sets.forEach(s=>{if(!s.t)s.w=load==='body'?0:null});
-    Object.assign(e,{name,muscle,load,step});if(p)Object.assign(p,{name,muscle,load,step});save();tellParts('edited',e);render()},true)},
-  addex(){exerciseSheet({id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5},true,e=>{db.active.exercises.push({...liveExercise(e),added:true});ui.ei=db.active.exercises.length-1;ui.si=0;save();render('cur')},true)},
+    for(const x of [e,p])if(x){Object.assign(x,{name,muscle,load,step});if(group)x.group=group;else delete x.group}save();tellParts('edited',e);render()},true)},
+  /* from the list, straight into today's workout */
+  addlib(d){const w=db.active,x=choices(d.g,w.exercises).find(x=>x.name===d.n);if(!x)return;
+    const p=[...db.plan.exercises,...otherLifts()].find(e=>e.id===x.id),e={sets:3,reps:10,...x,...p};e.id=x.id||knownId(x.name,x.load)||uid();if(w.exercises.some(o=>o.id===e.id))e.id=uid();
+    const l={...liveExercise(e),added:true},was=ui.ei;w.exercises.push(l);ui.ei=w.exercises.length-1;ui.si=l.sets.findIndex(s=>!s.t);ui.all={...ui.all,lib:false};save();render('cur');
+    toast(e.name+' added.','Undo',()=>{const i=db.active===w?w.exercises.indexOf(l):-1;if(i<0||l.sets.some(s=>s.t))return;w.exercises.splice(i,1);nextOpen(w.exercises[was]?was:0);save();render()})},
+  addex(){exerciseSheet({id:uid(),name:'',muscle:Lib.GROUPS[ui.group]?.[1]||'other',group:Object.hasOwn(Lib.GROUPS,ui.group??'')?ui.group:undefined,load:'total',sets:3,reps:10,step:2.5},true,e=>{db.active.exercises.push({...liveExercise(e),added:true});ui.ei=db.active.exercises.length-1;ui.si=0;save();render('cur')},true)},
   finish(){const t=totals(db.active),left=t.planned-t.ticked;
     if(!t.ticked)return ask('No sets ticked yet','Only ticked sets are saved, so there is nothing to finish. Discard this workout?','Discard workout',discard);
     const c=planChanged(),box=(n,on,t)=>`<label class="check"><input type="checkbox" name="${n}" ${on}><span>${t}</span></label>`,
@@ -653,6 +696,21 @@ const acts={
     exerciseSheet(e,isNew,out=>{const p=db.plan;
       if(!out){p.exercises.splice(i,1);planEdit();return toast(e.name+' deleted.','Undo',()=>{if(already(p.exercises,e))return;p.exercises.splice(i,0,e);planEdit()})}
       isNew?p.exercises.push(out):p.exercises[i]=out;planEdit();if(!isNew)tellParts('edited',out)})},
+  /* tick as many as you like, from any muscle group */
+  library(){let g=Object.hasOwn(Lib.GROUPS,ui.lib??'')?ui.lib:'chest';const mine=new Set();
+    const list=()=>{const p=db.plan.exercises,was=p.filter(e=>!mine.has(e.id)&&Lib.groupOf(e)===g);ui.lib=g;
+      const rows=[...p.filter(e=>mine.has(e.id)&&Lib.groupOf(e)===g).map(e=>choiceRow(e,`data-m="-${esc(e.id)}"`,true)),...choices(g,p).map(x=>choiceRow(x,`data-m="+${esc(x.name)}"`,false))];
+      $('#liblist').innerHTML=(was.length?`<p class="small muted">Already in: ${was.map(e=>esc(e.name)).join(', ')}.</p>`:'')+rows.join('')};
+    sheet(`<div class="row"><h2 class="grow">Add exercises</h2><button class="btn go" style="flex:none;width:auto;min-width:96px" data-m="done">Done</button></div><div class="form"><label for="lg">Muscle group</label><select id="lg">${Object.keys(Lib.GROUPS).filter(k=>k!=='misc').map(k=>`<option value="${k}" ${k===g?'selected':''}>${groupName(k)}</option>`).join('')}</select></div><div id="liblist" class="choices"></div>`,m=>{
+      if(m==='done')return closeSheet();
+      const p=db.plan;
+      if(m[0]==='-'){p.exercises=p.exercises.filter(e=>e.id!==m.slice(1));mine.delete(m.slice(1))}
+      else{const x=choices(g,p.exercises).find(x=>x.name===m.slice(1));if(!x)return;const o=otherLifts().find(e=>e.id===x.id);
+        let id=x.id||knownId(x.name,x.load)||uid();if(p.exercises.some(e=>e.id===id))id=uid();
+        p.exercises.push({id,name:x.name,muscle:x.muscle,...(x.group&&x.mine?{group:x.group}:{}),load:x.load,step:x.step,sets:o?.sets||3,reps:o?.reps||10});mine.add(id)}
+      planEdit();list();
+    });
+    $('#lg').onchange=e=>{g=e.target.value;list()};list()},
   up(d){const x=db.plan.exercises,i=+d.i;[x[i-1],x[i]]=[x[i],x[i-1]];planEdit()},
   down(d){const x=db.plan.exercises,i=+d.i;[x[i+1],x[i]]=[x[i],x[i+1]];planEdit()},
   keep(){planEdit()},
@@ -696,7 +754,7 @@ function stale(){
   ask('Still on this workout?',`Your last set was ${daysAgo(last)} at ${new Date(last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}. Finish it to save what you ticked, or cancel to carry on with it.`,'Finish it',()=>finish(),false);
 }
 function discard(){$('#toast').classList.remove('on');db.active=null;save();ui.view='home';render('top')}
-function $$ex(i){document.querySelectorAll('.ex')[i]?.scrollIntoView({block:'nearest'})}
+function $$ex(i){document.querySelector(`[data-a=ex][data-i="${i}"]`)?.closest('.ex').scrollIntoView({block:'nearest'})}
 
 /* the same guard for + and −, and for the number boxes */
 for(const t of ['mousedown','click'])document.addEventListener(t,e=>{const n=performance.now();
@@ -708,7 +766,7 @@ document.addEventListener('click',ev=>{
   const m=ev.target.closest('[data-m]');if(m){if(now-sheetAt<450)return;ui.moved=now;return modalDone?.(m.dataset.m)} /* the second half of a double tap must not answer a sheet */
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   const x=b.dataset.a;if(second)return;
-  if(/^(pick|ex|addset|start|resume|toast|rmset|tick|more|coach\.(start|again|make|accept|drop|use|swap|less))$/.test(x))ui.moved=now;
+  if(/^(pick|ex|addset|addlib|start|resume|toast|rmset|tick|more|coach\.(start|again|make|accept|drop|use|swap|less))$/.test(x))ui.moved=now;
   const [id,n]=x.split('.');if(!n)return acts[id](b.dataset);
   const p=PQ.parts.find(p=>p.id===id);if(p?.acts?.[n])partTry(p,c=>p.acts[n](b.dataset,c));
 });
@@ -740,6 +798,11 @@ document.addEventListener('input',e=>{
   if(e.target.id==='fr'){const n=empty?0:parseNum(v,999,true)??s.r;s.r=s.t&&!n?s.r:n;save()}
   if(s.t)foeLater();
 });
+/* the muscle group drop-down */
+document.addEventListener('change',e=>{
+  if(e.target.id!=='grp'||!db.active)return;
+  const g=e.target.value,ex=db.active.exercises,mine=ex.map((x,i)=>i).filter(i=>g==='all'||Lib.groupOf(ex[i])===g);
+  ui.group=g;ui.all={...ui.all,lib:false};ui.ei=mine.find(i=>ex[i].sets.some(s=>!s.t))??-1;ui.si=ui.ei<0?-1:ex[ui.ei].sets.findIndex(s=>!s.t);render('top');$('#grp').focus({preventScroll:true})});
 document.addEventListener('focusin',e=>{if(e.target.id==='fw'||e.target.id==='fr')setTimeout(()=>e.target.select?.(),0)});
 document.addEventListener('focusout',e=>{const s=db.active&&cur();if(!s)return;
   if(e.target.id==='fw')e.target.value=s.w==null?'':kg(s.w);if(e.target.id==='fr')e.target.value=s.r||''});

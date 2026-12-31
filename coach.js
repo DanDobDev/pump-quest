@@ -18,7 +18,7 @@ const whole=(n,a,b,f)=>typeof n==='number'&&isFinite(n)?C.clamp(Math.round(n),a,
 function cleanWorkout(w){
   const ids=new Set();
   return {name:text(w.name,40,'Workout'),turns:w.turns===true,built:whole(w.built,0,8e15,0),exercises:w.exercises.filter(e=>e&&typeof e==='object').map(e=>({id:text(e.id,40,uid()),name:text(e.name,60,'Exercise'),
-    muscle:Object.hasOwn(MUSCLES,e.muscle)?e.muscle:'other',load:Object.hasOwn(LOADS,e.load)?e.load:'total',step:STEPS.includes(e.step)?e.step:2.5,sets:whole(e.sets,1,20,3),reps:whole(e.reps,1,999,10)})).filter(e=>!ids.has(e.id)&&ids.add(e.id))};
+    muscle:Object.hasOwn(MUSCLES,e.muscle)?e.muscle:'other',...(typeof e.group==='string'&&Object.hasOwn(Lib.GROUPS,e.group)?{group:e.group}:{}),load:Object.hasOwn(LOADS,e.load)?e.load:'total',step:STEPS.includes(e.step)?e.step:2.5,sets:whole(e.sets,1,20,3),reps:whole(e.reps,1,999,10)})).filter(e=>!ids.has(e.id)&&ids.add(e.id))};
 }
 function clean(x){
   const others=(Array.isArray(x.others)?x.others:[]).filter(w=>w&&typeof w==='object'&&Array.isArray(w.exercises)).map(cleanWorkout);
@@ -179,8 +179,8 @@ PQ.add({
   },
   /* one lift, one name and one history, whichever workouts it is in */
   edited(ctx,e){
-    const s=clean(ctx.store),{name,muscle,load,step}=e;let n=0;
-    for(const w of s.others)for(const x of w.exercises)if(x.id===e.id){Object.assign(x,{name,muscle,load,step});n++}
+    const s=clean(ctx.store),{name,muscle,group,load,step}=e;let n=0;
+    for(const w of s.others)for(const x of w.exercises)if(x.id===e.id){Object.assign(x,{name,muscle,load,step});if(group)x.group=group;else delete x.group;n++}
     if(n)ctx.save(s);
   },
   acts:{

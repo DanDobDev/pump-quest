@@ -223,3 +223,30 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--top);ba
   .num.xpwon{font-size:26px}
   .top .who{font-size:15px;line-height:1.1;white-space:normal}
 }
+/* logging: one muscle group at a time */
+.picker{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r);background:var(--raise)}
+.picker label{display:block;position:relative}
+.picker .small{display:block;line-height:1.2}
+.picker select{width:100%;min-height:44px;margin:-6px 0 -8px;padding:0 28px 0 0;border:0;background:none;color:var(--chalk);font-size:19px;font-weight:700;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
+.picker option,.picker optgroup{background:var(--panel);color:var(--chalk)}
+.picker label::after{content:"";position:absolute;right:4px;bottom:12px;width:10px;height:10px;border:solid var(--gold);border-width:0 3px 3px 0;transform:rotate(45deg);pointer-events:none}
+.exhead h3+.small{display:block;margin-top:2px}
+.exhead .full{color:var(--good)}
+.exhead[aria-expanded=false] .row{margin-bottom:0}
+.exhead[aria-expanded=false]{padding:14px}
+.choices h2{margin-bottom:6px}
+.choice{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:6px 0;text-align:left;border-radius:0;border-top:1px solid var(--rule)}
+.choice:first-of-type{border-top:0}
+.choice b,.choice .small{display:block;line-height:1.3}
+.choice .plus{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--raise);font-size:24px;line-height:1}
+.choice .plus svg.ck{display:block}
+.choice[aria-pressed=true] .plus{background:#467D28;color:#fff}
+.choices .link{display:block;margin:6px auto 0}
+/* plan: one list, under muscle group names */
+.lines{padding-block:8px}
+.lines h4{margin:10px 0 2px;color:var(--gold);font-size:14px;font-weight:700}
+.line{display:flex;align-items:center;gap:8px;border-top:1px solid var(--rule)}
+.lines h4+.line,.line:first-child{border-top:0}
+.line>.grow{display:flex;align-items:center;gap:12px;min-height:54px;text-align:left}
+.go-on{color:var(--muted);font-size:22px}
+.duo>*+*{margin-top:14px;padding-top:14px;border-top:1px solid var(--rule);border-radius:0}
