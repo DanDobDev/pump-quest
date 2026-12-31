@@ -110,7 +110,7 @@ function strength(c,all,now){
   if(!used.length)return h+empty();
   const t=new Map(all.map(x=>{const ss=inRange(x,now);return [x,ss.length?trend(ss,today,plotted(x.sessions).length):{kind:'none',short:'Not lately'}]})),n=(...k)=>[...t.values()].filter(v=>k.includes(v.kind)).length;
   const up=n('up','reps'),flat=n('steady','swap'),down=n('down','fewer'),pb=all.reduce((k,x)=>k+inRange(x,now).filter(s=>s.star).length,0);
-  if(up+flat+down)h+=tiles([[up,'going up'],[flat,'steady'],[down,'dipping'],[pb,pb===1?'personal best':'personal bests']]);
+  if(up+flat+down)h+=tiles([[up,'going up'],[flat,'steady'],[down,'dipping'],[big(pb),pb===1?'personal best':'personal bests']]);
   else h+=`<p class="card paper">${all.every(x=>x.sessions.length<2)?"First entries are in. One dot is not a trend, but it's a very good dot.":'Trends appear once an exercise has 6 sessions over two weeks.'}</p>`;
   const idx=MUSCLES.map(m=>[m,Q.muscleIndex(all,m,from,now)]).filter(x=>x[1]).map(([m,x])=>[m,x.pts,x.last]);
   if(idx.length)h+=card('Strength by muscle',idx.map(([m,p,seen])=>`<div class="irow">${c.icon(m)}<span>${NAMES[m]}</span>${spark(p.map(x=>x.v),COLORS[m],120,36,0)}<b class="num">${signed(p[p.length-1].v)}</b>${today-seen>28?`<span class="small muted since">Last trained ${short(seen)}</span>`:''}</div>`).join('')+note(`Average change across each muscle's exercises since ${short(Math.min(...idx.map(x=>x[1][0].day)))}. The pale line is where you started. Exercises count once they have 6 sessions here, and reps past 12 don't.`)+table(['Week of',...idx.map(x=>NAMES[x[0]])],[...new Set(idx.flatMap(x=>x[1].map(p=>p.day)))].sort((a,b)=>b-a).map(d=>[short(d),...idx.map(x=>{const p=x[1].find(p=>p.day===d);return p?signed(p.v):''})])));
