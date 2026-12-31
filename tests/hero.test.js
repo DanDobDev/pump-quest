@@ -24,6 +24,18 @@ const near=(a,b)=>Math.abs(a-b)<1e-9;
  const year=Array.from({length:150},(_,i)=>[ex('a','chest',60*(1+.45*i/149)),ex('b','chest',40*(1+.45*i/149))]);
  const at=n=>Hero.growth(days(year.slice(0,n))).chest.stage;console.log('     steady year, chest stage after 1, 4, 14, 42, 84, 150 workouts:',[1,4,14,42,84,150].map(at).join(', '));
  ok('a steady year lands near the top, not at it',at(150)>=7&&at(150)<10);
+ /* legs */
+ const leg=(name,w,muscle='other')=>({...ex(name,muscle,w),name}),upTo=(name,m)=>days([60,70,80,90].map(w=>leg(name,w,m))),of=l=>Hero.growth(l);
+ ok('without the exercise list legs stay small and nothing breaks',of(upTo('Squat')).quads.size===0);
+ const L=globalThis.PQLibrary=require('../library.js');
+ for(const m of Hero.LEGS){const miss=L.of(m).filter(x=>{const g=of(upTo(x.name)),to=/adduct/i.test(x.name)?'quads':m;return!(g[to].size>.2)||Hero.PARTS.some(p=>p!==to&&g[p].size>=g[to].size)});ok(`every listed ${m} exercise grows the ${m} most `+miss.map(x=>x.name),!miss.length)}
+ {const g=of(upTo('Hip thrust')),s=of(upTo('Squat')),d=of(upTo('Deadlift','back')),same=of(upTo('x','back'));
+ ok('hip thrusts grow the butt and nothing else',g.glutes.size>.2&&Hero.PARTS.every(m=>m==='glutes'||!g[m].size));
+ ok('squats grow the butt too, but less',s.glutes.size>0&&s.glutes.size<s.quads.size);
+ ok('deadlifts count for the legs and still fully for the back',d.hamstrings.size>0&&d.glutes.size>0&&d.back.size===same.back.size);
+ ok('skipping legs leaves them at size 1',Hero.LEGS.every(m=>of(days(year))[m].size===0));
+ ok('stomach exercises grow no legs',Hero.PARTS.every(m=>!of(upTo('Hanging leg raise'))[m].size));
+ ok('an exercise of your own counts by its chosen group',of(upTo('Sled').map(w=>({...w,exercises:w.exercises.map(e=>({...e,group:'quads'}))}))).quads.size>.2)}
  const top=Hero.growth(days(Array.from({length:120},(_,i)=>[ex('a','chest',20+i),ex('b','chest',20+i)]))).chest;ok('stops at stage 10',top.stage===10&&top.progress===1&&top.size===1);
  const LOOT=require('../game.js').loot({workouts:[]}),got=(...ids)=>LOOT.map(l=>({...l,got:ids.includes(l.id)?1:null}));
  const missing=LOOT.filter(l=>l.slot!=='relic'&&!Hero.canWear(l)).map(l=>l.id);ok('every wearable piece of loot can be drawn '+missing,!missing.length);
