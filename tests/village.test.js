@@ -32,6 +32,7 @@ run(8197,{
       await p.locator(`[data-p="village.${k}"]`).first().click();ok(k+' opens',(await p.textContent('main')).includes(t));
       ok(k+' fits 320 px',!await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth));ok(k+' has its picture',await p.evaluate(()=>document.querySelector('.vpic')?.naturalWidth>90));
       if(k==='rest')await shot(p,'village-rest');if(k==='main'){await p.locator('[data-p="village.news"]').click();ok('news opens',(await p.textContent('main')).includes('Village Crier'));for(let i=0;i<8;i++)await p.getByText('Older news').click();ok('stops at the first week',await p.getByText('Older news').count()===0);await shot(p,'village-news')}
+      if(k==='main'){await p.locator('[data-a=pageback]').click();ok('Back from the news goes to the village',(await p.textContent('main')).includes('The village'))}
       await p.locator('[data-a=go]').first().click();ok('back to Camp',await p.locator('.logo').count()===1)}
     ok('nothing saved by looking',JSON.stringify(await raw())===was);
   },

@@ -248,7 +248,7 @@ const slot=(n,x)=>PQ.parts.map(p=>p.slots?.[n]&&partTry(p,c=>p.slots[n](c,x))||'
 const takeOver=v=>{for(const p of PQ.parts){const h=p.replace?.[v]&&partTry(p,c=>p.replace[v](c));if(h)return h}return null};
 function page(){
   const [id,n]=String(ui.page?.[0]).split('.'),p=PQ.parts.find(p=>p.id===id),h=p?.pages?.[n]&&partTry(p,c=>p.pages[n](c,ui.page[1]));
-  return `<div class="stack"><button class="btn" style="width:auto;padding-right:18px" data-a="go" data-v="${ui.from||'home'}">‹ Back</button>${h||'<p class="card">This screen could not open. Your workouts are safe.</p>'}</div>`;
+  return `<div class="stack"><button class="btn" style="width:auto;padding-right:18px" ${ui.trail?.length?'data-a="pageback"':`data-a="go" data-v="${ui.from||'home'}"`}>‹ Back</button>${h||'<p class="card">This screen could not open. Your workouts are safe.</p>'}</div>`;
 }
 let tidyParts=[];
 function mountParts(){
@@ -598,7 +598,11 @@ const already=(list,e)=>list.some(x=>x.id===e.id||x.name.toLowerCase()===e.name.
 const planEdit=()=>{db.plan.starter=false;save();render()};
 const acts={
   go(d){ui.view=d.v;ui.open=null;ui.item=null;render('top')},
-  page(d){if(ui.view!=='page')ui.from=ui.view==='done'?'home':ui.view;ui.view='page';ui.page=[d.p,d.arg];render('top')},
+  pageback(){ui.page=ui.trail.pop();render('top')},
+  page(d){
+    /* a page opened from another page goes back to that page first */
+    if(ui.view!=='page')ui.trail=[];else if(d.p===ui.trail.at?.(-1)?.[0])ui.trail.pop();else if(d.p!==ui.page[0])ui.trail.push(ui.page);
+    if(ui.view!=='page')ui.from=ui.view==='done'?'home':ui.view;ui.view='page';ui.page=[d.p,d.arg];render('top')},
   toast(){$('#toast').classList.remove('on');toastFn?.()},
   start(){if(db.active)return acts.resume();
     const w={id:uid(),start:Date.now(),day:dayNo(Date.now()),end:null,name:db.plan.name,exercises:db.plan.exercises.map(liveExercise)};
