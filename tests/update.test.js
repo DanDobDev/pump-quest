@@ -12,7 +12,7 @@ const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].replace('/gym/',
   const ok=(n,c)=>{console.log((c?'ok   ':'FAIL ')+n);if(!c)process.exitCode=1},raw=()=>p.evaluate(()=>localStorage['pumpquest:data']);
   await p.goto('http://localhost:8124/gym/');await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();
   ok('old release running',!(await p.evaluate(()=>caches.keys())).includes(fs.readFileSync(path.join(A,'sw.js'),'utf8').match(/VERSION = '([^']+)/)[1]));
-  await p.locator('[data-a=start]').click();await p.fill('#fw','60');await p.locator('.tickbig').click();await p.waitForTimeout(700);await p.locator('.tickbig').click();
+  await p.locator('[data-a=start]').click();await p.fill('#fw','60');await p.locator('.tickbig').click();await p.waitForTimeout(700);await p.locator('.tickbig').click();await p.waitForTimeout(700); /* taps straight after the screen moves are ignored on purpose */
   await p.locator('[data-a=finish]').click();await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();await p.waitForTimeout(500);await p.locator('[data-a=go]').first().click();await p.waitForTimeout(500);
   await p.locator('[data-a=start]').click();await p.waitForTimeout(700);await p.locator('.tickbig').click(); /* and one left in progress */
   const before=await raw();await p.locator('[data-v=home]').first().click();

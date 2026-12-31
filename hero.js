@@ -1,7 +1,7 @@
 /* The adventurer: an original low-poly character whose muscles grow with the weights you lift.
    He is a few hundred triangles, built and drawn from scratch here. No image files, no libraries.
 
-   Hero.growth(workouts)          -> {shoulders:{stage:1-10, progress:0-1, size:0-1}, chest, back, arms}
+   Hero.growth(workouts)          -> {shoulders:{stage:1-10, progress:0-1, size:0-1}, chest, back, arms, quads, hamstrings, glutes, calves}
    Hero.changes(before, after)    -> ['chest', ...] muscles that reached a new stage
    Hero.mount(element, options)   -> {update(growth), flex(), destroy()}
      options: growth   what Hero.growth returned
@@ -18,7 +18,8 @@
    Dragging sideways turns him and a tap makes him flex. Drawing stops by itself when he leaves the page. */
 'use strict';
 const Hero=(()=>{
-const PARTS=['shoulders','chest','back','arms'],NAMES={shoulders:'Shoulders',chest:'Chest',back:'Back',arms:'Arms'};
+const UPPER=['shoulders','chest','back','arms'],LEGS=['quads','hamstrings','glutes','calves'],PARTS=[...UPPER,...LEGS];
+const NAMES={shoulders:'Shoulders',chest:'Chest',back:'Back',arms:'Arms',quads:'Quads',hamstrings:'Hamstrings',glutes:'Glutes',calves:'Calves'};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),mix=(a,b,t)=>a+(b-a)*t;
 
 /* ---------- growth rules ----------
@@ -28,17 +29,32 @@ const FULL_GAIN=.6,FULL_VISITS=100; /* +60% strength and 100 workouts for that m
 const BODY=75; /* pull ups and dips move your body too, so added kg sits on top of a typical bodyweight */
 /* Estimated one-rep max, so 60 kg x 10 and 70 kg x 5 can be compared */
 const oneRep=(s,load)=>((s.w||0)+(load==='body'?BODY:0))*(1+Math.min(s.r,12)/30);
+/* What each exercise grows: 1 is its own muscle, a half is one that helps.
+   Leg exercises are saved under 'other', so library.js says which muscle they are for, going by the name. Old workouts count too. */
+const HALF=.5,HIPS=/squat|leg press|lunge|step.?up|dead.?lift|\brdls?\b|good morning|(back|hyper).?extension/i;
+function shares(e){
+  const name=String(e.name||'');
+  if(UPPER.includes(e.muscle)){
+    /* a deadlift is logged as back, and works the backs of the legs too */
+    return e.muscle==='back'&&/dead.?lift/i.test(name)?{back:1,hamstrings:HALF,glutes:HALF}:{[e.muscle]:1};
+  }
+  if(e.muscle!=='other')return null;
+  let g=null;try{g=globalThis.PQLibrary?.groupOf(e)}catch{}
+  if(g==='glutes'&&/adduct|copenhagen/i.test(name))return{quads:1}; /* listed with the hips, but it is the inside of the thigh */
+  if(!LEGS.includes(g))return null;
+  return(g==='quads'||g==='hamstrings')&&HIPS.test(name)?{[g]:1,glutes:HALF}:{[g]:1};
+}
 function growth(workouts){
-  const ex=new Map(),visits={shoulders:0,chest:0,back:0,arms:0};
+  const ex=new Map(),visits=Object.fromEntries(PARTS.map(m=>[m,0]));
   for(const w of [...(workouts||[])].sort((a,b)=>a.start-b.start)){
-    const seen=new Set();
+    const seen={};
     for(const e of w.exercises){
-      if(!PARTS.includes(e.muscle))continue;
+      const share=shares(e);if(!share)continue;
       const sets=e.sets.filter(s=>s.t&&!s.warm&&s.r>0);if(!sets.length)continue;
-      seen.add(e.muscle);
+      for(const m in share)seen[m]=Math.max(seen[m]||0,share[m]);
       const top=Math.max(...sets.map(s=>oneRep(s,e.load)));if(!(top>0))continue;
       const k=e.id+'|'+e.load,x=ex.get(k);
-      if(!x){ex.set(k,{first:top,best:top,n:1,gains:{[e.muscle]:0}});continue}
+      if(!x){ex.set(k,{first:top,best:top,n:1,gains:Object.fromEntries(Object.keys(share).map(m=>[m,0]))});continue}
       const near=(a,b)=>Math.abs(Math.log(a/b));
       /* a second session at double or half the first means one of them was mistyped or very light: the third decides */
       if(x.n===1&&(top>x.first*2||top<x.first/2)){x.odd=top;x.n++}
@@ -48,9 +64,9 @@ function growth(workouts){
         x.odd=0;x.best=Math.max(x.best,Math.min(top,x.best*1.25));
       }
       /* moved to another muscle: what it earned for the old one stays there */
-      x.n++;x.gains[e.muscle]=Math.max(x.gains[e.muscle]||0,x.best/x.first-1);
+      x.n++;for(const m in share)x.gains[m]=Math.max(x.gains[m]||0,(x.best/x.first-1)*share[m]);
     }
-    seen.forEach(m=>visits[m]++);
+    for(const m in seen)visits[m]+=seen[m];
   }
   const out={};
   for(const m of PARTS){
@@ -150,21 +166,36 @@ function build(z,flex,breath,look,gear){
   };
   const bump=(v,mid,wide)=>Math.exp(-(((v-mid)/wide)**2)),turn=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 
-  /* legs: they follow the rest a little, so he never topples over */
+  /* legs: only leg training grows them, whatever the rest of him does */
+  const Q=z.quads||0,ham=z.hamstrings||0,gl=z.glutes||0,cf=z.calves||0,legs=(Q+ham+gl+cf)/4,shorts=legs>=.25; /* he outgrows his trousers, as he does his shirt */
+  const thigh=(t,q)=>{
+    const front=Math.max(0,Math.sin(q)),rear=Math.max(0,-Math.sin(q)),out=Math.max(0,Math.cos(q));
+    const r=(t<3?mix(4.6,5,(t+3)/6):mix(5,3.1,(t-3)/19.3))+Q*(front*bump(t,9,6.5)*2.3+out*bump(t,8.5,6)*2+bump(turn(q,Math.PI*.74),0,.6)*bump(t,17.6,3.2)*1.7)+ham*rear*bump(t,11,5.6)*3.1;
+    /* the lines between the front muscles, down the back, and along the side where front meets back */
+    return r*(1-Q*.17*Math.max(bump(turn(q,Math.PI*.31),0,.22),bump(turn(q,Math.PI*.64),0,.22))*bump(t,13,6)-ham*.16*bump(turn(q,Math.PI*1.5),0,.24)*bump(t,13,6)-(Q+ham)*.07*bump(turn(q,-Math.PI*.12),0,.25)*bump(t,11,7))};
+  const shank=(t,q)=>{
+    const rear=Math.max(0,-Math.sin(q)),side=Math.abs(Math.cos(q));
+    const r=(t<6?mix(3.1,3.6,(t+1)/7):mix(3.6,2.6,(t-6)/17))+cf*(rear*bump(t,5.6,4)*2.9+side*bump(t,5.4,3.8)*1.3);
+    return r*(1-cf*.17*bump(turn(q,Math.PI*1.5),0,.26)*bump(t,7,4))};
   for(const x of [-1,1]){
-    const g=1+all*.38,hip=[x*4.7,49,0],knee=[x*6.2,27,1],foot=[x*7,4,-.5];
-    limb(hip,add(knee,hip,-1),[[-3,4.6*g],[3,5*g],[12,4.3*g],[22.3,3.1*g]],L.trousers);
-    limb(knee,add(foot,knee,-1),[[-1,3.1*g],[6,3.7*g],[12,3*g]],L.trousers);
+    const wide=Math.max(Q,ham)*.9,fx=7+wide*.8,hipAt=[x*(4.7+wide),49,0],knee=[x*(6.2+wide),27,1],foot=[x*fx,4,-.5],leg=add(knee,hipAt,-1),down=add(foot,knee,-1);
+    const skinned=shorts?L.skin:L.trousers,g=1+cf*.2;
+    flesh(hipAt,leg,x,[-.5,1.5,4,6.5,9,12,15,17.6,20,22.4],thigh,skinned,(i,j)=>j>8?'hamstrings':'quads',16);
+    if(shorts)flesh(hipAt,leg,x,[-.5,1.5,4,6.5,9,12,13],(t,q)=>thigh(t,q)+.4,(i,j)=>i===5?dark(L.trousers,.82):L.trousers,(i,j)=>j>8?'hamstrings':'quads',16);
+    flesh(knee,down,x,[-1,2,4,6,8,10,12.5],shank,skinned,'calves',14);
+    if(legs>.1)lump([knee[0],knee[1]+.2,knee[2]+2.1],[1.7,2,1.5],skinned,null,6);
+    /* the butt: flat until hips are trained, then round, high and further back */
+    lump([x*(4.4+gl*1.3),44.6-gl*2.1,-1.7-gl*3.6],[3.7+gl*2,3.6+gl*2.6,3+gl*2.9],L.trousers,'glutes',12);
     /* the Odd Sock really is one sock */
-    const sock=gear.feet==='sock'&&x>0,shoe=SHOES[gear.feet]||{foot:L.boots,sole:dark(L.boots,.7),shin:L.boots},down=add(foot,knee,-1);
+    const sock=gear.feet==='sock'&&x>0,shoe=SHOES[gear.feet]||{foot:L.boots,sole:dark(L.boots,.7),shin:L.boots};
     if(sock){
       for(let i=0;i<5;i++)limb(knee,down,[[10+i*2.7,3.7*g-i*.12],[12.7+i*2.7,3.6*g-i*.12]],i%2?WHITE:[214,96,52]);
-      box(x*7.2,2,1.7,4.8,3.6,9,[214,96,52]);
+      box(x*(fx+.2),2,1.7,4.8,3.6,9,[214,96,52]);
     }else{
-      if(shoe.shin)limb(knee,down,[[11,3.8*g],[14,3.6*g],[23.5,3]],shoe.shin);else limb(knee,down,[[12,3*g],[21,2.7*g]],L.trousers);
+      if(shoe.shin)limb(knee,down,[[11,3.8*g],[14,3.6*g],[23.5,3]],shoe.shin);else limb(knee,down,[[12,3*g],[21,2.7]],skinned);
       if(shoe.cuff)limb(knee,down,[[9.6,4.2*g],[12,4.1*g]],shoe.cuff);
-      if(shoe.knee)lump([knee[0],knee[1],knee[2]+2.2],[3.4*g,3.6,2.4*g],shoe.foot,null,6);
-      box(x*7.2,2.6,2.2,5.6,3.4,10.5,shoe.foot);box(x*7.2,.7,2.2,6,1.4,11.1,shoe.sole);
+      if(shoe.knee)lump([knee[0],knee[1],knee[2]+2.2],[3.4+legs*.8,3.6,2.4+legs*.8],shoe.foot,null,6);
+      box(x*(fx+.2),2.6,2.2,5.6,3.4,10.5,shoe.foot);box(x*(fx+.2),.7,2.2,6,1.4,11.1,shoe.sole);
     }
   }
   /* torso: [height, half width, front depth, back depth] */
@@ -216,19 +247,22 @@ function build(z,flex,breath,look,gear){
       bone([x*.9,82.4,2.7],[x*3.5,89.4,1],.95+all*.35);
     }
   }
-  const hip=9.8+all*3.2,hipF=7.3+all*1.6,W=gear.waist;
-  const band=(y,h,col,k=1)=>limb([0,y,0],[0,1,0],[[0,hip*k,hipF*k],[h,(9.4+all*2)*k,(7+all*.7)*k]],col,null,12);
+  const hip=9.8+all*1.1+Math.max(Q,ham)*2.8,hipF=7.3+all*.9+Math.max(Q,gl)*.9,W=gear.waist;
+  const band=(y,h,col,k=1)=>limb([0,y,0],[0,1,0],[[0,hip*k,hipF*k],[h,(9.4+all*1.4+legs*.8)*k,(7+all*.7)*k]],col,null,12);
   if(W==='string'){band(49.4,1.4,[206,186,138]);for(const x of [-1,1]){box(x*1.6,50.2,hipF+.3,2.4,1.8,1,[206,186,138]);drop([x*1,49.6,hipF+.5],x>0?7:5,.8,.8,[206,186,138])}}
   else if(W==='belt'){band(47.6,5.6,INK,1.03);box(0,50.4,hipF+.3,4.8,4,1.4,STEEL)}
   else if(W==='girdle'){band(47.2,6.6,LEATHER,1.05);for(const x of [-1,0,1])box(x*6,50.4,hipF*(x?.86:1.02)+.2,3.8,4.8,1.4,[176,116,62])}
   else if(W==='sash'){band(48,4.6,[122,56,146],1.03);box(5,49.8,hipF*.9,3.4,3.6,2,[150,80,176]);drop([5.6,49,hipF*.9],17,3.4,1,[122,56,146]);drop([3.4,49,hipF],12,2.8,1,[150,80,176])}
-  else{band(48.2,4,kit);box(0,50.2,7.1+all*1.3,4.4,4.6,1.4,dark(kit,1.35))}
+  else{band(48.2,4,kit);box(0,50.2,hipF-.1,4.4,4.6,1.4,dark(kit,1.35))}
 
   /* extras on the chest */
   const front=(x,y,out=0)=>surface(x,y,1)+c*2.3+out;
   if(gear.body==='tshirt'){box(0,73+up,front(0,73,.1+c*3),9,3,1.2,[186,62,50]);box(0,69.4+up,front(0,69,-.4+c*2.7),6,1.2,1.4,[70,96,150])}
   if(gear.body==='hoodie'){limb([0,81+up,-2.6],[0,1,-.25],[[0,6+b*2,4],[3,6.8+b*2,4.6],[5.6,5.4+b,3.6]],dark(shirt,.85),null,10);box(0,59+up,surface(0,59,1)+.4,10,6,1.4,dark(shirt,.85));for(const x of [-1,1])drop([x*1.7,81+up,front(1.7,79,.2)],7,.7,.7,WHITE)}
-  if(gear.body==='tabard'){for(const side of [1,-1]){const at=[0,28,side*(5.4+all*1.4)],d=[0,21,side*(hipF+.4)-at[2]];limb(at,d,[[0,9.4,1.1],[21,8.6,1.1]],[58,82,140],null,4);limb(at,d,[[0,9.5,1.4],[2.4,9.5,1.4]],GOLD,null,4)}
+  if(gear.body==='tabard'){for(const side of [1,-1]){
+      /* the flap falls from the belt over the front of the legs, or over the butt */
+      const out=side>0?6.2+Q*2.8:-7.2-Math.max(ham*2.3,gl*5.6),bend=[0,43.4,side>0?mix(hipF+.4,out,.4):out],at=[0,28,out],d=add(bend,at,-1),n=Math.hypot(...d),e=add([0,49,side*(hipF+.4)],bend,-1);
+      limb(at,d,[[0,9.4,1.1],[n,8.8,1.1]],[58,82,140],null,4);limb(bend,e,[[0,8.8,1.1],[Math.hypot(...e),8.6,1.1]],[58,82,140],null,4);limb(at,d,[[0,9.5,1.4],[2.4,9.5,1.4]],GOLD,null,4)}
     for(let i=0;i<3;i++)box(0,77-i*3.6+up,front(0,76-i*3.6,.2+c*2.7),8,1.6,1.4,GOLD)}
   if(gear.body==='cuirass')limb([0,81.6+up,-b*2.4],[0,1,0],[[0,8.4+b*2,5.6+b*3.4],[2.4,5.6+b*2.2,4.6+b*3]],GOLD,null,12);
   if(gear.body==='aegis'){lump([0,75+up,front(0,75,.4)],[3.6,3.6,1.5],GOLD,null,8);lump([0,75+up,front(0,75,1.3)],[1.9,1.9,1.3],[120,220,214],null,6)}
@@ -239,7 +273,7 @@ function build(z,flex,breath,look,gear){
   const behind=6+b*6.4,shoulderW=10+s*3+b*3;
   /* rows from the collar down; the last strip is the trim */
   const cape=(len,wide,col,edge,fur)=>{const R=[84,80,72,60,46,86-len,83-len].map((y,i)=>Array.from({length:9},(_,j)=>{const q=(j/8-.5)*2.7,t=i/6,w=mix(shoulderW*.86,shoulderW*wide,t);
-      return[Math.sin(q)*w,y+up*(1-t),-(i?.45+.55*Math.cos(q):.3+.4*Math.cos(q))*(behind+2.4+i*.6)+(j%2?.8:-.4)*Math.min(1,i/2)+breath*.15*i]}));
+      return[Math.sin(q)*w,y+up*(1-t),-(i?.45+.55*Math.cos(q):.3+.4*Math.cos(q))*(behind+2.4+i*.6+Math.max(0,gl*5-b*6.4)*Math.min(1,i/4))+(j%2?.8:-.4)*Math.min(1,i/2)+breath*.15*i]}));
     for(let i=0;i<6;i++)for(let j=0;j<8;j++){const k=i===5?edge:j%2?dark(col,.9):col;face(R[i][j],R[i][j+1],R[i+1][j+1],k,null);face(R[i][j],R[i+1][j+1],R[i+1][j],k,null)}
     if(!fur)strap(x=>[[x*shoulderW*.7,83.6,-3],[x*shoulderW*.6,83.4,2],[x*3.4,80,front(3.4,79,.6)]],1.3,edge);lump([0,(fur?80.6:79.6)+up,fur?behind*.97+.2:front(0,79,1)],[2,2,1.2],edge,null,6)};
   if(gear.back==='cloak')cape(62,1.25,[54,92,66],[176,150,86]);
@@ -448,6 +482,6 @@ function start(el,opt){
   paint(t0);if(calm)from=null;else raf=requestAnimationFrame(loop);
   return {canvas:cv,dress(d){if(d.look)look=d.look;if(d.gear)gear=d.gear;wakeUp()},flex:doFlex,destroy,update(g){from=calm?null:to;to=sizes(g);t0=performance.now();label(g);wakeUp()}};
 }
-return {growth,changes,mount,outfit,clean,canWear,icon,LOOKS,SLOTS,PARTS,NAMES};
+return {growth,changes,mount,LEGS,outfit,clean,canWear,icon,LOOKS,SLOTS,PARTS,NAMES};
 })();
 if(typeof module!=='undefined')module.exports=Hero;

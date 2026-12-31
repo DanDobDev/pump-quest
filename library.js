@@ -109,32 +109,66 @@ Leg extension
 Goblet squat||2
 Dumbbell lunge|h|2
 Walking lunge|h|2
+Reverse lunge|h|2
+Barbell lunge
 Bulgarian split squat|h|2
 Step up|h|2
+Box squat
+Dumbbell squat|h|2
+Belt squat||5
+Pendulum squat||5
+V-squat machine||5
+Single-leg press||5
+Single-leg extension||1.25
 Split squat|b
+Sissy squat|b
+Pistol squat|b
 Bodyweight squat|b`,
 hamstrings:`Leg curl
 Seated leg curl
+Lying leg curl
+Standing leg curl||1.25
 Romanian deadlift
 Dumbbell Romanian deadlift|h|2
 Stiff-leg deadlift
+Single-leg Romanian deadlift|h|2
+Trap bar deadlift||5
 Good morning
 Back extension|b
+Glute ham raise|b
+Stability ball leg curl|b
 Nordic curl|b`,
 glutes:`Hip thrust||5
 Machine hip thrust||5
+Smith machine hip thrust||5
+Dumbbell hip thrust||2
+Barbell glute bridge||5
 Sumo deadlift||5
+Sumo squat||2
+Curtsy lunge|h|2
+Cable pull through
 Cable kickback||1.25
+Glute kickback machine
 Hip abduction machine
+Cable hip abduction||1.25
 Hip adduction machine
+Cable hip adduction||1.25
 Kettlebell swing||2
+Reverse hyperextension
 Glute bridge|b
-Single-leg glute bridge|b`,
+Single-leg glute bridge|b
+Single-leg hip thrust|b
+Donkey kick|b
+Banded side step|b`,
 calves:`Machine calf raise||5
+Standing calf raise||5
 Seated calf raise
 Leg press calf raise||5
+Smith machine calf raise||5
+Donkey calf raise||5
 Dumbbell calf raise|h|2
 Calf raise|b
+Single-leg calf raise|b
 Tibialis raise|b`,
 core:`Cable crunch
 Machine crunch
