@@ -12,7 +12,7 @@ const RANGES={'4w':'4 weeks','3m':'3 months','1y':'1 year',all:'All'};
 const TABS={strength:'Strength',muscles:'Muscles',habit:'Consistency',records:'Records',body:'Body'};
 const METRICS={score:'Score',weight:'Weight',reps:'Reps',kg:'Kg moved'};
 const LOADS={total:'total weight',hand:'weight in each hand',body:'bodyweight'};
-const INK='#2B2118',SOFT='#5E4A2E',GRID='#B99F6A',PAPER='#D8C79C',GOAL=3;
+const INK='#2B2118',SOFT='#5E4A2E',GRID='#C3AD78',PAPER='#EADCB8',GOAL=3;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 /* what is on show; forgotten when the app closes */
 const S={side:'list',tab:'strength',range:'3m',key:null,metric:'score',more:20,back:null};
@@ -68,10 +68,11 @@ function line(o){
 }
 const say=p=>`${short(p.day)}: ${p.main}${p.star?', personal best':''}`;
 const readout=p=>`<b class="num">${esc(p.main)}</b><span class="small muted">${wday(p.day)}${p.star?', personal best':''}${p.sub?'. '+esc(p.sub):''}</span>`;
-/* Small picture of a line, no axis. Its start and end are written beside it. */
-function spark(v,color,W=64,H=28,zero){
+/* Small picture of a line, no axis. Its start and end are written beside it.
+   `span` is [lowest, highest] shared by a group of lines, so their heights can be compared. */
+function spark(v,color,W=64,H=28,zero,span){
   if(!v.length)return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"></svg>`;
-  const top=Math.max(...v),low=Math.min(...v),mid=(top+low)/2,half=Math.max(top-mid,zero==null?top*.04:3),y=x=>H/2-(x-mid)/half*(H/2-5);
+  const top=span?span[1]:Math.max(...v),low=span?span[0]:Math.min(...v),mid=(top+low)/2,half=Math.max(top-mid,zero==null?top*.04:3),y=x=>H/2-(x-mid)/half*(H/2-5);
   const pt=v.map((x,i)=>[v.length>1?4+i*(W-9)/(v.length-1):W/2,y(x)]);
   const base=zero!=null&&zero>=mid-half&&zero<=mid+half?`<path d="M0 ${f1(y(zero))}H${W}" stroke="${GRID}"/>`:'';
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true">${base}${v.length>2?`<polyline points="${pt.map(p=>p.map(f1).join()).join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`:''}${(v.length>2?pt.slice(-1):pt).map(p=>`<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="3.5" fill="${color}"/>`).join('')}</svg>`;
@@ -113,7 +114,8 @@ function strength(c,all,now){
   if(up+flat+down)h+=tiles([[up,'going up'],[flat,'steady'],[down,'dipping'],[big(pb),pb===1?'personal best':'personal bests']]);
   else h+=`<p class="card paper">${all.every(x=>x.sessions.length<2)?"First entries are in. One dot is not a trend, but it's a very good dot.":'Trends appear once an exercise has 6 sessions over two weeks.'}</p>`;
   const idx=MUSCLES.map(m=>[m,Q.muscleIndex(all,m,from,now)]).filter(x=>x[1]).map(([m,x])=>[m,x.pts,x.last]);
-  if(idx.length)h+=card('Strength by muscle',idx.map(([m,p,seen])=>`<div class="irow">${c.icon(m)}<span>${NAMES[m]}</span>${spark(p.map(x=>x.v),COLORS[m],120,36,0)}<b class="num">${signed(p[p.length-1].v)}</b>${today-seen>28?`<span class="small muted since">Last trained ${short(seen)}</span>`:''}</div>`).join('')+note(`Average change across each muscle's exercises since ${short(Math.min(...idx.map(x=>x[1][0].day)))}. The pale line is where you started. Exercises count once they have 6 sessions here, and reps past 12 don't.`)+table(['Week of',...idx.map(x=>NAMES[x[0]])],[...new Set(idx.flatMap(x=>x[1].map(p=>p.day)))].sort((a,b)=>b-a).map(d=>[short(d),...idx.map(x=>{const p=x[1].find(p=>p.day===d);return p?signed(p.v):''})])));
+  const every=idx.flatMap(x=>x[1].map(p=>p.v)),span=[Math.min(0,...every),Math.max(0,...every)];
+  if(idx.length)h+=card('Strength by muscle',idx.map(([m,p,seen])=>`<div class="irow">${c.icon(m)}<span>${NAMES[m]}</span>${spark(p.map(x=>x.v),COLORS[m],120,56,0,span)}<b class="num">${signed(p[p.length-1].v)}</b>${today-seen>28?`<span class="small muted since">Last trained ${short(seen)}</span>`:''}</div>`).join('')+note(`Average change across each muscle's exercises since ${short(Math.min(...idx.map(x=>x[1][0].day)))}. All on the same scale; the pale line is where you started. Exercises count once they have 6 sessions here, and reps past 12 don't.`)+table(['Week of',...idx.map(x=>NAMES[x[0]])],[...new Set(idx.flatMap(x=>x[1].map(p=>p.day)))].sort((a,b)=>b-a).map(d=>[short(d),...idx.map(x=>{const p=x[1].find(p=>p.day===d);return p?signed(p.v):''})])));
   const row=x=>{
     const ss=inRange(x,now),good=ss.filter(s=>!s.odd),last=good[good.length-1]||ss[ss.length-1];
     return `<button class="xrow" data-a="charts.open" data-v="${esc(x.key)}">${c.icon(x.muscle)}<span class="grow"><b>${named(x)}</b><span class="small muted">${last?setText(last.best,x.load):'Last '+short(x.sessions[x.sessions.length-1].day)}</span></span>${spark(plotted(ss).slice(-12).map(s=>s.best.s),COLORS[x.muscle])}<span class="num chg">${t.get(x).short}</span></button>`};

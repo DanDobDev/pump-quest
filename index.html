@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pump Quest</title>
 <meta name="description" content="A workout logger that lives on your phone.">
-<meta name="theme-color" content="#211A13">
+<meta name="theme-color" content="#1D1712">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -190,8 +190,8 @@ function barbell(sets,color,opt={}){
   sets.forEach((s,i)=>{
     const h=(s.warm?.55:1)*(H-6)*(1-.28*i/n),x=118-(i+1)*(pw+gap)+gap,y=c-h/2,col=s.color||color;
     const on=!!s.t,cls=on&&(opt.load||opt.fresh===i),st=opt.load?` style="--d:${(k++)*(1.1/Math.max(done,1))}s"`:'';
-    const a=on?`fill="${col}"${pw>6?' stroke="#17110B" stroke-width="2"':''}`:`fill="#241D15" stroke="#A09480" stroke-width="1.5"`;
-    o+=`<rect class="plate${cls?' slideL':''}"${st} x="${x}" y="${y}" width="${pw}" height="${h}" ${a}/><rect class="plate${cls?' slideR':''}"${st} x="${W-x-pw}" y="${y}" width="${pw}" height="${h}" ${a}/>`;
+    const a=on?`fill="${col}"${pw>6?' stroke="#17110B" stroke-width="2"':''}`:`fill="#1D1712" stroke="#8F8069" stroke-width="1.5"`;
+    o+=`<rect class="plate${cls?' slideL':''}"${st} x="${x}" y="${y}" width="${pw}" height="${h}" rx="${Math.min(3,pw/3).toFixed(1)}" ${a}/><rect class="plate${cls?' slideR':''}"${st} x="${W-x-pw}" y="${y}" width="${pw}" height="${h}" rx="${Math.min(3,pw/3).toFixed(1)}" ${a}/>`;
   });
   if(done===sets.length&&sets.length){const x=118-n*(pw+gap)-7;o+=`<rect x="${x}" y="${c-8}" width="7" height="16" fill="#FFCF3F" stroke="#17110B" stroke-width="2"/><rect x="${W-x-7}" y="${c-8}" width="7" height="16" fill="#FFCF3F" stroke="#17110B" stroke-width="2"/>`}
   return o+'</svg>';

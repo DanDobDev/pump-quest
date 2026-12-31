@@ -1,15 +1,15 @@
 /* Rest timer strip under the workout header. See rest.js. */
 .top{flex-wrap:wrap;row-gap:4px}
-.rest{position:relative;flex:1 0 100%;min-height:44px;margin:-2px 0 0;border:2px solid var(--ink);background:#17110B;box-shadow:0 1px 0 #6B5D4980;overflow:hidden;font:22px/1 var(--head);color:#F1E8CF;text-shadow:1px 1px 0 #000}
-.rest i{position:absolute;inset:0 auto 0 0;width:0;background:#2F5C8A;box-shadow:inset 0 4px 0 #fff3,inset 0 -4px 0 #0003}
+.rest{position:relative;flex:1 0 100%;min-height:44px;margin:-2px 0 0;border-radius:var(--rs);background:#17110B;overflow:hidden;font:600 15px/1 var(--body);font-variant-numeric:tabular-nums;color:#F6EEDB;}
+.rest i{position:absolute;inset:0 auto 0 0;width:0;background:#2F5C8A;}
 .rest span{position:relative}
-.rest b{font-weight:400;font-size:28px;color:#FFCF3F;vertical-align:-2px}
-.rest.over{background:#47732A}
-.rest.over b{color:#fff;font-size:24px}
+.rest b{font-weight:800;font-size:21px;color:#FFCF3F;vertical-align:-1px}
+.rest.over{background:#467D28}
+.rest.over b{color:#fff;font-size:18px}
 .ex{scroll-margin-top:calc(var(--top) + 130px)}
-.restset .restnow{display:grid;place-items:center;font-size:48px}
+.restset .restnow{display:grid;place-items:center;font-size:40px;font-weight:800}
 .restset .row{gap:6px}
 .restset .row .btn{padding:8px 2px}
-.restset [aria-pressed=true]{background:#47732A;color:#fff;box-shadow:inset 2px 2px 0 #8DBB5C,inset -2px -2px 0 #29430F}
+.restset [aria-pressed=true]{background:#467D28;color:#fff;}
 @media (max-width:280px){.top .foe{display:none}}
 @media (prefers-reduced-motion:no-preference){.rest.flash{animation:restover .5s steps(2) 3}@keyframes restover{50%{background:#8DBB5C}}}

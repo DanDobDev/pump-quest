@@ -1,5 +1,5 @@
 /* village.js: the village, resting muscles and the weekly news */
-.vpic{display:block;width:100%;height:auto;image-rendering:pixelated;border:2px solid var(--ink)}
+.vpic{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:var(--rs)}
 .vpic[src=""]{display:none}
 .vcard{display:block;width:100%;text-align:left}
 .vcard.row{display:flex}
@@ -12,10 +12,10 @@
 .vdot[data-s=rested]{background:#7FAE4F}
 .vkeys{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px}
 .card>.vpic[alt=""]:only-of-type{max-width:100%}
-.vline{padding:8px 0;border-top:2px solid #0002}
+.vline{padding:8px 0;border-top:1px solid var(--rule)}
 .vline:first-of-type{border-top:0}
 .vsets{min-height:30px}
-.crier h1{text-align:center;border-bottom:4px double var(--ink);padding-bottom:8px}
+.crier h1{text-align:center;border-bottom:3px double #8A6A3A;padding-bottom:8px}
 .vhome .vpic{height:104px;object-fit:cover;object-position:50% 70%;margin-bottom:8px}
 .vhome h3{display:inline;margin-right:8px}
-.vrest{margin-top:10px;padding-top:10px;border-top:2px solid #0004}
+.vrest{margin-top:10px;padding-top:10px;border-top:1px solid var(--rule)}
