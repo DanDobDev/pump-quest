@@ -44,7 +44,7 @@ async function run(b,W,H){
   const day=n=>p.evaluate(n=>new Date((PQStats.dayOf(Date.now())-n)*864e5).toISOString().slice(0,10),n);
   await a('log').click();await p.waitForTimeout(500);await p.fill('#b-day',await day(7));await p.locator('#b-day').blur();await p.fill('#b-thigh','55');await p.locator('[data-m=save]').click();
   say("today's numbers never land on another day",JSON.stringify((await kept()).map(r=>r.slice(1)))==='[[0,0,0,0,0,55],[79.5,0,0,82,38]]');
-  await p.locator('.xrow[data-a="charts.log"]').last().click();await p.waitForTimeout(500);await p.locator('[data-m=delete]').click();await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();
+  await p.waitForTimeout(450);  await p.locator('.xrow[data-a="charts.log"]').last().click();await p.waitForTimeout(500);await p.locator('[data-m=delete]').click();await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();
   const [dl]=await Promise.all([p.waitForEvent('download'),p.locator('[data-a=backup]').click()]),f=S+W+'.txt';await dl.saveAs(f);
   await p.locator('.xrow[data-a="charts.log"]').first().click();await p.waitForTimeout(500);await p.locator('[data-m=delete]').click();await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();say('entry deleted',!(await kept()).length);
   await p.setInputFiles('#file',f);await p.waitForSelector('.sheet');await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();say('entry comes back with the backup',(await kept())[0]?.[1]===79.5&&JSON.parse(await raw()).workouts.length===JSON.parse(before).workouts.length);

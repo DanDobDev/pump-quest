@@ -271,7 +271,7 @@ function build(z,flex,breath,look,gear){
     if(style==='bun'&&G!=='helm'&&G!=='crown')lump([0,hy+13.2,-3.4],[2.7,2.5,2.7],L.hair,null,7);
   }
   const hug=style==='bald'?.88:1,ring=(y,h,col,k=1)=>{k*=hug;return limb([0,hy+y,.1],[0,1,0],[[0,5.8*k,6.3*k],[h,5.7*k,6.2*k]],col,null,10)};
-  if(G==='bobble'){const hy=86+up+(style==='curly'?2.2:0);lump([0,hy+14.6,-.6],[1.9,1.5,1.9],[226,92,140],null,7);if(style!=='bald'&&style!=='buzz')lump([0,hy+16,-.8],[1.5,1.3,1.5],L.hair,null,6)}
+  if(G==='bobble'){const hy=86+up+(style==='curly'?1.2:0);lump([0,hy+14.6,-.6],[1.9,1.5,1.9],[226,92,140],null,7);if(style!=='bald'&&style!=='buzz')lump([0,hy+16,-.8],[1.5,1.3,1.5],L.hair,null,6)}
   if(G==='sweatband'){ring(8.8,2.4,[196,48,40]);ring(9.7,.7,WHITE,1.03)}
   if(G==='headphones'){for(let i=0;i<8;i++){const p=q=>[Math.cos(q)*6.4,hy+7+Math.sin(q)*(style==='bald'?7:8.3),.2],A=p(i/8*Math.PI),B=p((i+1)/8*Math.PI),d=add(B,A,-1);limb(A,d,[[-.2,1,1.2],[Math.hypot(...d)+.2,1,1.2]],INK,null,4)}
     for(const x of [-1,1]){limb([x*5,hy+6.6,.4],[x,0,0],[[0,3],[2,2.8]],INK,null,8);limb([x*7,hy+6.6,.4],[x,0,0],[[0,1.9],[.7,1.7]],[196,48,40],null,8)}}

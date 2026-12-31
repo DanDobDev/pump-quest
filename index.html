@@ -377,12 +377,13 @@ function done(){
   if(said.length)h+=`<p>${said.map(esc).join('<br>')}</p>`;
   if(g&&arr(g.skills).length)h+='<div class="stack">'+g.skills.map(k=>`<div class="row">${icon(k.skill)}<b class="grow">${MUSCLES[k.skill]?.[0]||''}</b><span class="num">+${big(k.xp)} XP${k.to>k.from?`, level ${k.to}!`:''}</span></div>`).join('')+'</div>';
   h+=`${t.warm?`<p class="muted small">${plural(t.warm,'warm-up set')} saved but not counted.</p>`:''}${t.body?'<p class="muted small">Total kg leaves out your own bodyweight.</p>':''}</div>`;
-  const won=g?[...arr(g.pbs).map(x=>['crown','Personal best',x.text]),...arr(g.badges).map(x=>['medal',x.name,x.desc||x.text]),...arr(g.loot).map(x=>[lootIcon(x),x.name,x.text]),...arr(g.quests).map(x=>['quests','Quest done',x.text])]:[];
-  if(won.length)h+=`<div class="card loots"><h2>Rewards</h2>${won.map(([i,a,b])=>`<div class="row">${icon(i)}<div class="grow"><b>${esc(a)}</b><p class="small muted">${esc(b)}</p></div></div>`).join('')}</div>`;
+  const won=g?[...arr(g.pbs).map(x=>['crown','Personal best',x.text]),...arr(g.badges).map(x=>['medal',x.name,x.desc||x.text]),...arr(g.loot).map(x=>[lootIcon(x),x.name,x.text,lootPic(x)]),...arr(g.quests).map(x=>['quests','Quest done',x.text])]:[];
+  if(won.length)h+=`<div class="card loots"><h2>Rewards</h2>${won.map(([i,a,b,pic])=>`<div class="row">${pic?`<span class="ic" style="background-image:url(${pic})"></span>`:icon(i)}<div class="grow"><b>${esc(a)}</b><p class="small muted">${esc(b)}</p></div></div>`).join('')}</div>`;
   return h+slot('done')+`<button class="btn go big" data-a="go" data-v="home">Done</button><button class="btn" data-a="backup">Back up${unbacked()?' '+plural(unbacked(),'workout'):''}</button></div>`;
 }
 
 /* ---------- hero and quests ---------- */
+const lootPic=l=>{try{return Hero.icon(l)||''}catch{return''}};
 const lootIcon=l=>({head:'helm',helm:'helm',body:'body',chest:'body',hands:'gloves',gloves:'gloves',waist:'belt',belt:'belt',feet:'boots',boots:'boots',back:'cape',cape:'cape',ring:'ring',held:'dumbbell',relic:'ring'})[l.slot]||'loot';
 function hero(){
   const g=game('state',db),loot=game('loot',db)||[],gr=growth(db.workouts);
