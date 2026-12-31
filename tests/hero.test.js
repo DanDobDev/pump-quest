@@ -18,6 +18,8 @@ const near=(a,b)=>Math.abs(a-b)<1e-9;
  ok('one mistyped weight is limited',near(size([ex('a','chest',60),ex('a','chest',62.5),ex('a','chest',625)]),size([ex('a','chest',60),ex('a','chest',62.5),ex('a','chest',78.125)])));
  ok('mistyped low first session is ignored',near(size([ex('a','chest',6),ex('a','chest',60),ex('a','chest',60)]),size([ex('a','chest',60),ex('a','chest',60),ex('a','chest',60)])));
  ok('mistyped high first session does not freeze him',size([ex('a','chest',225),ex('a','chest',22.5),ex('a','chest',25)])>size([ex('a','chest',60),ex('a','chest',60),ex('a','chest',60)]));
+ ok('a light second session does not make a giant',near(size([100,45,100,100].map(w=>ex('a','chest',w))),size([100,100,100,100].map(w=>ex('a','chest',w)))));
+ ok('moving an exercise to another muscle keeps what the first one earned',size([20,25,30].map(w=>ex('a','chest',w)).concat(ex('a','shoulders',30)))>=size([20,25,30].map(w=>ex('a','chest',w))));
  ok('bodyweight pull ups grow with reps and added kg',size([ex('a','back',0,{load:'body',r:6}),ex('a','back',5,{load:'body',r:8})],'back')>size([ex('a','back',0,{load:'body',r:6}),ex('a','back',0,{load:'body',r:6})],'back'));
  const year=Array.from({length:150},(_,i)=>[ex('a','chest',60*(1+.45*i/149)),ex('b','chest',40*(1+.45*i/149))]);
  const at=n=>Hero.growth(days(year.slice(0,n))).chest.stage;console.log('     steady year, chest stage after 1, 4, 14, 42, 84, 150 workouts:',[1,4,14,42,84,150].map(at).join(', '));

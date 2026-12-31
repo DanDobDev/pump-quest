@@ -113,6 +113,8 @@ const QUESTS=[[
 /* ---------- helpers ---------- */
 const kg=n=>String(+(+n).toFixed(2));
 const dayOf=t=>{const d=new Date(t);return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+/* the day a workout was done where it was done; older workouts use the phone's own clock */
+const dayIn=w=>w.day??dayOf(w.start);
 const weekOf=d=>Math.floor((d+3)/7); /* weeks start on Monday */
 const blank=()=>({shoulders:0,chest:0,back:0,arms:0,other:0});
 const muscleOf=e=>Object.prototype.hasOwnProperty.call(SET_XP,e.muscle)?e.muscle:'other';
@@ -147,15 +149,15 @@ function roll(g,no){
     g.week=newWeek(g.week.no+1,g);
   }
 }
-function replay(workouts,now){
+function replay(workouts,now,today){
   const g={xp:0,skills:{shoulders:0,chest:0,back:0,arms:0},count:0,sets:0,muscle:blank(),pbs:0,maxPbs:0,maxDays:0,maxSpaced:0,streak:0,run:0,maxStreak:0,
     shields:1,kills:0,comeback:0,seen:new Map(),maxSeen:0,sizes:[],lifts:new Map(),badges:{},loot:[],lastDay:null,week:null,rec:new Map()};
   for(const w of [...workouts].sort((a,b)=>a.start-b.start))one(g,w);
-  if(now!=null){const no=weekOf(dayOf(now));if(!g.week||g.week.no<no)roll(g,no)}
+  if(now!=null){const no=weekOf(today??dayOf(now));if(!g.week||g.week.no<no)roll(g,no)}
   return g;
 }
 function one(g,w){
-  const at=w.end||w.start,day=dayOf(w.start);roll(g,weekOf(day));
+  const at=w.end||w.start,day=dayIn(w);roll(g,weekOf(day));
   const wk=g.week,exs=w.exercises.map(e=>({e,m:muscleOf(e),work:e.sets.filter(s=>s.t&&!s.warm&&s.r>0)}));
   const n=exs.reduce((k,x)=>k+x.work.length,0);
   const rec={id:w.id,xp:blank(),levels:{},pbs:[],badges:[],loot:[],quests:[],rested:false,capped:false};
@@ -220,15 +222,16 @@ function lift(g,e,m,work,at){
   out.beat=pairs.some(([s,l])=>(s.w>l.w&&s.r>=l.r)||(s.w===l.w&&s.r>l.r));
   out.step=work.some(s=>s.w>heaviest&&s.r>=6);
   old.last=work;old.best.name=e.name;
-  /* A record that nothing comes near twice running was a typing slip, so start again */
-  if(top.s<old.best.s*.5){if(++old.low>=2){old.best=mark;old.low=0;old.odd=null}return out}
-  old.low=0;
-  if(!better(top,old.best))return out;
+  /* A record that nothing comes near twice running was a typing slip, so start again.
+     Not if a second workout had already come close to it: then it was real, and these are just light days. */
+  if(top.s<old.best.s*.5){if(++old.low>=2&&!old.sure){old.best=mark;old.low=0;old.odd=null}return out}
+  old.low=0;if(top.s<=old.best.s*2&&top.s>=old.best.s*.9)old.sure=true;
+  if(!better(top,old.best)){old.odd=null;return out}
   /* Double your best in one go is probably a slip too: wait for a second workout to back it up */
   if(old.best.s>0&&top.s>old.best.s*2&&!(old.odd&&top.s>=old.odd*.8)){old.odd=top.s;return out}
   old.odd=null;
   if(top.s>0)out.pb={id:key,name:e.name,skill:m,load:e.load,w:top.w,r:top.r,t:at,was:setText(e.load,old.best),text:e.name+': '+setText(e.load,top)};
-  old.best=mark;return out;
+  old.sure=!!old.sure&&top.s<=old.best.s*1.1;old.best=mark;return out;
 }
 
 /* ---------- what the screens ask for ---------- */
@@ -244,12 +247,14 @@ function state(db,now=Date.now(),opt={}){
     bests:[...g.lifts.values()].map(l=>({name:l.best.name,muscle:l.best.muscle,load:l.best.load,w:l.best.w,r:l.best.r,t:l.best.t,text:setText(l.best.load,l.best)})),
     badges:BADGES.map(([id,name,desc,icon,of,fn])=>({id,name,desc,icon,got:g.badges[id]||null,progress:{n:Math.min(of,fn(g)),of}}))};
 }
+/* asked about the workout in progress, "today" is the day it was started */
+const dayAt=(db,now)=>db.active&&now===db.active.start?dayIn(db.active):undefined;
 function foe(db,now=Date.now()){
-  const g=replay(list(db,true),now),w=g.week,f=w.foe,today=w.days.get(dayOf(db.active?db.active.start:now));
+  const g=replay(list(db,true),now,dayAt(db,now)),w=g.week,f=w.foe,today=w.days.get(db.active?dayIn(db.active):dayOf(now));
   const guard=!f.beaten&&!!today&&today.damage>=Math.ceil(f.max*FOE_DAY);
-  return {...f,guard,text:f.beaten?'Beaten. A new boss arrives on Monday.':guard?'Out of reach for today. Rest, then come back.':`${NAMES[f.weak]} exercises hit it hardest. It takes three separate days to beat.`};
+  return {...f,guard,text:f.beaten?'Beaten. A new boss arrives on Monday.':guard?'Out of reach for today. Rest, then come back.':`${NAMES[f.weak].replace(/s$/,'')} exercises hit it hardest. It takes at least three separate days to beat.`};
 }
-const quests=(db,now=Date.now())=>{const w=replay(list(db,true),now).week;return w.quests.map(([id,text,of,fn])=>{const n=Math.min(of,fn(w));return {id,text,n,of,done:n>=of}})};
+const quests=(db,now=Date.now())=>{const w=replay(list(db,true),now,dayAt(db,now)).week;return w.quests.map(([id,text,of,fn])=>{const n=Math.min(of,fn(w));return {id,text,n,of,done:n>=of}})};
 const loot=db=>{const g=replay(db.workouts);return LOOT.map((l,i)=>({...l,got:g.loot[i]||null}))};
 function map(db){
   const n=replay(db.workouts).count,places=PLACES.map(([at,name,line])=>({at,name,line,reached:n>=at}));

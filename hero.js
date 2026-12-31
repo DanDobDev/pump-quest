@@ -34,17 +34,24 @@ function growth(workouts){
       seen.add(e.muscle);
       const top=Math.max(...sets.map(s=>oneRep(s,e.load)));if(!(top>0))continue;
       const k=e.id+'|'+e.load,x=ex.get(k);
-      /* a second session at double or half the first means the first was mistyped, so start from the second */
-      if(!x||(x.n===1&&(top>x.first*2||top<x.first/2)))ex.set(k,{first:top,best:top,muscle:e.muscle,n:x?2:1});
+      if(!x){ex.set(k,{first:top,best:top,n:1,gains:{[e.muscle]:0}});continue}
+      const near=(a,b)=>Math.abs(Math.log(a/b));
+      /* a second session at double or half the first means one of them was mistyped or very light: the third decides */
+      if(x.n===1&&(top>x.first*2||top<x.first/2)){x.odd=top;x.n++}
       /* one session counts for at most +25%, so typing 225 for 22.5 can't make a giant */
-      else{x.n++;x.best=Math.max(x.best,Math.min(top,x.best*1.25));x.muscle=e.muscle}
+      else{
+        if(x.odd&&near(top,x.odd)<near(top,x.first))x.first=x.best=x.odd;
+        x.odd=0;x.best=Math.max(x.best,Math.min(top,x.best*1.25));
+      }
+      /* moved to another muscle: what it earned for the old one stays there */
+      x.n++;x.gains[e.muscle]=Math.max(x.gains[e.muscle]||0,x.best/x.first-1);
     }
     seen.forEach(m=>visits[m]++);
   }
   const out={};
   for(const m of PARTS){
     /* the two most improved exercises, so adding a new one never shrinks him */
-    const g=[...ex.values()].filter(x=>x.muscle===m).map(x=>x.best/x.first-1).sort((a,b)=>b-a);
+    const g=[...ex.values()].filter(x=>m in x.gains).map(x=>x.gains[m]).sort((a,b)=>b-a);
     const gain=((g[0]||0)+(g[1]||0))/2;
     const size=clamp(.75*Math.min(1,gain/FULL_GAIN)**.8+.25*Math.min(1,visits[m]/FULL_VISITS)**.3,0,1);
     const n=size*9+1e-9,stage=Math.min(10,1+Math.floor(n));
