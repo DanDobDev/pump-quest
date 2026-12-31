@@ -11,6 +11,12 @@ const tests={
   async 'body entries are mentioned, and entries added after a restore survive its undo'({p,seed,raw,file,yes,a,ok}){
     const t=await p.evaluate(()=>dayNo(Date.now()));await seed(data(2,{extra:{charts:{rows:[[t-9,79],[t-2,80]],at:1}}}));await file(data(1,{extra:{charts:{rows:[[t-30,99]]}}}));ok('mentioned',(await p.textContent('.sheet')).includes('your 2 body entries'));await yes();
     await p.evaluate(t=>{db.extra={...db.extra,charts:{rows:[[t-30,99],[t,81]]}};save()},t);await a('unrestore').click();await yes();ok('both kept, the other file dropped',JSON.stringify((await raw()).extra.charts.rows.map(r=>r[1]))==='[79,80,81]')},
+  async 'a wrong second restore can be undone'({p,seed,raw,file,yes,a,ok}){
+    await seed(data(0));await file(data(20));await yes();await a('start').click();await p.waitForTimeout(450);await p.locator('.tickbig').click();await a('finish').click();await yes();await p.waitForTimeout(450);await a('go').click();
+    await file(data(2,{},40));await yes();await a('unrestore').click();await yes();ok('all 21 are back',(await raw()).workouts.length===21)},
+  async 'undoing a restore keeps corrections made since'({p,seed,raw,file,yes,a,ok}){
+    await seed(data(3));await file(data(3));await yes();await p.evaluate(()=>{db.workouts=db.workouts.map(w=>w.id==='w1'?{...w,bk:false,exercises:[{...w.exercises[0],sets:[{...w.exercises[0].sets[0],r:7}]}]}:w);save()});
+    await a('unrestore').click();await yes();ok('still 7',(await raw()).workouts.find(w=>w.id==='w1').exercises[0].sets[0].r===7)},
   async 'a backup holding a workout in progress says so'({p,seed,file,ok}){await seed(data(1));await file(data(2,{active:{...wo(9),end:null}}));ok('mentioned',(await p.textContent('.sheet')).includes('one still in progress'))},
   async 'a page woken by Back reloads'({p,seed,raw,a,ok}){
     await seed(data(3));await p.evaluate(()=>{const d=JSON.parse(localStorage['pumpquest:data']);d.workouts.push({...d.workouts[0],id:'new'});localStorage['pumpquest:data']=JSON.stringify(d)});

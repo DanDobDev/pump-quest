@@ -12,6 +12,13 @@ run(8126,{
     await dbl(p,'[data-a=addset]');const n=(await act(p));ok('add set',ticked(n)==='0,0,0,0');await nx(p);
     for(const i of [1,2,3,0]){const c=(await act(p)).exercises.map(e=>e.sets.length).join();await dbl(p,`[data-a=ex][data-i="${i}"]`);const d=await act(p);ok('exercise '+(i+1),ticked(d)==='0,0,0,0'&&d.exercises.map(e=>e.sets.length).join()===c&&!await p.locator('.sheet').count());await nx(p)}
     await p.locator('.tickbig').tap();await nx(p);ok('a single tap still works',ticked(await act(p))==='1,0,0,0'||ticked(await act(p)).includes('1'))},
+  async 'double tapping Set done or Undo changes nothing else'({p,seed,a,ok}){
+    await seed(four());const at=async(x,y)=>{await p.touchscreen.tap(x,y);await p.waitForTimeout(150);await p.touchscreen.tap(x,y);await p.waitForTimeout(100)};
+    for(const [w,h] of [[390,844],[320,568]])for(const f of [.1,.5,.9]){
+      await p.setViewportSize({width:w,height:h});await p.evaluate(()=>{db.active=null;ui.view='home';save();render('top')});await a('start').click();await nx(p);
+      const b=await p.locator('.tickbig').boundingBox();await at(b.x+b.width*f,b.y+b.height/2);let s=(await act(p)).exercises[0].sets;
+      ok(`Set done at ${f}, ${w} wide`,ticked(await act(p))==='1,0,0,0'&&s.every(x=>x.w===50&&x.r===10)&&await p.evaluate(()=>ui.si===1&&document.activeElement.tagName!=='INPUT'));
+      const u=await a('toast').boundingBox();await at(u.x+u.width/2,u.y+u.height/2);ok('Undo',ticked(await act(p))==='0,0,0,0'&&await p.evaluate(()=>ui.ei===0&&!modalDone&&db.active.exercises.every(e=>e.sets.length===3)))}},
   async 'finish cannot skip the summary'({p,seed,a,ok}){await seed(four());await a('start').click();await nx(p);await p.locator('.tickbig').tap();await a('finish').click();await nx(p);await dbl(p,'[data-m=yes]',120);ok('summary shown',await p.evaluate(()=>ui.view)==='done')},
   async 'comes back to the exercise you were on'({p,seed,a,ok}){
     await seed(four());await a('start').click();await nx(p);await p.locator('[data-a=ex][data-i="3"]').click();await nx(p);await p.locator('.tickbig').click();

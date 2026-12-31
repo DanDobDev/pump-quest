@@ -534,18 +534,20 @@ async function giveFile(name,text,done){
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);done();
 }
 function backup(){
-  const at=Date.now(),ids=new Set(db.workouts.map(w=>w.id));
+  if(ui.block==='read')return save();
+  const at=Date.now(),sent=new Set(db.workouts);
   return giveFile(`pump-quest-backup-${stamp()}.txt`,pack({app:'pump-quest',saved:new Date(at).toISOString(),...db,lastBackup:at,workouts:db.workouts.map(w=>({...w,bk:true}))}),()=>{
-    db.lastBackup=at;db.workouts.forEach(w=>{if(ids.has(w.id))w.bk=true});const ok=save();render();if(ok)toast('Backup created.')});
+    db.lastBackup=at;db.workouts.forEach(w=>{if(sent.has(w))w.bk=true});const ok=save();render();if(ok)toast('Backup created.')});
 }
 /* What was on the phone before a restore. Nothing logged since is ever dropped: see since(). */
 const undoCopy=()=>{try{const j=JSON.parse(kept(KEY_UNDO));return j&&{at:+j.at||0,db:clean(j)}}catch{return null}};
-const since=u=>{const has=new Set(u.db.workouts.map(w=>w.id));return db.workouts.filter(w=>!has.has(w.id)&&(!w.bk||w.savedAt>u.at))};
+const since=u=>{const has=new Set(u.db.workouts.map(w=>w.id));return db.workouts.filter(w=>!has.has(w.id)&&(!w.bk||(u.at&&w.savedAt>u.at)))};
 /* body weight and tape entries from the stats vault: [day, ...numbers] */
 const bodyRows=d=>Array.isArray(d.extra?.charts?.rows)?d.extra.charts.rows.filter(Array.isArray):[];
 function withSince(u){
   const old=bodyRows(u.db),rows=bodyRows(db).filter(r=>u.at&&r[0]>=dayNo(u.at)&&!old.some(o=>o[0]===r[0])),x=u.db.extra||{};
-  return {...u.db,workouts:[...u.db.workouts,...since(u)].sort((a,b)=>a.start-b.start),
+  const changed=new Map(db.workouts.filter(w=>!w.bk).map(w=>[w.id,w])); /* corrected or finished off since */
+  return {...u.db,workouts:[...u.db.workouts.map(w=>changed.get(w.id)||w),...since(u)].sort((a,b)=>a.start-b.start),
     extra:rows.length?{...x,charts:{...db.extra.charts,...x.charts,rows:[...old,...rows].sort((a,b)=>a[0]-b[0])}}:x};
 }
 const canRestore=()=>db.active?toast('Finish or discard your current workout first.'):ui.block?toast(ui.block==='read'?'Close the app and open it again first.':'Save a copy of the unreadable data first.'):true;
@@ -566,8 +568,9 @@ function restoreText(text){
   const n=d.workouts.length,last=d.workouts[n-1],un=unbacked(),body=bodyRows(db).length;
   d.workouts.forEach(w=>w.bk=true);
   ask('Restore this backup?',`It has ${plural(n,'workout')}${last?', the latest from '+day(last.start):''}${d.active?', and one still in progress':''}. It will replace the ${plural(db.workouts.length,'workout')} on this phone${un?`, including ${un} not in any backup`:''}${body?`, and your ${body} body ${body===1?'entry':'entries'}`:''}. You can undo this in Camp for a month.`,'Replace my data',()=>{
+    /* a second restore in a row keeps the first undo copy, unless everything in that is safe in a backup file */
     const old=db,oldUndo=kept(KEY_UNDO),u=undoCopy();
-    try{localStorage.setItem(KEY_UNDO,pack({at:Date.now(),...(u?withSince(u):db)}))}catch{return toast('Not enough room to restore safely. Nothing was changed.')}
+    try{localStorage.setItem(KEY_UNDO,pack({at:Date.now(),...(u&&(u.db.workouts.some(w=>!w.bk)||bodyRows(u.db).length)?withSince(u):db)}))}catch{return toast('Not enough room to restore safely. Nothing was changed.')}
     db=d;
     if(!save(true)){db=old;saveFailed=false;try{oldUndo==null?localStorage.removeItem(KEY_UNDO):localStorage.setItem(KEY_UNDO,oldUndo)}catch{} render();return toast('That backup is too big for this phone. Nothing was changed.')}
     render('top');toast(plural(n,'workout')+' restored.')});
@@ -659,14 +662,17 @@ function stale(){
 function discard(){$('#toast').classList.remove('on');db.active=null;save();ui.view='home';render('top')}
 function $$ex(i){document.querySelectorAll('.ex')[i]?.scrollIntoView({block:'nearest'})}
 
+/* the same guard for + and −, and for the number boxes */
+for(const t of ['mousedown','click'])document.addEventListener(t,e=>{const n=performance.now();
+  if(e.detail>0&&(n-(ui.tickAt??-1e4)<600||n-(ui.moved??-1e4)<400)&&Math.hypot(e.clientX-ui.tapX,e.clientY-ui.tapY)<40&&e.target.closest('[data-hold],#fw,#fr')){e.preventDefault();e.stopImmediatePropagation()}},true);
 document.addEventListener('click',ev=>{
   /* Some taps move the page, so the second half of a double tap must not press what lands under your thumb */
   const now=performance.now(),x0=ui.tapX,y0=ui.tapY;ui.tapX=ev.clientX;ui.tapY=ev.clientY;
   const second=ev.detail>0&&now-(ui.moved??-1e4)<400&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<40;
-  const m=ev.target.closest('[data-m]');if(m)return performance.now()-sheetAt<450?0:modalDone?.(m.dataset.m); /* the second half of a double tap must not answer a sheet */
+  const m=ev.target.closest('[data-m]');if(m){if(now-sheetAt<450)return;ui.moved=now;return modalDone?.(m.dataset.m)} /* the second half of a double tap must not answer a sheet */
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   const x=b.dataset.a;if(second)return;
-  if(/^(pick|ex|addset|start|resume)$/.test(x))ui.moved=now;
+  if(/^(pick|ex|addset|start|resume|toast|rmset|tick)$/.test(x))ui.moved=now;
   const [id,n]=x.split('.');if(!n)return acts[id](b.dataset);
   const p=PQ.parts.find(p=>p.id===id);if(p?.acts?.[n])partTry(p,c=>p.acts[n](b.dataset,c));
 });
