@@ -9,8 +9,12 @@
               pose     'idle' (default) or 'flex'
               height   in CSS pixels, default 280. He is always 3 wide by 4 high.
               turn     starting angle in degrees; 0 faces you, 180 shows his back
-              gear     {head, hands, waist, feet} as [r,g,b]: coloured kit he wears
-              look     {skin, hair, trousers, shirt, boots} as [r,g,b]
+              look     {skin, hair, style, face}: ids from Hero.LOOKS
+              gear     {slot: loot id}: what he wears, from Hero.outfit
+   Hero.outfit(loot, wear)        -> the gear to draw: earned loot only, see the rules beside it
+   Hero.icon(loot item)           -> a small picture of that item, as a data URL
+   Hero.clean(saved)              -> {look, wear} tidied up; never throws
+   mount(...).dress({look, gear}) changes his look or kit without starting again.
    Dragging sideways turns him and a tap makes him flex. Drawing stops by itself when he leaves the page. */
 'use strict';
 const Hero=(()=>{
@@ -34,17 +38,24 @@ function growth(workouts){
       seen.add(e.muscle);
       const top=Math.max(...sets.map(s=>oneRep(s,e.load)));if(!(top>0))continue;
       const k=e.id+'|'+e.load,x=ex.get(k);
-      /* a second session at double or half the first means the first was mistyped, so start from the second */
-      if(!x||(x.n===1&&(top>x.first*2||top<x.first/2)))ex.set(k,{first:top,best:top,muscle:e.muscle,n:x?2:1});
+      if(!x){ex.set(k,{first:top,best:top,n:1,gains:{[e.muscle]:0}});continue}
+      const near=(a,b)=>Math.abs(Math.log(a/b));
+      /* a second session at double or half the first means one of them was mistyped or very light: the third decides */
+      if(x.n===1&&(top>x.first*2||top<x.first/2)){x.odd=top;x.n++}
       /* one session counts for at most +25%, so typing 225 for 22.5 can't make a giant */
-      else{x.n++;x.best=Math.max(x.best,Math.min(top,x.best*1.25));x.muscle=e.muscle}
+      else{
+        if(x.odd&&near(top,x.odd)<near(top,x.first))x.first=x.best=x.odd;
+        x.odd=0;x.best=Math.max(x.best,Math.min(top,x.best*1.25));
+      }
+      /* moved to another muscle: what it earned for the old one stays there */
+      x.n++;x.gains[e.muscle]=Math.max(x.gains[e.muscle]||0,x.best/x.first-1);
     }
     seen.forEach(m=>visits[m]++);
   }
   const out={};
   for(const m of PARTS){
     /* the two most improved exercises, so adding a new one never shrinks him */
-    const g=[...ex.values()].filter(x=>x.muscle===m).map(x=>x.best/x.first-1).sort((a,b)=>b-a);
+    const g=[...ex.values()].filter(x=>m in x.gains).map(x=>x.gains[m]).sort((a,b)=>b-a);
     const gain=((g[0]||0)+(g[1]||0))/2;
     const size=clamp(.75*Math.min(1,gain/FULL_GAIN)**.8+.25*Math.min(1,visits[m]/FULL_VISITS)**.3,0,1);
     const n=size*9+1e-9,stage=Math.min(10,1+Math.floor(n));
@@ -59,13 +70,60 @@ const sizes=g=>Object.fromEntries(PARTS.map(m=>[m,clamp(+(g?.[m]?.size??((g?.[m]
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const norm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
-const LOOK={skin:[205,146,104],hair:[84,52,30],trousers:[86,74,58],shirt:[104,122,78],boots:[62,42,28]};
+const CLOTH={trousers:[86,74,58],shirt:[104,122,78],boots:[62,42,28]};
+/* What Dob can choose. Ids are saved on the phone, so keep them fixed. The first of each is the default. */
+const LOOKS={
+  skin:{name:'Skin',options:[['tan','Tan',[205,146,104]],['fair','Fair',[236,190,158]],['pale','Pale',[246,212,188]],['olive','Olive',[184,134,88]],['brown','Brown',[148,96,62]],['deep','Deep brown',[98,62,42]]]},
+  style:{name:'Hair',options:[['short','Short'],['buzz','Buzz cut'],['long','Long'],['curly','Curly'],['bun','Bun'],['bald','Bald']]},
+  hair:{name:'Hair colour',options:[['brown','Brown',[84,52,30]],['black','Black',[34,28,28]],['light','Light brown',[134,92,52]],['blond','Blond',[206,166,88]],['ginger','Ginger',[176,84,34]],['grey','Grey',[150,146,142]]]},
+  face:{name:'Face',options:[['clean','Clean shaven'],['stubble','Stubble'],['tache','Moustache'],['beard','Beard']]}
+};
+const choice=(k,id)=>LOOKS[k].options.find(o=>o[0]===id)||LOOKS[k].options[0];
+
+/* ---------- loot he can wear ---------- */
+const SLOTS={head:['bobble','sweatband','headphones','helm','crown'],body:['tshirt','hoodie','tabard','cuirass','aegis'],
+  hands:['gloves','mitts','gauntlets','heron'],waist:['string','belt','girdle','sash'],feet:['sock','plimsolls','flats','boots','greaves'],
+  back:['bag','towel','cloak','mantle'],held:['bottle','shaker','clips','drowned','hum']};
+const canWear=l=>!!l&&Object.hasOwn(SLOTS,l.slot)&&SLOTS[l.slot].includes(l.id);
+/* These cover muscle, so he only puts them on when asked. Everything else, he wears his newest find. */
+const ASK=['body','back'];
+function outfit(loot,wear){
+  const out={};
+  for(const slot in SLOTS){
+    const mine=(Array.isArray(loot)?loot:[]).filter(l=>l&&l.got&&l.slot===slot&&canWear(l)),w=wear?.[slot];
+    if(w==='none')continue;
+    const l=mine.find(l=>l.id===w)||(ASK.includes(slot)?null:mine[mine.length-1]);
+    if(l)out[slot]=l.id;
+  }
+  return out;
+}
+function clean(x){
+  const look={},wear={},o=v=>v&&typeof v==='object'?v:{};
+  for(const k in LOOKS)look[k]=choice(k,o(o(x).look)[k])[0];
+  for(const k in SLOTS){const v=o(o(x).wear)[k];if(v==='none'||SLOTS[k].includes(v))wear[k]=v}
+  return{look,wear};
+}
+const STEEL=[158,162,170],GOLD=[222,178,64],LEATHER=[112,72,42],WHITE=[232,226,210],INK=[44,40,44];
+const BODYWEAR={ /* main, sleeve over the shoulder, whole arm, stomach plates */
+  tshirt:{main:[206,200,184],sleeve:[206,200,184]},
+  hoodie:{main:[92,104,132],sleeve:[92,104,132],arm:[92,104,132]},
+  tabard:{main:[58,82,140],sleeve:[150,150,150]},
+  cuirass:{main:STEEL,sleeve:[128,132,142],abs:true},
+  aegis:{main:[74,66,92],sleeve:GOLD,abs:true}};
+const SHOES={ /* foot, sole, shin (none = trousers), cuff */
+  plimsolls:{foot:INK,sole:WHITE},flats:{foot:[166,44,36],sole:WHITE},
+  boots:{foot:[96,58,32],sole:INK,shin:[96,58,32],cuff:GOLD},greaves:{foot:STEEL,sole:INK,shin:STEEL,cuff:GOLD,knee:true}};
+const GLOVES={ /* left hand, right hand, wrist, size */
+  gloves:{l:[60,104,160],r:[198,104,44],size:1.1},mitts:{l:WHITE,r:WHITE,cuff:[206,198,180],size:1.2},
+  gauntlets:{l:STEEL,r:STEEL,cuff:STEEL,size:1.2,flare:true},heron:{l:[52,60,68],r:[52,60,68],cuff:[70,128,138],size:1.15,flare:true,trim:GOLD}};
 const METAL=[[128,104,66],[120,78,44],[164,108,58],[150,154,160],[216,172,60]]; /* rope, leather, bronze, iron, gold */
 
 /* ---------- the body, rebuilt for each drawing ---------- */
-function build(z,flex,breath,look,gear={}){
+function build(z,flex,breath,look,gear){
   const tris=[],s=z.shoulders,c=z.chest,b=z.back,a=z.arms,all=(s+c+b+a)/4;
-  const L={...LOOK,...look},kit=METAL[Math.min(4,Math.floor(all*5))],shirt=all<.3?L.shirt:null;
+  gear=gear||{};
+  const L={...CLOTH,skin:choice('skin',look?.skin)[2],hair:choice('hair',look?.hair)[2]},style=choice('style',look?.style)[0],beard=choice('face',look?.face)[0];
+  const worn=BODYWEAR[gear.body],kit=METAL[Math.min(4,Math.floor(all*5))],shirt=worn?worn.main:all<.3?L.shirt:null;
   const dark=(col,k)=>col.map(v=>v*k);
   const face=(p,q,r,col,part)=>tris.push({p:[p,q,r],col,part});
   /* joins rings of points into a skin; col may depend on ring and position round it */
@@ -82,6 +140,7 @@ function build(z,flex,breath,look,gear={}){
   };
   const lump=(at,r,col,part,n=8)=>skin([-.92,-.55,0,.55,.92].map(h=>{const k=Math.sqrt(1-h*h);
     return Array.from({length:n},(_,j)=>{const q=(j+.5)/n*2*Math.PI;return[at[0]+Math.sin(q)*r[0]*k,at[1]+h*r[1],at[2]+Math.cos(q)*r[2]*k]})}),col,part);
+  const drop=(at,h,w,d,col)=>limb([at[0],at[1]-h,at[2]],[0,1,0],[[0,w*.71,d*.71],[h,w*.71,d*.71]],col,null,4); /* cloth hanging from a point */
   const box=(x,y,zz,w,h,d,col)=>limb([x,y-h/2,zz],[0,1,0],[[0,w*.71,d*.71],[h,w*.71,d*.71]],col,null,4);
   const up=breath*.5;
 
@@ -90,8 +149,17 @@ function build(z,flex,breath,look,gear={}){
     const g=1+all*.38,hip=[x*4.7,49,0],knee=[x*6.2,27,1],foot=[x*7,4,-.5];
     limb(hip,add(knee,hip,-1),[[-3,4.6*g],[3,5*g],[12,4.3*g],[22.3,3.1*g]],L.trousers);
     limb(knee,add(foot,knee,-1),[[-1,3.1*g],[6,3.7*g],[12,3*g]],L.trousers);
-    limb(knee,add(foot,knee,-1),[[11,3.8*g],[14,3.6*g],[23.5,3]],gear.feet||L.boots);
-    box(x*7.2,2,2.2,5.6,4,10.5,gear.feet||L.boots);
+    /* the Odd Sock really is one sock */
+    const sock=gear.feet==='sock'&&x>0,shoe=SHOES[gear.feet]||{foot:L.boots,sole:dark(L.boots,.7),shin:L.boots},down=add(foot,knee,-1);
+    if(sock){
+      for(let i=0;i<5;i++)limb(knee,down,[[10+i*2.7,3.7*g-i*.12],[12.7+i*2.7,3.6*g-i*.12]],i%2?WHITE:[214,96,52]);
+      box(x*7.2,2,1.7,4.8,3.6,9,[214,96,52]);
+    }else{
+      if(shoe.shin)limb(knee,down,[[11,3.8*g],[14,3.6*g],[23.5,3]],shoe.shin);else limb(knee,down,[[12,3*g],[21,2.7*g]],L.trousers);
+      if(shoe.cuff)limb(knee,down,[[9.6,4.2*g],[12,4.1*g]],shoe.cuff);
+      if(shoe.knee)lump([knee[0],knee[1],knee[2]+2.2],[3.4*g,3.6,2.4*g],shoe.foot,null,6);
+      box(x*7.2,2.6,2.2,5.6,3.4,10.5,shoe.foot);box(x*7.2,.7,2.2,6,1.4,11.1,shoe.sole);
+    }
   }
   /* torso: [height, half width, front depth, back depth] */
   const lat=b*6.6,T=[
@@ -125,36 +193,94 @@ function build(z,flex,breath,look,gear={}){
     plate(x,[[.7,71],[6,75],[9+lat*.8,75],[8.4+lat*.75,69],[7.4+lat*.3,62],[4,56],[.7,58]],.2+b*2.2,-1,body,'back');
     plate(x,[[.5,85],[3.4+b,84.4],[8+b*2,80.5],[8.6+b*2.6,76],[4.5,72.5],[.5,68]],.4+b*2.9,-1,body,'back');
     /* stomach, once there is no shirt to hide it */
-    if(!shirt)for(const y of [54,59.2,64.4])plate(x,[[.3,y],[3.6,y+.3],[3.9,y+4.4],[.3,y+4.8]],.25+all*.6,1,L.skin,null);
+    if(!shirt||worn?.abs)for(const y of [54,59.2,64.4])plate(x,[[.3,y],[3.6,y+.3],[3.9,y+4.4],[.3,y+4.8]],.25+all*.6,1,shirt?dark(shirt,.94):L.skin,null);
   }
-  const belt=gear.waist||kit;
-  limb([0,48.2,0],[0,1,0],[[0,9.8+all*3.2,7.3+all*1.6],[4,9.4+all*2,7+all*.7]],belt,null,12);
-  box(0,50.2,7.1+all*1.3,4.4,4.6,1.4,dark(belt,1.35));
+  const hip=9.8+all*3.2,hipF=7.3+all*1.6,W=gear.waist;
+  const band=(y,h,col,k=1)=>limb([0,y,0],[0,1,0],[[0,hip*k,hipF*k],[h,(9.4+all*2)*k,(7+all*.7)*k]],col,null,12);
+  if(W==='string'){band(49.4,1.4,[206,186,138]);for(const x of [-1,1]){box(x*1.6,50.2,hipF+.3,2.4,1.8,1,[206,186,138]);drop([x*1,49.6,hipF+.5],x>0?7:5,.8,.8,[206,186,138])}}
+  else if(W==='belt'){band(47.6,5.6,INK,1.03);box(0,50.4,hipF+.3,4.8,4,1.4,STEEL)}
+  else if(W==='girdle'){band(47.2,6.6,LEATHER,1.05);for(const x of [-1,0,1])box(x*6,50.4,hipF*(x?.86:1.02)+.2,3.8,4.8,1.4,[176,116,62])}
+  else if(W==='sash'){band(48,4.6,[122,56,146],1.03);box(5,49.8,hipF*.9,3.4,3.6,2,[150,80,176]);drop([5.6,49,hipF*.9],17,3.4,1,[122,56,146]);drop([3.4,49,hipF],12,2.8,1,[150,80,176])}
+  else{band(48.2,4,kit);box(0,50.2,7.1+all*1.3,4.4,4.6,1.4,dark(kit,1.35))}
+
+  /* extras on the chest */
+  const front=(x,y,out=0)=>surface(x,y,1)+c*2.3+out;
+  if(gear.body==='tshirt'){box(0,73+up,front(0,73,.1+c*2),9,3,1.2,[186,62,50]);box(0,69.4+up,front(0,69,-.4+c*1.6),6,1.2,1.4,[70,96,150])}
+  if(gear.body==='hoodie'){limb([0,81+up,-2.6],[0,1,-.25],[[0,6+b*2,4],[3,6.8+b*2,4.6],[5.6,5.4+b,3.6]],dark(shirt,.85),null,10);box(0,59+up,surface(0,59,1)+.4,10,6,1.4,dark(shirt,.85));for(const x of [-1,1])drop([x*1.7,81+up,front(1.7,79,.2)],7,.7,.7,WHITE)}
+  if(gear.body==='tabard'){for(const side of [1,-1]){const at=[0,28,side*(5.4+all*1.4)],d=[0,21,side*(hipF+.4)-at[2]];limb(at,d,[[0,9.4,1.1],[21,8.6,1.1]],[58,82,140],null,4);limb(at,d,[[0,9.5,1.4],[2.4,9.5,1.4]],GOLD,null,4)}
+    for(let i=0;i<3;i++)box(0,77-i*3.6+up,front(0,76-i*3.6,.2+c*2),8,1.6,1.4,GOLD)}
+  if(gear.body==='cuirass')limb([0,81.6+up,-b*2.4],[0,1,0],[[0,8.4+b*2,5.6+b*3.4],[2.4,5.6+b*2.2,4.6+b*3]],GOLD,null,12);
+  if(gear.body==='aegis'){lump([0,75+up,front(0,75,.4)],[3.6,3.6,1.5],GOLD,null,8);lump([0,75+up,front(0,75,1.3)],[1.9,1.9,1.3],[120,220,214],null,6)}
+
+  /* a strap or strip of cloth through a list of points, one each side */
+  const strap=(path,r,col)=>{for(const x of [-1,1]){const P=path(x);for(let i=0;i<P.length-1;i++){const A=[P[i][0],P[i][1]+up,P[i][2]],d=add(P[i+1],P[i],-1);limb(A,d,[[-.3,r,.8],[Math.hypot(...d)+.3,r,.8]],col,null,4)}}};
+  /* on his back */
+  const behind=6+b*6.4,shoulderW=10+s*3+b*3;
+  /* rows from the collar down; the last strip is the trim */
+  const cape=(len,wide,col,edge,fur)=>{const R=[84,80,72,60,46,86-len,83-len].map((y,i)=>Array.from({length:9},(_,j)=>{const q=(j/8-.5)*2.7,t=i/6,w=mix(shoulderW*.86,shoulderW*wide,t);
+      return[Math.sin(q)*w,y+up*(1-t),-(i?.45+.55*Math.cos(q):.3+.4*Math.cos(q))*(behind+2.4+i*.6)+(j%2?.8:-.4)*Math.min(1,i/2)+breath*.15*i]}));
+    for(let i=0;i<6;i++)for(let j=0;j<8;j++){const k=i===5?edge:j%2?dark(col,.9):col;face(R[i][j],R[i][j+1],R[i+1][j+1],k,null);face(R[i][j],R[i+1][j+1],R[i+1][j],k,null)}
+    if(!fur)strap(x=>[[x*shoulderW*.7,83.6,-3],[x*shoulderW*.6,83.4,2],[x*3.4,80,front(3.4,79,.6)]],1.3,edge);lump([0,(fur?80.6:79.6)+up,fur?behind*.97+.2:front(0,79,1)],[2,2,1.2],edge,null,6)};
+  if(gear.back==='cloak')cape(62,1.25,[54,92,66],[176,150,86]);
+  if(gear.back==='mantle'){cape(70,1.5,[140,34,40],GOLD,true);limb([0,79.5+up,-.6],[0,1,0],[[0,shoulderW+.6,behind+.8],[3,shoulderW*.9,behind*.92],[5.4,5+b*2.4,5+b*1.6]],(i,j)=>j%2?[222,212,190]:[186,172,146],null,14)}
+  if(gear.back==='bag'){const z=-7.6-b*5.4;box(0,68+up,z,14,16,4.4,[74,142,84]);box(0,69+up,z-2.2,7,5,.8,WHITE);strap(x=>[[x*4.6,75,z+1.2],[x*5,82.5,-5.6-b*5.4],[x*5.4,85.6,-3],[x*5.6,84.4,3],[x*6,76,front(6,76,2)],[x*8,66,front(7.4,66,1.2)],[x*(9.4+b*2.6),63,0],[x*6.4,62,z+2]],1.1,[60,116,70])}
+  if(gear.back==='towel'){limb([0,83+up,-.8],[0,1,0],[[0,7.4+b*2.2,5+b*1.6],[3,5+b*2,4.4+b]],WHITE,null,10);strap(x=>[[x*5.2,85,-1],[x*5.6,83,3],[x*5.6,78,front(5.6,78,1.4+c*2.4)],[x*5.6,72,front(5.6,73,1.4+c*2.4)],[x*5.6,x>0?63:66,front(5.6,70,.8+c*2.4)]],2.4,WHITE);strap(x=>[[x*5.6,x>0?64.6:67.6,front(5.6,70,1.2+c*2.4)],[x*5.6,x>0?63.4:66.4,front(5.6,70,1.2+c*2.4)]],2.5,[84,130,176])}
 
   /* arms: swing between hanging and a double-biceps pose */
+  const held=(h,x,col)=>{
+    const H=gear.held,bell=(len,R,plates,bar,trim)=>{const D=norm([-.55*(1-flex*.6),0,1]);limb(add(h,D,-len),D,[[0,.9],[len*2,.9]],bar,null,6);
+      for(const e of [-1,1])plates.forEach((k,i)=>{limb(add(h,D,e*(len-1.4-i*2.6)-1.1),D,[[0,R*k],[2.2,R*k]],i%2?dark(trim,.8):trim,null,8)})};
+    if(H==='clips'){for(const e of [-1,1])box(h[0]+e*1.7,h[1]-1,h[2]+3.6,1.2,5,2,STEEL);box(h[0],h[1]+1.6,h[2]+3.8,4.6,1.3,2.2,[190,50,40]);return}
+    if(x<0||!H)return; /* everything else goes in one hand */
+    const cup=(h2,r1,r2,col,lid)=>{limb([h[0],h[1]-4,h[2]+2.6],[0,1,0],[[0,r1],[h2,r2]],col,null,8);limb([h[0],h[1]-4+h2,h[2]+2.6],[0,1,0],[[0,r2*1.08],[1.8,r2*1.05]],lid,null,8);limb([h[0],h[1]-2.2+h2,h[2]+2.6],[0,1,0],[[0,.9],[1.6,.8]],lid,null,6);box(h[0],h[1],h[2]+4.9,5.2,2.8,1.6,col)};
+    if(H==='bottle')cup(9,2.3,2.1,[92,164,204],[46,84,150]);
+    if(H==='shaker')cup(8.4,2.3,3.1,[196,196,190],INK);
+    if(H==='drowned')bell(8,4.6,[.8,1],[150,150,140],[66,140,122]);
+    if(H==='hum')bell(15,5.4,[.62,.85,1],[220,214,190],GOLD);
+  };
   for(const x of [-1,1]){
     const sx=12.1+s*3.3+b*2.2,at=[x*sx,79.3+up+flex*1.6,-.4];
     const ud=norm([x*mix(.2+b*.17+a*.04,1,flex),mix(-1,.16,flex),mix(-.04,.05,flex)]);
     const fd=norm([x*mix(.1+b*.04,-.3,flex),mix(-1,1,flex),mix(.3,.18,flex)]);
     const elbow=add(at,ud,17);
     const r=2.5+a*.5,peak=2.9+a*3.1+flex*a*1.1;
-    limb(at,ud,[[-1,r+s*1.2],[5,mix(r,peak,.75)],[9.5,peak,peak*1.06],[14,mix(2.5,3.3,a)],[17.6,2.2+a*.8]],L.skin,'arms',8);
-    limb(elbow,fd,[[-1.4,2.1+a*.9],[4,2.7+a*2],[9,2.2+a*1.1],[14.5,1.8+a*.4]],L.skin,'arms',8);
-    limb(elbow,fd,[[8.6,2.7+a*1.25],[14,2.2+a*.65]],gear.hands||kit,null,8);
-    const hand=add(elbow,fd,16.6);lump(hand,[2.7+a*.5,3,3+a*.5],L.skin,null,6);
-    lump(add(at,ud,1.2),[3.6+s*3.4,4.1+s*2.9,3.8+s*2.9],shirt&&s<.35?shirt:L.skin,'shoulders',9);
+    limb(at,ud,[[-1,r+s*1.2],[5,mix(r,peak,.75)],[9.5,peak,peak*1.06],[14,mix(2.5,3.3,a)],[17.6,2.2+a*.8]],worn?.arm||L.skin,'arms',8);
+    limb(elbow,fd,[[-1.4,2.1+a*.9],[4,2.7+a*2],[9,2.2+a*1.1],[14.5,1.8+a*.4]],worn?.arm||L.skin,'arms',8);
+    const gl=GLOVES[gear.hands],size=gl?.size||1,big=gl?.flare?1.25:1.04;
+    if(gl?.cuff||!worn?.arm)limb(elbow,fd,[[8.6,(2.7+a*1.25)*(gl?.cuff?big:1)],[14,(2.2+a*.65)*(gl?.cuff?1.06:1)]],gl?.cuff||kit,null,8);
+    if(gl?.trim)limb(elbow,fd,[[7.6,(2.8+a*1.3)*big],[9,(2.8+a*1.3)*big]],gl.trim,null,8);
+    const hand=add(elbow,fd,16.6);lump(hand,[(2.7+a*.5)*size,3*size,(3+a*.5)*size],gl?(x>0?gl.r:gl.l):L.skin,null,6);
+    held(hand,x,gl?(x>0?gl.r:gl.l):L.skin);
+    lump(add(at,ud,1.2),[3.6+s*3.4,4.1+s*2.9,3.8+s*2.9],worn?worn.sleeve:shirt&&s<.35?shirt:L.skin,'shoulders',9);
   }
   /* head */
   const hy=86+up;
   const H=[[0,2.6,2.6],[1,3.6,4],[4,4.5,4.9],[8,4.9,5.1],[11.4,4.4,4.7],[13,2.6,2.9]];
-  limb([0,hy,.6],[0,1,0],H.map(([t,u,v])=>[t,u,v]),L.skin,null,10);
-  const cap=[[6.6,5.2,3.6,-1.9],[9,5.5,5,-1],[11.8,5.2,5.9,0],[14,3,3.6,0]].map(([t,u,v,o])=>Array.from({length:10},(_,j)=>{const q=(j+.5)/10*2*Math.PI;return[Math.cos(q)*u,hy+t,.6+o+Math.sin(q)*v]}));
-  skin(cap,L.hair);
-  limb([0,hy+2.6,-2.2],[0,1,0],[[0,3.6,2.6],[5,4.9,3.5]],L.hair,null,8);
-  if(gear.head)limb([0,hy+8.7,0],[0,1,0],[[0,5.9,6.3],[1.9,5.8,6.2]],gear.head,null,10);
+  const jaw=beard==='stubble'?L.skin.map((v,i)=>mix(v,L.hair[i],.38)):beard==='beard'?L.hair:L.skin;
+  limb([0,hy,.6],[0,1,0],H,(i,j)=>i<2&&Math.sin((j+1)/10*2*Math.PI)>-.2?jaw:L.skin,null,10);
+  if(beard==='beard')lump([0,hy+.6,3.2],[3.6,2.7,2.9],L.hair,null,8);
+  if(beard==='beard'||beard==='tache')box(0,hy+3.8,5.7,4.2,1.1,1,dark(L.hair,1.1));
+  const G=gear.head,cap=(k,col)=>skin([[6.6,5.2,3.6,-1.9],[9,5.5,5,-1],[11.8,5.2,5.9,0],[14,3,3.6,0]].map(([t,u,v,o])=>Array.from({length:10},(_,j)=>{const q=(j+.5)/10*2*Math.PI;return[Math.cos(q)*u*k,hy+mix(11,t,k>1?k:k*k),.6+o+Math.sin(q)*v*k]})),col);
+  const nape=(k,col,down=0)=>limb([0,hy+2.6-down,-2.2],[0,1,0],[[0,3.6*k,2.6*k],[5+down,4.9*k,3.5*k]],col,null,8);
+  if(style==='buzz'){const h=L.hair.map((v,i)=>mix(v,L.skin[i],.35));cap(.97,h);nape(.96,h)}
+  else if(style!=='bald'){
+    const tight=['sweatband','headphones','crown'].includes(G);if(style==='curly'&&G!=='helm'){if(tight)cap(1,L.hair);for(const [x,y,q,r] of tight?[[0,13.4,.2,4.2],[-4.4,5.4,-3,2.8],[4.4,5.4,-3,2.8],[0,5.4,-3.6,3.8]]:[[0,12.4,.4,4.6],[-3.6,11.4,1.6,3.5],[3.6,11.4,1.6,3.5],[-4.6,8.8,-1.6,3.5],[4.6,8.8,-1.6,3.5],[0,9,-3.8,4.6],[0,5.4,-3.6,3.8]])lump([x,hy+y,q],[r,r*.8,r],L.hair,null,7)}
+    else cap(1,L.hair);
+    nape(1,L.hair);
+    if(style==='long'){limb([0,hy-5,-3.4],[0,1,0],[[0,3.8,1.6],[4,5,2.4],[12,5.3,3.2]],L.hair,null,8);for(const x of [-1,1])drop([x*4.9,hy+9.6,.2],10,1.6,3.4,L.hair)}
+    if(style==='bun'&&G!=='helm'&&G!=='crown')lump([0,hy+13.2,-3.4],[2.7,2.5,2.7],L.hair,null,7);
+  }
+  const hug=style==='bald'?.88:1,ring=(y,h,col,k=1)=>{k*=hug;return limb([0,hy+y,.1],[0,1,0],[[0,5.8*k,6.3*k],[h,5.7*k,6.2*k]],col,null,10)};
+  if(G==='bobble'){const hy=86+up+(style==='curly'?1.2:0);lump([0,hy+14.6,-.6],[1.9,1.5,1.9],[226,92,140],null,7);if(style!=='bald'&&style!=='buzz')lump([0,hy+16,-.8],[1.5,1.3,1.5],L.hair,null,6)}
+  if(G==='sweatband'){ring(8.8,2.4,[196,48,40]);ring(9.7,.7,WHITE,1.03)}
+  if(G==='headphones'){for(let i=0;i<8;i++){const p=q=>[Math.cos(q)*6.4,hy+7+Math.sin(q)*(style==='bald'?7:8.3),.2],A=p(i/8*Math.PI),B=p((i+1)/8*Math.PI),d=add(B,A,-1);limb(A,d,[[-.2,1,1.2],[Math.hypot(...d)+.2,1,1.2]],INK,null,4)}
+    for(const x of [-1,1]){limb([x*5,hy+6.6,.4],[x,0,0],[[0,3],[2,2.8]],INK,null,8);limb([x*7,hy+6.6,.4],[x,0,0],[[0,1.9],[.7,1.7]],[196,48,40],null,8)}}
+  if(G==='helm'){limb([0,hy+8.6,.1],[0,1,0],[[0,6.2,6.6],[3.4,5.9,6.3],[6,3.6,4],[7.2,.8,.9]],STEEL,null,10);ring(8.4,1.6,GOLD,1.1);
+    for(const x of [-1,1])box(x*5.6,hy+5.4,.4,1.4,7,5.4,dark(STEEL,.86));limb([0,hy+2.4,-3.4],[0,1,0],[[0,5.2,3.2],[6.6,6,3.8]],dark(STEEL,.86),null,8);box(0,hy+7,6.8,1.3,4,.9,STEEL)}
+  if(G==='crown'){ring(9.8,2.6,GOLD,1.03);for(let i=0;i<8;i++){const q=(i+.5)/8*2*Math.PI,x=Math.cos(q)*5.6,v=Math.sin(q)*6.1;limb([x,hy+12,v],[0,1,0],[[0,1.3],[3.1,.35]],GOLD,null,4);if(v>4)lump([x*1.05,hy+11.1,v*1.08],[.9,.9,.7],[190,40,60],null,5)}}
   for(const x of [-1,1]){
-    box(x*1.9,hy+6.6,5.5,1.7,1.1,.6,[240,234,220]);box(x*1.8,hy+6.6,5.8,.8,1.1,.6,[40,34,30]);
-    box(x*1.9,hy+8.1,5.6,2.3,.7,.7,L.hair);box(x*4.9,hy+5.8,.8,.9,2.4,1.6,L.skin);
+    box(x*1.9,hy+6.6,5.05,1.7,1.1,.6,[240,234,220]);box(x*1.8,hy+6.6,5.35,.8,1.1,.6,[40,34,30]);
+    box(x*1.9,hy+8.1,5.15,2.3,.7,.7,L.hair);box(x*4.9,hy+5.8,.8,.9,2.4,1.6,L.skin);
   }
   box(0,hy+5.2,5.9,1.1,2.2,1.6,dark(L.skin,1.04));box(0,hy+2.7,5.1,2.8,.6,.7,dark(L.skin,.62));
   return tris;
@@ -162,10 +288,27 @@ function build(z,flex,breath,look,gear={}){
 
 /* ---------- drawing: turn every triangle, then keep the nearest one at each pixel ---------- */
 const LIGHT=norm([-.6,.8,.62]),PITCH=.14;
-function draw(ctx,W,H,tris,angle,glow){
+/* The rarest finds twinkle: purple for epic, gold for legendary */
+const SHINE={cuirass:1,heron:1,mantle:1,drowned:1,greaves:1,sash:1,crown:2,aegis:2,hum:2};
+function twinkle(px,W,H,gear,now){
+  const kit=Object.values(gear||{}).map(id=>SHINE[id]||0).filter(Boolean);if(!kit.length)return;
+  const rnd=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)},k=H/112;
+  const dot=(x,y,c,a)=>{if(x<0||y<0||x>=W||y>=H)return;const i=(y*W+x)*4;px[i]=c[0];px[i+1]=c[1];px[i+2]=c[2];px[i+3]=Math.max(px[i+3],a)};
+  for(let i=0;i<Math.min(6,kit.length+2);i++){
+    const t=now/1500+i*.37,life=t%1,seed=Math.floor(t)*7+i*31,c=kit[i%kit.length]===2?[255,226,120]:[206,164,255];
+    const x=Math.round(W/2+(rnd(seed)-.5)*56*k),y=Math.round(H-6.5*k-(12+rnd(seed+.5)*78)*k),r=life<.2||life>.8?0:life<.35||life>.65?1:2;
+    if(life>.9)continue;
+    dot(x,y,[255,255,240],255);for(let q=1;q<=r;q++)for(const [a,b] of [[q,0],[-q,0],[0,q],[0,-q]])dot(x+a,y+b,c,255);
+  }
+}
+function draw(ctx,W,H,tris,angle,glow,gear,now,fit){
   const img=ctx.createImageData(W,H),px=img.data,deep=new Float32Array(W*H).fill(-1e9);
-  const k=H/110,cx=W/2,cy=H-6.5*k,ca=Math.cos(angle),sa=Math.sin(angle),cp=Math.cos(PITCH),sp=Math.sin(PITCH);
+  let k=H/112,cx=W/2,cy=H-6.5*k;const ca=Math.cos(angle),sa=Math.sin(angle),cp=Math.cos(PITCH),sp=Math.sin(PITCH);
   const view=p=>{const x=p[0]*ca+p[2]*sa,z=p[2]*ca-p[0]*sa;return[x,p[1]*cp-z*sp,z*cp+p[1]*sp]};
+  if(fit){ /* fill the picture with whatever was passed in */
+    const P=tris.flatMap(t=>t.p.map(view)),x=P.map(p=>p[0]),y=P.map(p=>p[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y);
+    k=Math.min((W-4)/(x1-x0),(H-4)/(y1-y0));cx=W/2-(x0+x1)/2*k;cy=H/2+(y0+y1)/2*k;
+  }
   for(const t of tris){
     const [a,b,c]=t.p.map(view);
     let n=norm(cross(add(b,a,-1),add(c,a,-1)));if(n[2]<0)n=n.map(v=>-v);
@@ -186,18 +329,34 @@ function draw(ctx,W,H,tris,angle,glow){
   const solid=i=>deep[i]>-1e8;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(solid(i))continue;
     if((x&&solid(i-1))||(x<W-1&&solid(i+1))||(y&&solid(i-W))||(y<H-1&&solid(i+W))){px[i*4]=26;px[i*4+1]=18;px[i*4+2]=12;px[i*4+3]=255}
-    else if((x+y)%2&&((x-cx)/(23*k))**2+((y-cy+.5*k)/(5*k))**2<1)px[i*4+3]=130;
+    else if(!fit&&(x+y)%2&&((x-cx)/(23*k))**2+((y-cy+.5*k)/(5*k))**2<1)px[i*4+3]=130;
   }
+  twinkle(px,W,H,gear,now);
   ctx.putImageData(img,0,0);
+}
+
+/* A small picture of one piece of loot by itself: draw him with and without it, and keep only what changed. */
+const icons={};
+function icon(l,px=36){
+  if(!canWear(l))return'';
+  return icons[l.id+px]||=(()=>{
+    const z={shoulders:.5,chest:.5,back:.5,arms:.5},key=t=>t.p.flat().map(v=>v.toFixed(2)).join()+t.col.map(Math.round);
+    const bare=new Set(build(z,0,0,{},{}).map(key)),side=l.slot==='hands'||l.slot==='held'; /* one hand is enough */
+    const tris=build(z,0,0,{},{[l.slot]:l.id}).filter(t=>!bare.has(key(t))&&(!side||t.p[0][0]>0));
+    const cv=document.createElement('canvas');cv.width=cv.height=px;
+    draw(cv.getContext('2d'),px,px,tris,({back:155,held:62,feet:35}[l.slot]??20)*Math.PI/180,null,null,0,true);
+    return cv.toDataURL();
+  })();
 }
 
 /* ---------- putting him on the page ---------- */
 let kept=0; /* remembers which way you turned him when the screen is redrawn */
 /* If drawing ever fails he just goes missing; logging a workout must never break because of him. */
 function mount(el,opt={}){
-  try{return start(el,opt)}catch(e){try{el.replaceChildren()}catch{} return{canvas:null,flex(){},update(){},destroy(){}}}
+  try{return start(el,opt)}catch(e){try{el.replaceChildren()}catch{} return{canvas:null,dress(){},flex(){},update(){},destroy(){}}}
 }
 function start(el,opt){
+  let look=opt.look,gear=opt.gear;
   const cv=document.createElement('canvas'),ctx=cv.getContext('2d'),h=opt.height||280,w=h*.75;
   const dpr=Math.max(1,devicePixelRatio||1),dot=Math.max(1,Math.round(dpr*1.35)); /* chunky, but always whole screen pixels */
   cv.width=Math.round(w*dpr/dot);cv.height=Math.round(h*dpr/dot);
@@ -217,7 +376,7 @@ function start(el,opt){
       if(t===1)from=glow=null;
     }
     const f=flex*flex*(3-2*flex);
-    draw(ctx,cv.width,cv.height,build(z,f,calm?0:Math.sin(now/900),opt.look,opt.gear),angle,glow);
+    draw(ctx,cv.width,cv.height,build(z,f,calm?0:Math.sin(now/900),look,gear),angle,glow,gear,calm?450:now);
   }
   function loop(now){
     if(dead)return;
@@ -246,8 +405,8 @@ function start(el,opt){
     if(v&&!raf&&!calm&&!dead)raf=requestAnimationFrame(loop)}):null;
   label(opt.growth);el.replaceChildren(cv);eye?.observe(cv);
   paint(t0);if(calm)from=null;else raf=requestAnimationFrame(loop);
-  return {canvas:cv,flex:doFlex,destroy,update(g){from=calm?null:to;to=sizes(g);t0=performance.now();label(g);wakeUp()}};
+  return {canvas:cv,dress(d){if(d.look)look=d.look;if(d.gear)gear=d.gear;wakeUp()},flex:doFlex,destroy,update(g){from=calm?null:to;to=sizes(g);t0=performance.now();label(g);wakeUp()}};
 }
-return {growth,changes,mount,PARTS,NAMES};
+return {growth,changes,mount,outfit,clean,canWear,icon,LOOKS,SLOTS,PARTS,NAMES};
 })();
 if(typeof module!=='undefined')module.exports=Hero;
