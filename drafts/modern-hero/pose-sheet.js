@@ -1,0 +1,3 @@
+/* Contact sheet of every pose: rows are sizes 0, 0.4, 0.8 and 1, built as a0 a4 a8 a10; columns are standing, flexing and cheering from several sides */
+document.body.style.cssText='margin:0;background:radial-gradient(#6b95ea,#1c4db4);display:grid;grid-template-columns:repeat(8,240px)';
+for(const n of['a0','a4','a8','a10'])for(const o of[{yaw:15},{yaw:-75},{yaw:195},{flex:1,yaw:8},{flex:1,yaw:-50},{flex:1,yaw:188},{cheer:1,yaw:15},{cheer:1,yaw:195}]){const c=await render(n,480,760,{calm:1,span:138,cy:64,...o}),i=new Image();i.src=c.toDataURL();await i.decode();c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();i.style.width='240px';document.body.append(i)}
