@@ -40,10 +40,11 @@ const tiles=a=>`<div class="card paper tiles">${a.map(([n,t])=>`<div><b class="n
 const card=(title,body)=>`<div class="card paper stack"><h2>${title}</h2>${body}</div>`;
 const note=t=>`<p class="small muted">${t}</p>`;
 
-/* A line you can tap or drag. o: pts [{day, v, main, sub, star, dot}], color, label, spread (least height, as a share of the top value) */
+/* A line you can tap or drag. o: pts [{day, v, main, sub, star, dot}], color, label, spread (least height, as a share of the top value),
+   latest: with too many points to draw, keep each week's last instead of its best */
 function line(o){
   let pts=o.pts;const weekly=pts.length>80;
-  if(weekly){const m=new Map();for(const p of pts){const k=Q.weekOf(p.day),x=m.get(k);if(!x||p.v>=x.v)m.set(k,{...p,star:p.star||!!x?.star});else if(p.star)x.star=true}pts=[...m.values()]}
+  if(weekly){const m=new Map();for(const p of pts){const k=Q.weekOf(p.day),x=m.get(k);if(!x||o.latest||p.v>=x.v)m.set(k,{...p,star:p.star||!!x?.star});else if(p.star)x.star=true}pts=[...m.values()]}
   const W=width(),H=230,T=26,B=26,c=o.color,vs=[...pts.map(p=>p.v),...pts.map(p=>p.dot).filter(v=>v!=null)],hi=Math.max(...vs),lo=Math.min(...vs);
   /* a narrow spread is not blown up to fill the page */
   const pad=Math.max(0,Math.max(hi*(o.spread??.1),.5)-(hi-lo))/2,tk=ticks(Math.max(0,lo-pad),hi+pad),y0=tk[0],y1=tk[tk.length-1];
@@ -63,7 +64,7 @@ function line(o){
   s+=`<circle class="cdot" cx="${f1(at[last][0])}" cy="${f1(at[last][1])}" r="6.5" fill="${c}" stroke="${INK}" stroke-width="2"/>`;
   s+=d1>d0?text(at[0][0]-4,H-6,short(d0))+text(W-R+8,H-6,short(d1),'text-anchor="end"'):text(at[0][0],H-6,short(d0),'text-anchor="middle"');
   live.push({pts,at,W,i:last});
-  return `<div class="read" id="cread${n}">${readout(pts[last])}</div>${s}</svg>${weekly?note('Showing the best of each week.'):''}`;
+  return `<div class="read" id="cread${n}">${readout(pts[last])}</div>${s}</svg>${weekly?note(`Showing the ${o.latest?'last entry':'best'} of each week.`):''}`;
 }
 const say=p=>`${short(p.day)}: ${p.main}${p.star?', personal best':''}`;
 const readout=p=>`<b class="num">${esc(p.main)}</b><span class="small muted">${wday(p.day)}${p.star?', personal best':''}${p.sub?'. '+esc(p.sub):''}</span>`;
@@ -111,8 +112,8 @@ function strength(c,all,now){
   const up=n('up','reps'),flat=n('steady','swap'),down=n('down','fewer'),pb=all.reduce((k,x)=>k+inRange(x,now).filter(s=>s.star).length,0);
   if(up+flat+down)h+=tiles([[up,'going up'],[flat,'steady'],[down,'dipping'],[pb,pb===1?'personal best':'personal bests']]);
   else h+=`<p class="card paper">${all.every(x=>x.sessions.length<2)?"First entries are in. One dot is not a trend, but it's a very good dot.":'Trends appear once an exercise has 6 sessions over two weeks.'}</p>`;
-  const idx=MUSCLES.map(m=>[m,Q.muscleIndex(all,m,from,now)]).filter(x=>x[1]);
-  if(idx.length)h+=card('Strength by muscle',idx.map(([m,p])=>`<div class="irow">${c.icon(m)}<span>${NAMES[m]}</span>${spark(p.map(x=>x.v),COLORS[m],120,36,0)}<b class="num">${signed(p[p.length-1].v)}</b></div>`).join('')+note(`Average change across each muscle's exercises since ${short(Math.min(...idx.map(x=>x[1][0].day)))}. The pale line is where you started.`)+table(['Week of',...idx.map(x=>NAMES[x[0]])],[...new Set(idx.flatMap(x=>x[1].map(p=>p.day)))].sort((a,b)=>b-a).map(d=>[short(d),...idx.map(x=>{const p=x[1].find(p=>p.day===d);return p?signed(p.v):''})])));
+  const idx=MUSCLES.map(m=>[m,Q.muscleIndex(all,m,from,now)]).filter(x=>x[1]).map(([m,x])=>[m,x.pts,x.last]);
+  if(idx.length)h+=card('Strength by muscle',idx.map(([m,p,seen])=>`<div class="irow">${c.icon(m)}<span>${NAMES[m]}</span>${spark(p.map(x=>x.v),COLORS[m],120,36,0)}<b class="num">${signed(p[p.length-1].v)}</b>${today-seen>28?`<span class="small muted since">Last trained ${short(seen)}</span>`:''}</div>`).join('')+note(`Average change across each muscle's exercises since ${short(Math.min(...idx.map(x=>x[1][0].day)))}. The pale line is where you started. Exercises count once they have 6 sessions here, and reps past 12 don't.`)+table(['Week of',...idx.map(x=>NAMES[x[0]])],[...new Set(idx.flatMap(x=>x[1].map(p=>p.day)))].sort((a,b)=>b-a).map(d=>[short(d),...idx.map(x=>{const p=x[1].find(p=>p.day===d);return p?signed(p.v):''})])));
   const row=x=>{
     const ss=inRange(x,now),good=ss.filter(s=>!s.odd),last=good[good.length-1]||ss[ss.length-1];
     return `<button class="xrow" data-a="charts.open" data-v="${esc(x.key)}">${c.icon(x.muscle)}<span class="grow"><b>${named(x)}</b><span class="small muted">${last?setText(last.best,x.load):'Last '+short(x.sessions[x.sessions.length-1].day)}</span></span>${spark(plotted(ss).slice(-12).map(s=>s.best.s),COLORS[x.muscle])}<span class="num chg">${t.get(x).short}</span></button>`};
@@ -153,7 +154,7 @@ function muscles(c,all,now){
   const last=m=>{const d=all.filter(x=>x.muscle===m).map(x=>x.sessions[x.sessions.length-1].day);return d.length?Math.max(...d):null};
   h+=card('Last trained',MUSCLES.map(m=>`<div class="kv">${c.icon(m,'s')}<span>${NAMES[m]}</span><b class="num">${last(m)==null?'Not yet':ago(last(m),today)}</b></div>`).join(''));
   if(list.length>2){
-    const monthly=list.length>27,cs=m=>monthly?Q.byMonth(list,today,(w,d)=>d===Q.monday(w.no)?w.sets[m]||0:0).map((x,i,a)=>({v:x.v,label:monthOf(x.day),now:i===a.length-1})):list.map(w=>({v:w.sets[m]||0,label:short(Q.monday(w.no)),now:w.now}));
+    const monthly=list.length>27,memo={},cs=m=>memo[m]||=monthly?Q.byMonth(list,today,(w,d)=>w.split.get(d)?.[m]||0).map((x,i,a)=>({v:x.v,label:monthOf(x.day),now:i===a.length-1})):list.map(w=>({v:w.sets[m]||0,label:short(Q.monday(w.no)),now:w.now}));
     const max=Math.max(...rows.flatMap(m=>cs(m).map(x=>x.v)));
     h+=card(monthly?'Sets a week, by month':'Sets, week by week',rows.map(m=>`<div class="mini-h">${c.icon(m,'s')}<h3>${NAMES[m]}</h3></div>${columns(cs(m).map((x,i,a)=>i===a.length-1?{...x,label:monthly?x.label:'This week'}:x),{color:COLORS[m],h:110,min:max,label:`${NAMES[m]} sets over time. The table below has every number.`})}`).join('')+note(`All four share one scale. The hollow column is ${monthly?'this month':'this week'} so far.`)+table([monthly?'Month':'Week of',...rows.map(m=>NAMES[m])],cs(rows[0]).map((x,i)=>[x.label,...rows.map(m=>monthly?cs(m)[i].v.toFixed(1):cs(m)[i].v)]).reverse()));
   }
@@ -166,7 +167,7 @@ function muscles(c,all,now){
 function grid(list,today){
   const ws=list.slice(-53),W=width(),L=24,n=Math.max(ws.length,8),cell=Math.min(26,(W-L)/n),H=20+7*cell,usual=Q.median(ws.flatMap(w=>[...w.days.values()])),tone=k=>k>usual*1.25?'#4B3617':k<usual*.75?'#A5854D':'#7D6033';
   let s=`<svg class="chart" viewBox="0 0 ${W} ${f1(H)}" role="img" aria-label="Calendar of the days you trained">`;
-  ['M','','W','','F','','S'].forEach((d,i)=>{if(d)s+=text(0,20+(i+.5)*cell+5,d)});
+  (cell<14?['M','','','','F','','']:['M','','W','','F','','S']).forEach((d,i)=>{if(d)s+=text(0,20+(i+.5)*cell+5,d)});
   let was='',edge=-99;ws.forEach((w,i)=>{
     const m=new Date((Q.monday(w.no)+6)*DAY).toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'}),x=L+i*cell;
     if(m!==was){if(x-edge>34&&x<W-24){s+=text(x,14,m);edge=x}was=m}
@@ -210,10 +211,10 @@ function body(c,now){
   FIELDS.forEach(([k,name,u],i)=>{
     const pts=Q.bodyLine(st,i,from);if(!pts.length)return;any=true;
     const a=pts[0],b=pts[pts.length-1],v=p=>i?p.v:p.avg,diff=+(v(b)-v(a)).toFixed(1);
-    h+=card(name,line({pts:pts.map(p=>({day:p.day,v:v(p),dot:i?null:p.v,main:kg(p.v)+' '+u,sub:i?'':'7-day average '+p.avg.toFixed(1)})),color:SOFT,label:name,spread:.06,gap:i?120:21})+
+    h+=card(name,line({pts:pts.map(p=>({day:p.day,v:v(p),dot:i?null:p.v,main:kg(p.v)+' '+u,sub:i?'':'7-day average '+p.avg.toFixed(1)})),color:SOFT,label:name,spread:.06,latest:true,gap:i?120:21})+
       (pts.length>1&&b.day-a.day>=14?`<p>${diff?`${diff>0?'+':'−'}${Math.abs(diff)} ${u} since ${short(a.day)}.`:`No change since ${short(a.day)}.`}</p>`:'')+(i?'':note('Dots are what you typed. The line is the average of the last 7 days, because weight jumps about with food and water.')));
   });
-  if(!any)return h+`<p class="card paper">No entries in this range.</p>`;
+  if(!any)h+=`<p class="card paper">No entries in this range. They are all listed below.</p>`;
   const list=[...rows].reverse();
   return h+`<div class="card paper"><h2>Entries</h2>${note('Tap one to change or delete it.')}${list.slice(0,S.more).map(r=>`<button class="xrow" data-a="charts.log" data-v="${r[0]}"><span class="grow"><b>${wday(r[0])}</b><span class="small muted">${FIELDS.map((f,i)=>r[i+1]?`${f[1]} ${kg(r[i+1])} ${f[2]}`:'').filter(Boolean).join(', ')}</span></span><span aria-hidden="true">›</span></button>`).join('')}${list.length>S.more?'<button class="btn" data-a="charts.more">Show more</button>':''}</div>`;
 }
@@ -232,16 +233,19 @@ function bodySheet(c,day){
       v.push(n);
     }
     if(!v.some(Boolean))return err('Fill in at least one box.');
-    /* adding to a day that already has an entry fills in the gaps and never wipes a box left empty */
-    if(!old){const had=(c.store.rows||[]).find(r=>r[0]===d);if(had)v.forEach((n,i)=>{if(!n)v[i]=had[i+1]||0})}
-    if(keep(c,d,v,'Saved.'))c.closeSheet();else err("Couldn't save. Your phone's storage may be full.");
+    const bad=keep(c,d,v,'Saved.');if(bad)err(bad);else c.closeSheet();
   });
+  /* another day brings up that day's own numbers, so nothing from today can land on it. Boxes you typed in are kept. */
+  const pick=doc.getElementById('b-day'),box=k=>doc.getElementById('b-'+k);
+  FIELDS.forEach(([k])=>box(k).addEventListener('change',()=>box(k).typed=true));
+  pick?.addEventListener('change',()=>{const r=(c.store.rows||[]).find(r=>r[0]===unIso(pick.value))||[];FIELDS.forEach(([k],i)=>{if(!box(k).typed)box(k).value=shown(r[i+1])})});
 }
+/* Returns what went wrong, or nothing */
 function keep(c,day,v,msg){
-  const next=Q.putBody(c.store,day,v),was=c.store;
-  if(!next)return false;
-  if(!c.save(next)){c.save(was);return false}
-  c.render();c.toast(msg);return true;
+  const was=c.store,next=Q.putBody(was,day,v);
+  if(!next)return 'The body log is full. Delete some old entries first.';
+  if(!c.save(next)){c.save(was);return "Couldn't save. Your phone's storage may be full."}
+  c.render();c.toast(msg);
 }
 
 /* ---------- plugging in ---------- */

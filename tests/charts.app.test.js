@@ -40,7 +40,11 @@ async function run(b,W,H){
   await p.fill('#b-weight','795');await p.locator('[data-m=save]').click();say('a slip in body weight is refused',(await p.textContent('#b-err')).includes('between'));
   await p.fill('#b-weight','79,5');await p.fill('#b-waist','82');await p.waitForTimeout(100);await shot('body-form');await p.locator('[data-m=save]').click();
   const kept=async()=>JSON.parse(await raw()).extra.charts?.rows||[];say('entry saved',JSON.stringify((await kept())[0].slice(1))==='[79.5,0,0,82]'&&await p.locator('.sheet').count()===0);
-  await a('log').click();await p.waitForTimeout(500);await p.fill('#b-weight','');await p.fill('#b-arm','38');await p.locator('[data-m=save]').click();say('a second entry that day fills the gaps',JSON.stringify((await kept())[0].slice(1))==='[79.5,0,0,82,38]');
+  await a('log').click();await p.waitForTimeout(500);await p.fill('#b-arm','38');await p.locator('[data-m=save]').click();say('a second entry that day fills the gaps',JSON.stringify((await kept())[0].slice(1))==='[79.5,0,0,82,38]');
+  const day=n=>p.evaluate(n=>new Date((PQStats.dayOf(Date.now())-n)*864e5).toISOString().slice(0,10),n);
+  await a('log').click();await p.waitForTimeout(500);await p.fill('#b-day',await day(7));await p.locator('#b-day').blur();await p.fill('#b-thigh','55');await p.locator('[data-m=save]').click();
+  say("today's numbers never land on another day",JSON.stringify((await kept()).map(r=>r.slice(1)))==='[[0,0,0,0,0,55],[79.5,0,0,82,38]]');
+  await p.locator('.xrow[data-a="charts.log"]').last().click();await p.waitForTimeout(500);await p.locator('[data-m=delete]').click();await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();
   const [dl]=await Promise.all([p.waitForEvent('download'),p.locator('[data-a=backup]').click()]),f=S+W+'.txt';await dl.saveAs(f);
   await p.locator('.xrow[data-a="charts.log"]').first().click();await p.waitForTimeout(500);await p.locator('[data-m=delete]').click();await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();say('entry deleted',!(await kept()).length);
   await p.setInputFiles('#file',f);await p.waitForSelector('.sheet');await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();say('entry comes back with the backup',(await kept())[0]?.[1]===79.5&&JSON.parse(await raw()).workouts.length===JSON.parse(before).workouts.length);

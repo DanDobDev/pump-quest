@@ -82,8 +82,8 @@ function trend(sessions,today,total=0){
   if(today-seen>28)return {kind:'old',short:'Last '+short(seen),text:'Last done '+short(seen)+'.'};
   const span=a[n-1].day-a[0].day;
   if(n<NEED||span<14){
-    if(total>n)return {kind:'wait',short:'Longer range',text:'Too few sessions here to call a trend. Pick a longer range.'};
-    if(n<NEED)return {kind:'wait',short:NEED-n+' more',text:`${plural(NEED-n,'more session')} to see a trend.`};
+    if(total>=NEED&&total>n)return {kind:'wait',short:'Longer range',text:'Too few sessions here to call a trend. Pick a longer range.'};
+    const more=NEED-Math.max(n,total);if(more>0)return {kind:'wait',short:more+' more',text:`${plural(more,'more session')} to see a trend.`};
     return {kind:'wait',short:'Too soon',text:'Needs two weeks of sessions to see a trend.'};
   }
   const A=a.slice(0,3),B=a.slice(-3),m=(g,k)=>median(g.map(s=>s.best[k])),change=m(B,'s')/m(A,'s')-1,pct=Math.round(Math.abs(change)*100);
@@ -103,31 +103,33 @@ function repBests(x,at=[6,8,10,12,15]){
   const sets=plotted(x.sessions).flatMap(s=>s.sets.filter(y=>!y.warm&&y.r>0).map(y=>({w:y.w||0,r:y.r,day:s.day})));
   return at.map(n=>{const a=sets.filter(s=>s.r>=n);return a.length?{n,...a.reduce((p,q)=>q.w>p.w||(q.w===p.w&&q.r>p.r)?q:p)}:null}).filter(Boolean);
 }
-/* One muscle's strength, week by week, as % since the first week shown.
-   Each exercise is compared only with itself, so adding or dropping one can't fake a jump. */
+/* One muscle's strength, week by week, as % since the start: the average change of its exercises.
+   Each exercise is only ever compared with its own first 3 sessions, counts as no change before that, and keeps its last value
+   once dropped, so adding, dropping or coming back to one can't fake a jump. Returns {pts, last: the last day it was trained}. */
 function muscleIndex(all,muscle,from,now){
-  const last=weekOf(dayOf(now)),ex=all.filter(x=>x.muscle===muscle).map(x=>plotted(x.sessions).filter(s=>s.day>=from)).filter(a=>a.length>=3);
-  if(!ex.length)return null;
-  const first=weekOf(Math.min(...ex.map(a=>a[0].day))),value=(a,no)=>{ /* middle of its last 3 sessions by the end of that week */
-    let i=a.length-1;while(i>=0&&weekOf(a[i].day)>no)i--;
-    return i<2||no-weekOf(a[i].day)>4?null:median(a.slice(i-2,i+1).map(s=>s.best.s))};
-  const pts=[];let log=0,was=null;
-  for(let no=first;no<=last;no++){
-    const v=ex.map(a=>value(a,no));if(v.every(x=>x==null)){was=null;continue}
-    if(was){const d=v.map((x,i)=>x&&was[i]?Math.log(x/was[i]):null).filter(x=>x!=null);if(d.length)log+=sum(d)/d.length}
-    pts.push({day:monday(no),v:(Math.exp(log)-1)*100});was=v;
+  const ex=[];let seen=-Infinity;
+  for(const x of all){
+    if(x.muscle!==muscle)continue;const ss=x.sessions.filter(s=>s.day>=from),a=plotted(ss);
+    if(a.length<NEED||a[a.length-1].day-a[0].day<14||trend(ss,ss[ss.length-1].day,a.length).kind==='swap')continue;
+    ex.push(a);seen=Math.max(seen,a[a.length-1].day);
   }
-  return pts.length>=2?pts:null;
+  if(!ex.length)return null;
+  const mid=(a,i)=>median(a.slice(i-2,i+1).map(s=>s.best.s)),pts=[];
+  for(let no=weekOf(Math.min(...ex.map(a=>a[2].day)));no<=weekOf(seen);no++){
+    const logs=ex.map(a=>{let i=a.length-1;while(i>1&&weekOf(a[i].day)>no)i--;return Math.log(mid(a,i)/mid(a,2))});
+    pts.push({day:monday(no),v:(Math.exp(sum(logs)/logs.length)-1)*100});
+  }
+  return {pts,last:seen};
 }
 
 /* ---------- week by week ---------- */
 function weeks(db,range,now=Date.now()){
   const cur=weekOf(dayOf(now)),ws=sane(db,now),first=ws.length?Math.min(...ws.map(w=>weekOf(dayFor(w)))):cur,span=RANGE[range];
   const from=Math.max(first,span?cur-span:first),list=[],at=new Map();
-  for(let no=from;no<=cur;no++){const w={no,days:new Map(),sets:{},now:no===cur,first:no===first};list.push(w);at.set(no,w)}
+  for(let no=from;no<=cur;no++){const w={no,days:new Map(),split:new Map(),sets:{},now:no===cur,first:no===first};list.push(w);at.set(no,w)}
   for(const w of ws){
     const d=dayFor(w),k=at.get(weekOf(d));if(!k)continue;
-    for(const e of w.exercises){const n=working(e).length,m=muscleOf(e);if(n){k.days.set(d,(k.days.get(d)||0)+n);k.sets[m]=(k.sets[m]||0)+n}}
+    for(const e of w.exercises){const n=working(e).length,m=muscleOf(e);if(n){k.days.set(d,(k.days.get(d)||0)+n);k.sets[m]=(k.sets[m]||0)+n;const o=k.split.get(d)||{};o[m]=(o[m]||0)+n;k.split.set(d,o)}}
   }
   return list;
 }

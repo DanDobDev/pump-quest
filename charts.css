@@ -3,7 +3,7 @@
 .seg button{flex:1;min-width:0;min-height:48px;padding:4px;font:22px/1 var(--head);color:#E3D7B8;text-shadow:1px 1px 0 var(--ink);border:2px solid var(--ink);background:#3A3229;box-shadow:inset 2px 2px 0 #6B5D49,inset -2px -2px 0 #211B14}
 .seg button[aria-pressed=true]{color:#FFE9A8;background:#7E2016;box-shadow:inset 2px 2px 0 #C4523F,inset -2px -2px 0 #43100A}
 .seg.tabs{gap:3px}
-.seg.tabs button{flex:1 1 auto;font-size:18px;padding:4px 3px}
+.seg.tabs button{flex:1 1 auto;min-width:44px;font-size:18px;padding:4px 3px}
 .seg.slim button{min-height:44px;font-size:19px}
 .onpaper{--ink:#17110B}
 .tiles{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;text-align:center}
@@ -18,6 +18,7 @@
 .mrow span,.irow span{white-space:nowrap}
 .mrow b,.irow b,.kv b,.best b{font-weight:400;text-align:right}
 .irow{display:grid;grid-template-columns:32px 86px 1fr 56px;gap:8px;align-items:center;min-height:40px}
+.irow .since{grid-column:2/-1;white-space:normal}
 .irow .spark{width:100%;height:36px}
 .kv{display:flex;align-items:center;gap:10px;min-height:36px;border-bottom:1px solid #0002}
 .kv>span:not(.small):not(.ic){flex:1}

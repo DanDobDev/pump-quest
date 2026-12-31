@@ -203,7 +203,7 @@ function fanfare(ic,title,text){
     fx('fanfare',icon(f[0],'l')+`<div><b>${esc(f[1])}</b><span class="small">${esc(f[2]||'')}</span></div>`,null,null,3200);fanfareT=setTimeout(next,3250)};next();
 }
 /* ---------- extra features (parts.js) ---------- */
-const partCtx=p=>({db,view:ui.view,store:db.extra?.[p.id]||{},
+const partCtx=p=>({db,view:ui.view,get store(){return db.extra?.[p.id]||{}}, /* read afresh each time: another tab may have saved since */
   save(x){db.extra={...db.extra,[p.id]:x};return save()},render:()=>render(),go:v=>acts.go({v}),page:(n,arg)=>acts.page({p:n,arg}),
   toast:t=>toast(t),sheet,closeSheet,ask,esc,icon,meter,MUSCLES});
 const partTry=(p,f)=>{try{return f(partCtx(p))}catch(e){console.warn('part',p.id,e);return null}};
