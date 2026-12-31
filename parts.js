@@ -2,7 +2,7 @@
 
    PQ.add({
      id: 'charts',                       // short and unique; also the name of its saved data
-     slots: {camp(ctx){return html}},    // extra HTML for a screen. Slots: camp, hero, heroEnd, quests, plan, log, done,
+     slots: {camp(ctx){return html}},    // extra HTML for a screen. Slots: camp, hero, heroEnd, quests, road (inside the road card on Quests), plan, log, done,
                                         // logRow(ctx, workout) above each workout in the log, logItem(ctx, workout) inside an opened one,
                                         // village(ctx) on the village page, lootItem(ctx, item) under a tapped loot item, rest(ctx) under the open exercise while logging,
                                         // scene inside the camp picture, tale(ctx, workout) on the finish screen, timer(ctx) a strip in the workout header

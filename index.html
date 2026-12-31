@@ -379,6 +379,8 @@ function curSet(e,s,si){
 }
 const clock=()=>{const t=totals(db.active);return t.ticked+'/'+t.planned+' sets<br>'+mins(Date.now()-db.active.start)};
 
+/* long lists start short: the rest is one tap away. ui.all says which are open */
+const more=(key,label)=>`<button class="link more" data-a="more" data-k="${key}" aria-expanded="${!!ui.all?.[key]}">${ui.all?.[key]?'Show less':label}</button>`;
 function done(){
   const w=db.workouts.find(w=>w.id===ui.open);if(!w){ui.view='home';return home()}
   const t=totals(w),th=THINGS.find(x=>t.vol>=x[0]);let fun='';
@@ -390,10 +392,10 @@ function done(){
   const grew=(()=>{try{const b=growth(db.workouts.filter(x=>x!==w)),n=growth(db.workouts);return Hero.changes(b,n).map(m=>MUSCLES[m][0]+' grew to size '+n[m].stage+'.')}catch{return[]}})();
   const said=[...(g?.rankUp?['New rank: '+g.rank+'.']:[]),...grew,...arr(g?.lines)];
   if(said.length)h+=`<p>${said.map(esc).join('<br>')}</p>`;
-  if(g&&arr(g.skills).length)h+='<div class="stack">'+g.skills.map(k=>`<div class="row">${icon(k.skill)}<b class="grow">${MUSCLES[k.skill]?.[0]||''}</b><span class="num">+${big(k.xp)} XP${k.to>k.from?`, level ${k.to}!`:''}</span></div>`).join('')+'</div>';
+  if(g&&arr(g.skills).length)h+='<div class="gains">'+g.skills.map(k=>`<div>${icon(k.skill)}<span class="small">${MUSCLES[k.skill]?.[0]||''}</span><span class="num">+${big(k.xp)} XP</span>${k.to>k.from?`<b class="small">Level ${k.to}!</b>`:''}</div>`).join('')+'</div>';
   h+=`${t.warm?`<p class="muted small">${plural(t.warm,'warm-up set')} saved but not counted.</p>`:''}${t.body?'<p class="muted small">Total kg leaves out your own bodyweight.</p>':''}</div>`;
   const won=g?[...arr(g.pbs).map(x=>['crown','Personal best',x.text]),...arr(g.badges).map(x=>['medal',x.name,x.desc||x.text]),...arr(g.loot).map(x=>[lootIcon(x),x.name,x.text,lootPic(x)]),...arr(g.quests).map(x=>['quests','Quest done',x.text])]:[];
-  if(won.length)h+=`<div class="card loots"><h2>Rewards</h2>${won.map(([i,a,b,pic])=>`<div class="row">${pic?`<span class="ic" style="background-image:url(${pic})"></span>`:icon(i)}<div class="grow"><b>${esc(a)}</b><p class="small muted">${esc(b)}</p></div></div>`).join('')}</div>`;
+  if(won.length)h+=`<div class="card loots"><h2>Rewards</h2>${(won.length>4&&!ui.all?.won?won.slice(0,3):won).map(([i,a,b,pic])=>`<div class="row">${pic?`<span class="ic" style="background-image:url(${pic})"></span>`:icon(i)}<div class="grow"><b>${esc(a)}</b><p class="small muted">${esc(b)}</p></div></div>`).join('')}${won.length>4?more('won',`Show ${won.length-3} more`):''}</div>`;
   return h+slot('done')+`<button class="btn go big" data-a="go" data-v="home">Done</button><button class="btn" data-a="backup">Back up${unbacked()?' '+plural(unbacked(),'workout'):''}</button></div>`;
 }
 
@@ -404,16 +406,18 @@ function hero(){
   const g=game('state',db),loot=game('loot',db)||[],gr=growth(db.workouts);
   let h=`<div class="stack">${heading('hero','Hero')}<div class="card stage"><div class="hero" data-h="320"></div>${g?`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div>`:''}</div><p class="small muted" style="text-align:center">Swipe sideways to turn. Tap to flex.</p>`+slot('hero');
   if(g)h+=`<div class="card"><h2 style="margin-bottom:10px">Skills</h2><div class="skills">${['shoulders','chest','back','arms'].map(k=>{const x=g.skills[k];return `<div class="skill">${icon(k)}<h3 style="color:var(--chalk)">${MUSCLES[k][0]}</h3><span class="num">${x.level}</span>${meter(x.pct,1,{cls:'thin',color:MUSCLES[k][1],label:MUSCLES[k][0]+' level '+x.level})}<span class="small muted" style="grid-column:1/-1">${x.need?big(x.need-x.into)+' XP to go':'Mastered'}${gr?.[k]?`<br>Size ${gr[k].stage} of 10`:''}</span></div>`}).join('')}</div></div>`;
-  const shelf=(key,title,list,ic)=>{if(!list.length)return'';const sel=ui.item?.[0]===key?list[ui.item[1]]:null;
-    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow">${title}</h2><span class="num muted">${list.filter(x=>x.got).length} / ${list.length}</span></div><div class="shelf" ${key==='loot'?'style="grid-template-columns:repeat(6,1fr)"':''}>${list.map((x,i)=>`<button class="slot" data-a="item" data-k="${key}" data-i="${i}" aria-pressed="${sel===x}" ${x.rarity&&x.got?`data-r="${x.rarity}"`:''} aria-label="${esc(x.name)}${x.got?'':', not earned yet'}">${icon(ic(x),x.got?'':'off')}</button>`).join('')}</div><p class="small" style="margin-top:10px;min-height:44px">${sel?`<b>${esc(sel.name)}</b><br><span class="muted">${esc(sel.desc||sel.text||'')}${sel.got?(sel.rarity?` ${sel.rarity[0].toUpperCase()+sel.rarity.slice(1)}.`:''):sel.progress?` (${big(sel.progress.n)} of ${big(sel.progress.of)})`:' Not found yet.'}</span>`:'<span class="muted">Tap one to see what it is.</span>'}</p>${sel&&key==='loot'?slot('lootItem',sel):''}</div>`};
+  const shelf=(key,title,list,ic)=>{if(!list.length)return'';const n=list.filter(x=>x.got).length,all=ui.all?.[key]||n===list.length,sel=ui.item?.[0]===key&&(all||list[ui.item[1]]?.got)?list[ui.item[1]]:null;
+    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow">${title}</h2><span class="num muted">${n} / ${list.length}</span></div><div class="shelf" ${key==='loot'?'style="grid-template-columns:repeat(6,1fr)"':''}>${list.map((x,i)=>!all&&!x.got?'':`<button class="slot" data-a="item" data-k="${key}" data-i="${i}" aria-pressed="${sel===x}" ${x.rarity&&x.got?`data-r="${x.rarity}"`:''} aria-label="${esc(x.name)}${x.got?'':', not earned yet'}">${icon(ic(x),x.got?'':'off')}</button>`).join('')}</div>${n||all?`<p class="small" style="margin-top:10px;min-height:44px">${sel?`<b>${esc(sel.name)}</b><br><span class="muted">${esc(sel.desc||sel.text||'')}${sel.got?(sel.rarity?` ${sel.rarity[0].toUpperCase()+sel.rarity.slice(1)}.`:''):sel.progress?` (${big(sel.progress.n)} of ${big(sel.progress.of)})`:' Not found yet.'}</span>`:'<span class="muted">Tap one to see what it is.</span>'}</p>`:'<p class="small muted">None yet. Workouts earn them.</p>'}${sel&&key==='loot'?slot('lootItem',sel):''}${n<list.length?more(key,`Show ${list.length-n} still to find`):''}</div>`};
   return h+shelf('badge','Badges',g?.badges||[],x=>x.icon==='chest'?'loot':x.icon)+shelf('loot','Loot',loot,lootIcon)+slot('heroEnd')+'</div>';
 }
 function quests(){
-  const f=foeNow(),q=game('quests',db,db.active?.start)||[],m=game('map',db);let h=`<div class="stack">${heading('quests','Quests')}`;
+  const f=foeNow(),q=game('quests',db,db.active?.start)||[],m=game('map',db),side=slot('road');let h=`<div class="stack">${heading('quests','Quests')}`;
   if(f)h+=`<div class="card"><p class="muted small">Foe of the week</p><div class="row"><button class="prod" data-a="tales.grumble" aria-label="Prod ${esc(f.name)}">${foePic(f,128)}</button><div class="grow"><h2>${esc(f.name)}</h2><p class="small" id="foeline" role="status" style="margin:4px 0">${esc(f.line)}</p></div></div>${meter(f.hp,f.max,{cls:'hp',text:f.beaten?'Defeated':big(f.hp)+' / '+big(f.max)})}<p class="small row" style="margin-top:10px">${!f.beaten&&!f.guard&&MUSCLES[f.weak]?icon(f.weak):''}<span>${esc(f.text||'')}</span></p></div>`;
   if(q.length)h+=`<div class="card paper"><h2 style="margin-bottom:12px">This week's quests</h2>${q.map(x=>`<div class="quest">${icon(x.done?'star':'quests')}<div class="grow"><p style="margin-bottom:5px${x.done?';text-decoration:line-through':''}">${esc(x.text)}</p>${meter(x.n,x.of,{text:x.done?'Done':big(x.n)+' / '+big(x.of)})}</div></div>`).join('')}</div>`;
-  if(m)h+=`<div class="card paper"><div class="row" style="margin-bottom:12px">${icon('map')}<h2>The road</h2></div><ol class="trail">${m.places.map((x,i)=>`<li>${icon(x.reached?(i===m.places.filter(p=>p.reached).length-1?'hero':'shield'):'lock',x.reached?'':'off')}<div><b>${esc(x.name)}</b><p class="small muted">${esc(x.line)}</p></div></li>`).join('')}</ol></div>`;
-  if(!f&&!q.length&&!m)h+='<p class="card">No quests just now. Your workouts are still being logged.</p>';
+  /* where you are and what is next; the whole road on a tap */
+  const at=m?m.places.filter(p=>p.reached).length:0;
+  if(m||side)h+=`<div class="card paper"><div class="row" style="margin-bottom:12px">${icon('map')}<h2>The road</h2></div>${m?`<ol class="trail">${m.places.map((x,i)=>!ui.all?.road&&(i<at-1||i>Math.max(at,1))?'':`<li>${icon(x.reached?(i===at-1?'hero':'shield'):'lock',x.reached?'':'off')}<div><b>${esc(x.name)}</b><p class="small muted">${esc(x.line)}</p></div></li>`).join('')}</ol>${more('road',`Show all ${m.places.length} places`)}`:''}${side}</div>`;
+  if(!f&&!q.length&&!m&&!side)h+='<p class="card">No quests just now. Your workouts are still being logged.</p>';
   return h+slot('quests')+'</div>';
 }
 
@@ -533,7 +537,7 @@ function finish(update={}){
   if(!save()){db=JSON.parse(before);return render()}
   tellParts('finished',w);
   const at=+/^{"at":(\d+)/.exec(kept(KEY_UNDO))?.[1];if(at&&now-at>30*864e5)try{localStorage.removeItem(KEY_UNDO)}catch{} /* the undo copy of a restore lasts a month */
-  $('#toast').classList.remove('on');ui.open=w.id;ui.head=pick(HEADS);ui.seen=false;ui.view='done';ui.moved=performance.now();render('top');ui.seen=true;
+  $('#toast').classList.remove('on');ui.open=w.id;ui.head=pick(HEADS);ui.seen=false;ui.all=null;ui.view='done';ui.moved=performance.now();render('top');ui.seen=true;
 }
 
 /* ---------- backup ---------- */
@@ -608,7 +612,7 @@ function restoreText(text){
 const already=(list,e)=>list.some(x=>x.id===e.id||x.name.toLowerCase()===e.name.toLowerCase())&&(toast(e.name+' is already back.'),true);
 const planEdit=()=>{db.plan.starter=false;save();render()};
 const acts={
-  go(d){ui.view=d.v;ui.open=null;ui.item=null;render('top')},
+  go(d){ui.view=d.v;ui.open=null;ui.item=null;ui.all=null;render('top')},
   pageback(){ui.page=ui.trail.pop();render('top')},
   page(d){
     /* a page opened from another page goes back to that page first */
@@ -654,6 +658,7 @@ const acts={
   keep(){planEdit()},
   rename(){sheet(`<h2>Rename workout</h2><div class="form"><label for="pn">Name</label><input id="pn" maxlength="40" value="${esc(db.plan.name)}"></div><button class="btn go" data-m="yes">Save</button><button class="btn" data-m="no">Cancel</button>`,m=>{const v=$('#pn').value.trim();closeSheet();if(m==='yes'&&v){db.plan.name=v;save();render()}})},
   open(d){ui.open=ui.open===d.id?null:d.id;render()},
+  more(d){ui.all={...ui.all,[d.k]:!ui.all?.[d.k]};render()},
   item(d){ui.item=ui.item?.[0]===d.k&&ui.item[1]===+d.i?null:[d.k,+d.i];render()},
   del(d){const w=db.workouts.find(w=>w.id===d.id);if(w)ask('Delete this workout?',`${day(w.start)} will be removed from your history. This can't be undone.`,'Delete',()=>{db.workouts=db.workouts.filter(x=>x.id!==w.id);save();render()})},
   /* put right a slip in a finished workout; levels and bests are worked out again from the log */
@@ -703,7 +708,7 @@ document.addEventListener('click',ev=>{
   const m=ev.target.closest('[data-m]');if(m){if(now-sheetAt<450)return;ui.moved=now;return modalDone?.(m.dataset.m)} /* the second half of a double tap must not answer a sheet */
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   const x=b.dataset.a;if(second)return;
-  if(/^(pick|ex|addset|start|resume|toast|rmset|tick|coach\.(start|again|make|accept|drop|use|swap|less))$/.test(x))ui.moved=now;
+  if(/^(pick|ex|addset|start|resume|toast|rmset|tick|more|coach\.(start|again|make|accept|drop|use|swap|less))$/.test(x))ui.moved=now;
   const [id,n]=x.split('.');if(!n)return acts[id](b.dataset);
   const p=PQ.parts.find(p=>p.id===id);if(p?.acts?.[n])partTry(p,c=>p.acts[n](b.dataset,c));
 });

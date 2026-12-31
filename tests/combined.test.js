@@ -15,6 +15,21 @@ run(8128,{
     await file(data(1,{extra:{look:{look:{hair:'grey'}}}}));ok('body entry mentioned',(await p.textContent('.sheet')).includes('your 1 body entry'));await yes();ok('look from the file',(await raw()).extra.look.look.hair==='grey');
     await a('unrestore').click();await yes();const d=await raw();ok('all back',d.workouts.length===3&&JSON.stringify(d.extra)===was);
     const [dl]=await Promise.all([p.waitForEvent('download'),a('backup').click()]);const b=JSON.parse(require('fs').readFileSync(await dl.path(),'utf8'));ok('and in the backup file',JSON.stringify(b.extra)===was)},
+  async 'locked things are tucked away, one tap from view'({p,seed,a,ok,raw}){
+    await seed(data(4));const was=JSON.stringify(await raw()),n=q=>p.locator(q).count(),k=x=>p.locator(`[data-a=more][data-k="${x}"]`);
+    await p.evaluate(()=>acts.go({v:'hero'}));const got=await p.evaluate(()=>PQGame.loot(db).filter(l=>l.got).length);
+    ok('only found loot shows',await n('[data-k=loot][data-a=item]')===got&&got<36);await k('loot').click();ok('all loot on a tap',await n('[data-k=loot][data-a=item]')===36&&await n('[data-k=badge][data-a=item]')<20);await nx(p);
+    await p.locator('[data-k=loot][aria-label$="not earned yet"]').first().click();ok('a locked one can be looked at',(await p.textContent('main')).includes('Not found yet.'));await nx(p);
+    await k('loot').click();ok('and away again',await n('[data-k=loot][data-a=item]')===got&&!(await p.textContent('main')).includes('Not found yet.'));await nx(p);
+    const b=await k('badge').boundingBox();await p.touchscreen.tap(b.x+9,b.y+9);await p.waitForTimeout(100);await p.touchscreen.tap(b.x+9,b.y+9);await nx(p);ok('a double tap opens once',await n('[data-k=badge][data-a=item]')===20);
+    await p.evaluate(()=>acts.go({v:'quests'}));ok('one map: here and next',await n('.trail li')===2&&await p.getByRole('heading',{name:'The road'}).count()===1&&await n('.forks button')===2);await k('road').click();ok('all places on a tap',await n('.trail li')===10);
+    await p.evaluate(()=>acts.go({v:'hero'}));ok('folded again next time',await n('[data-k=loot][data-a=item]')===got);
+    await p.evaluate(()=>{ui.open=db.workouts.at(-1).id;ui.head='x';ui.view='done';render('top')});await p.locator('.forked').click();ok('the finish screen leads to the fork',await n('.forks button')===2);ok('nothing saved or changed',JSON.stringify(await raw())===was)},
+  async 'a big haul is folded on the finish screen'({p,seed,ok}){
+    await seed(data(3));await p.evaluate(()=>{const s=PQGame.summary;PQGame.summary=(...x)=>({...s(...x),quests:Array.from({length:7},(_,i)=>({text:'Q'+i})),pbs:[],loot:[],badges:[]});ui.open=db.workouts.at(-1).id;ui.head='x';ui.view='done';render('top')});
+    const r=p.locator('.loots .row');ok('three first',await r.count()===3);await p.locator('[data-k=won]').click();ok('then all',await r.count()===7)},
+  async 'a new hero with nothing yet'({p,seed,ok}){
+    await seed(data(0));await p.evaluate(()=>acts.go({v:'hero'}));ok('says so',(await p.textContent('main')).includes('None yet. Workouts earn them.')&&await p.locator('[data-a=item]').count()===0);await p.locator('[data-k=badge]').click();ok('can still look',await p.locator('[data-a=item]').count()===20)},
   async 'undoing a restore keeps catches and stews made since'({p,seed,raw,file,yes,a,ok}){
     const now=Date.now(),t=await p.evaluate(()=>dayNo(Date.now()));await seed(data(9,{extra:{extras:{fish:{carp:[3,now-9e8]},stews:[t-9],roads:[0]},rest:{on:true,secs:75}}}));
     await file(data(3,{extra:{extras:{fish:{carp:[1,now-9e9],anchor:[1,now-9e9]},stews:[t-20]}}}));await yes();

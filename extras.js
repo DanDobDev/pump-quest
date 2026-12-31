@@ -108,11 +108,13 @@ function roadCard(finished){
   const just=!!r.arrived&&(finished?worked&&n===1+LEG*mine(H.db).roads.length||(chose===last?.id&&!r.on):!r.on),going=r.on&&(!finished||chose===last?.id);
   if(finished&&!r.fork&&!just&&!going)return '';
   let h='';
+  if(finished&&r.fork&&!just)return `<button class="card paper row forked" data-a="go" data-v="quests">${H.icon('map','l')}<span class="grow"><b>A fork in the road</b><br><span class="small muted">Pick your next side road on Quests.</span></span></button>`;
   if(just)h+=`<div class="row" style="align-items:flex-start">${pic(A('keep',r.arrived.keep.icon),48,48)}<div class="grow"><h3>Road's end: ${H.esc(r.arrived.name)}</h3><p class="small">${H.esc(r.arrived.tale)}</p><p class="small muted" style="margin-top:4px"><b>${H.esc(r.arrived.keep.name)}.</b> ${H.esc(r.arrived.keep.text)}</p></div></div>`;
   if(going)h+=`<div class="row" style="align-items:flex-start">${pic(A('road',r.on.road.terrain),96,60,'frame')}<div class="grow"><b>${H.esc(r.on.road.name)}</b><p class="small muted">${H.esc(r.on.road.line)}</p></div></div><p class="small">${r.on.left===1?'One more workout':r.on.left+' more workouts'} to the end of this road, and a keepsake.</p>`;
-  if(r.fork)h+=`<h3>A fork in the road</h3><p class="small">${H.esc(r.fork.line)}</p><p class="small muted">Pick one. It takes ${LEG} workouts, there's a keepsake at the end, and there's no turning back.</p><div class="forks">${r.fork.roads.map((x,i)=>`<button data-a="extras.road" data-id="${r.fork.id}" data-i="${i}">${pic(A('road',x.terrain),128,80,'frame')}<b>${H.esc(x.name)}</b><span class="small muted">${H.esc(x.line)}</span></button>`).join('')}</div>`;
+  if(r.fork&&finished)h+='<p class="small">Another fork is waiting on Quests.</p>';
+  else if(r.fork)h+=`<h3>A fork in the road</h3><p class="small">${H.esc(r.fork.line)}</p><p class="small muted">Pick one. It takes ${LEG} workouts, there's a keepsake at the end, and there's no turning back.</p><div class="forks">${r.fork.roads.map((x,i)=>`<button data-a="extras.road" data-id="${r.fork.id}" data-i="${i}">${pic(A('road',x.terrain),128,80,'frame')}<b>${H.esc(x.name)}</b><span class="small muted">${H.esc(x.line)}</span></button>`).join('')}</div>`;
   if(!r.fork&&!r.on)h+='<p class="small muted">You have reached the end of the signposts. For now.</p>';
-  return `<div class="card paper stack"><div class="row">${H.icon('map')}<h2>Side road</h2></div>${h}</div>`;
+  return finished?`<div class="card paper stack"><div class="row">${H.icon('map')}<h2>Side road</h2></div>${h}</div>`:`<div class="side stack">${r.fork?'':'<h3>Side road</h3>'}${h}</div>`;
 }
 function pondButton(){const n=casts(H.db);return n?`<button class="link" data-a="extras.pond">Fish while you rest (${n} ${n===1?'cast':'casts'})</button>`:''}
 const hallButton=()=>H.db.workouts.length?`<button class="card row" style="width:100%;text-align:left" data-a="page" data-p="extras.hall">${H.icon('crown','l')}<div class="grow"><h2>Trophy hall</h2><p class="small muted">Foes, personal bests, catches and keepsakes</p></div></button>`:'';
@@ -214,7 +216,7 @@ function show(db,id){
 }
 const use=f=>(a,b)=>{H=b||a;return f(b?a:undefined)}; /* slots get (ctx), taps get (data, ctx) */
 root.PQ.add({id:'extras',clean,since,
-  slots:{rest:use(pondButton),village:use(campCard),hero:use(hallButton),quests:use(()=>H.db.workouts.length?roadCard():''),done:use(()=>roadCard(true))},
+  slots:{rest:use(pondButton),village:use(campCard),hero:use(hallButton),road:use(()=>H.db.workouts.length?roadCard():''),done:use(()=>roadCard(true))},
   /* stand each trophy on its plinth: pictures have different amounts of air under them */
   mount(el){for(const x of el.querySelectorAll('.hall button>*')){const u=/url\("?(data:[^")]+)/.exec(getComputedStyle(x).backgroundImage)?.[1];if(u)air(u).then(k=>x.style.translate=`0 ${k*x.offsetHeight}px`)}},
   pages:{hall(ctx){H=ctx;return hall()}},
