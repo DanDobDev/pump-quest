@@ -19,7 +19,7 @@ return function(F0){
   body.cone([3*nk,95,-.7],[.9,87,2.7+c*.1],.4+all*.5,.35+all*.15,3.4-all*1.8);
   body.cone([1.4,85.9,2.7],[6,86.5,2.1+c*.1],.55,.6,3).cone([6,86.5,2.1+c*.1],[11.3+s,86.8,0],.6,.5,3);
   /* upper traps: a low curve from neck to shoulder that fills up with back training */
-  body.cone([1.2,91.5,-1.9],[5.2,87.2+b*.3,-2],1.2+b*.45,1.3+b*.6,4).cone([5.2,87.2+b*.3,-2],[11+s,85.9,-1.3],1.3+b*.6,1.2+s*.3,3);
+  body.cone([1.4,92.4+b*.35,-1.8],[5.6,88.1+b*.75,-2],1.2+b*.4,1.35+b*.55,4).cone([5.6,88.1+b*.75,-2],[11.4+s*.8,85.7,-1.2],1.35+b*.55,1.25+s*.35,3.5);
   /* chest: two bundles a side so the lower edge is full */
   const ax=[[.95,.1,-.3],[-.1,.99,.04],[.3,-.01,.95]],pec=new Group();
   pec.ell([5+c*.6,79.4-c*.2,3.4+c*.45],[4.9+c*.9,3.5+c*.45,1.4+c*1.08],3,ax).ell([5.6+c*.5,82.4,3+c*.35],[5+c*.7,2.8+c*.2,1.3+c*1.05],3,ax).ell([3.9+c*.35,77.9-c*.35,3.6+c*.4],[3.2+c*.6,2.2+c*.4,1+c*.98],2.5,ax)
@@ -32,7 +32,7 @@ return function(F0){
   body.ell([6.6+b*.6,80.8,-4.2-b*.45],[3.4+b*.55,2.6+b*.2,1.1+b*.55],2,[[.93,.36,0],[-.36,.93,0],[0,0,1]]).ell([8+b*.8,77.6,-3.9-b*.45],[3+b*.5,1.6+b*.2,1+b*.55],2,[[.88,.47,0],[-.47,.88,0],[0,0,1]]);
   /* the long diamond of the traps */
   const trap=new Group();
-  trap.cone([1.4,90,-2.8],[2.2,82,-4.4-b*.4],1.4+b*.35,1.7+b*.6,3).cone([2.2,82,-4.4-b*.4],[.8,71,-4.3-b*.15],1.7+b*.55,.8,3).cone([1.8,86,-3.2],[9+s,85.8,-2.4],1.4+b*.45,1.1+b*.25,3);body.one(trap,[4,80,-4],14,mix(2.6,1,cl(b/1.4)));
+  trap.cone([1.4,90,-2.8],[2.2,82,-4.4-b*.4],1.4+b*.35,1.7+b*.6,3).cone([2.2,82,-4.4-b*.4],[.8,71,-4.3-b*.15],1.7+b*.55,.8,3).cone([1.8,86,-3.2],[9.4+s,85.8+b*.2,-2.4],1.4+b*.45,1.1+b*.3,3);body.one(trap,[4,80,-4],14,mix(2.6,1,cl(b/1.4)));
 
   /* relief, in units pushed out (+) or pressed in (-). tone: how lean he looks; bk: the back's own detail */
   const tone=mix(.09,1,all**.85),bk=mix(.12,1,cl(b/1.95*.8+all*.2)),R0=[72,68.5,65]; /* the lowest crease runs through the navel, which face.glsl paints at 65.1 */

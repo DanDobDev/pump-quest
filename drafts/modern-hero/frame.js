@@ -7,7 +7,7 @@ return function(z,st,gear={},look={}){
   const hipY=A?55.8:H?49.5:53;
   const w=A?.88:H?.92:.97; /* waist and hip width */
   /* joints: shoulder, elbow, wrist, hip, knee, ankle (his left side; the right mirrors it) */
-  const sh=[12.6+s*1.1+b*.8+c*.4,85.6,-.8],out=(A?3:3.6)+b*1.5+s*.7+a*.5,wide=Math.max(q,h)*.95,el=[sh[0]+out,68.2,-1.6],wr=[el[0]+.9+wide*.5+(H?.4:0),54.4,2.9],up=nor(sub(el,sh)),lo=nor(sub(wr,el));
+  const sh=[12.5+s*.95+b*.75+c*.35,84.9-s*.45,-.8],out=(A?3:3.1)+b*.75+s*.35+a*.55,wide=Math.max(q,h)*.95,el=[sh[0]+out,68.2,-1.6],wr=[el[0]-.3+wide*.55+(H?.4:0),54.4,2.9],up=nor(sub(el,sh)),lo=nor(sub(wr,el));
   const hj=[4.4*w+wide,hipY,-.2],kn=[5.5+wide*.9,29.4,.6],an=[6.2+wide*.7,5.6,-1.3];
   /* head: sizes are written for a head whose chin is at 94; L() puts them in place */
   const hc=H?1.24:A?1.06:1,hy=92.4,L=(p)=>[p[0]*hc,hy+(p[1]-94)*hc,p[2]*hc+.4],r3=r=>r.map(v=>v*hc);

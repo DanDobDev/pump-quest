@@ -20,9 +20,9 @@ return function(F0){
 
   /* shoulder: three heads that fan from the collarbone and blade down to one point on the outer arm */
   const dl=new Group(),ins=U(.5+s*.015+cl(s-a)*.09,1.05+s*.3+a*.4,.05);
-  dl.mus(add(sh,[-.6+D*.1,1.3,1+D*.5]),lerp(U(.5,.3,1+D*.2),ins,.55),1.8+D*.8,1.6+D*.76,[.25,.1,1],1)
-    .mus(add(sh,[-.5+D*.1,1.2,-1.1-D*.45]),lerp(U(.5,.3,-1-D*.2),ins,.55),1.75+D*.76,1.55+D*.72,[.25,.1,-1],1)
-    .mus(add(sh,[.6+D*.45,1.5+D*.05,0]),ins,1.75+D*.72,1.7+D*.84,[1,.2,0],cut*.8+.15);
+  dl.mus(add(sh,[-.6+D*.1,1.2-D*.35,1+D*.5]),lerp(U(.5,.3,1+D*.2),ins,.55),1.8+D*.8,1.6+D*.76,[.25,.1,1],1)
+    .mus(add(sh,[-.5+D*.1,1.1-D*.35,-1.1-D*.45]),lerp(U(.5,.3,-1-D*.2),ins,.55),1.75+D*.76,1.55+D*.72,[.25,.1,-1],1)
+    .mus(add(sh,[.6+D*.45,1.2-D*.4,0]),ins,1.75+D*.72,1.7+D*.84,[1,.2,0],cut*.8+.15);
   arm.one(dl,U(.25),12,mix(.8,.28,cl(s/1.2)*cl(.2+a/1.2)));
 
   /* hand directions: d to the fingertips, n out of the back of the hand, t to the thumb.
