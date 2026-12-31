@@ -13,5 +13,6 @@ A workout logger for the iPhone Home Screen. Free, works offline, and keeps work
 - `sw.js` keeps an offline copy. **Raise the number in `VERSION` whenever any app file changes**, or phones keep the old version.
 - `manifest.json` and `icon.png` give it a name and icon on the Home Screen.
 - `tests/app.test.js` checks the app in Chrome: `NODE_PATH=$(npm root -g) node tests/app.test.js` (needs Playwright).
+- `tests/safety.test.js` (saved data, backups), `logging.test.js` (taps and sets), `polish.test.js` (corrections, reading, keyboard) and `offline.test.js` (updates, no signal) run the same way and share `kit.js`.
 
 Workouts are never uploaded here. They live in the phone's storage, with a backup file you save yourself.
