@@ -138,6 +138,13 @@ svg.ck{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:4.5;str
 .slot[data-r=uncommon]{background:#2F4C1B}.slot[data-r=rare]{background:#1D3F66}.slot[data-r=epic]{background:#43276B}.slot[data-r=legendary]{background:#8A5A12}
 .quest{display:flex;gap:10px;align-items:flex-start}
 .quest+.quest{margin-top:12px}
+.gains{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center}
+.gains>div{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+@media(max-width:350px){.gains{grid-template-columns:repeat(2,1fr);gap:10px 4px}}
+.forked{width:100%;text-align:left}
+.link.more{display:block;margin:4px auto 0}
+.trail+.more{margin-top:-6px}
+.side{border-top:2px solid #8A6A3A;margin-top:8px;padding-top:12px}
 .trail{list-style:none;margin:0;padding:0}
 .trail li{display:flex;gap:12px;padding:0 0 14px;position:relative}
 .trail li:not(:last-child)::before{content:"";position:absolute;left:14px;top:30px;bottom:0;border-left:4px dotted #8A6A3A}

@@ -43,6 +43,9 @@
 <script src="./extras.js"></script>
 <link rel="stylesheet" href="./rest.css">
 <script src="./rest.js"></script>
+<link rel="stylesheet" href="./coach.css">
+<script src="./coach-data.js"></script>
+<script src="./coach.js"></script>
 <script>
 'use strict';
 /* If a helper file didn't arrive, log without it */
@@ -129,7 +132,7 @@ function cleanExtra(x){
     if(!/^[a-z]{1,20}$/.test(k)||!x[k]||typeof x[k]!=='object')continue;
     let v=x[k];const p=PQ.parts.find(p=>p.id===k);
     if(p?.clean)try{v=p.clean(v)||{}}catch(e){console.warn('part',k,e)}
-    try{if(JSON.stringify(v).length<5e4)out[k]=v}catch{}
+    out[k]=v; /* however big: if it won't fit on the phone, save() says so. Never drop it quietly */
   }
   return out;
 }
@@ -240,7 +243,7 @@ function fanfare(ic,title,text){
     fx('fanfare',icon(f[0],'l')+`<div><b>${esc(f[1])}</b><span class="small">${esc(f[2]||'')}</span></div>`,null,null,3200);fanfareT=setTimeout(next,3250)};next();
 }
 /* ---------- extra features (parts.js) ---------- */
-const partCtx=p=>({db,view:ui.view,get store(){return db.extra?.[p.id]||{}}, /* read afresh each time: another tab may have saved since */
+const partCtx=p=>({get db(){return db},view:ui.view,get store(){return db.extra?.[p.id]||{}}, /* read afresh each time: another tab may have saved since */
   save(x){db.extra={...db.extra,[p.id]:x};return save()},render:()=>render(),go:v=>acts.go({v}),page:(n,arg)=>acts.page({p:n,arg}),
   toast:t=>toast(t),sheet,closeSheet,ask,esc,icon,meter,MUSCLES,slot:(n,x)=>slot(n,x)});
 const partTry=(p,f)=>{try{return f(partCtx(p))}catch(e){console.warn('part',p.id,e);return null}};
@@ -307,6 +310,7 @@ function home(){
   else{
     h+=`<div class="card stack"><div class="row">${icon('plan','l')}<div class="grow"><h2 style="overflow-wrap:anywhere">${esc(db.plan.name)}</h2><p class="muted small">${plural(db.plan.exercises.length,'exercise')}, ${plural(db.plan.exercises.reduce((n,e)=>n+e.sets,0),'set')}</p></div></div>`;
     h+=db.plan.exercises.length?`<button class="btn go big" data-a="start">Start workout</button>`:`<button class="btn go big" data-a="go" data-v="plan">Add exercises</button>`;
+    h+=slot('start');
     if(!db.workouts.length)h+=`<p>${foe?`<b>${esc(foe.name)} has taken over the gym.</b> `:''}Every set you tick lands a hit and grows your hero.</p><p class="small muted">Enter your weights as you go. Next time, every set starts with what you did last.</p>`;
     h+='</div>';
   }
@@ -322,7 +326,7 @@ function home(){
 }
 
 function plan(){
-  const p=db.plan;let h=`<div class="stack">${heading('plan','My workout')}`;
+  const p=db.plan;let h=`<div class="stack">${heading('plan',esc(p.name))}`+slot('planTop');
   if(p.starter)h+=`<div class="note"><b>Your exercises are in.</b><p class="small">Each one starts with 3 sets, which is our guess. Tap an exercise to change it, and check what its weight means: barbell total, each dumbbell, or added to bodyweight.</p><button class="link" style="padding:0" data-a="keep">Got it</button></div>`;
   if(db.active)h+=`<p class="note small">Changes here apply from your next workout, not the one in progress.</p>`;
   p.exercises.forEach((e,i)=>{h+=`<div class="card row" style="padding:10px"><button class="grow" style="text-align:left;min-height:48px" data-a="edit" data-i="${i}"><span class="row">${icon(e.muscle)}<span class="grow"><h3>${esc(e.name)}</h3><span class="small muted">${MUSCLES[e.muscle][0]}, ${plural(e.sets,'set')}</span></span></span></button>
@@ -357,7 +361,7 @@ function workout(){
     const open=ei===ui.ei,d=e.sets.filter(s=>s.t).length,col=MUSCLES[e.muscle][1];
     h+=`<section class="ex"><button class="exhead" data-a="ex" data-i="${ei}" aria-expanded="${open}"><div class="row">${icon(e.muscle,'s')}<h3 class="grow">${esc(e.name)}</h3><span class="num ${d===e.sets.length?'':'muted'}" style="${d===e.sets.length?'color:var(--good)':''}">${d}/${e.sets.length}</span></div>${barbell(e.sets,col,{h:open?48:32,fresh:ui.fresh&&ui.fresh[0]===ei?ui.fresh[1]:-1})}</button>`;
     if(open){
-      h+='<div class="body">';
+      h+='<div class="body">'+slot('hint',e);
       e.sets.forEach((s,si)=>{h+=si===ui.si?curSet(e,s,si):`<div class="set ${s.t?'done':''}"><button class="pick num" data-a="pick" data-i="${si}"><span class="n">${si+1}</span><span>${setText(s,e.load)}</span>${s.warm?'<span class="tag">Warm-up</span>':''}</button><button class="tick" data-a="tick" data-i="${si}" aria-label="${s.t?'Untick':'Tick'} set ${si+1}"><i>${CK}</i></button></div>`});
       h+=`<div class="tools"><button class="link" data-a="addset">Add set</button><button class="link" data-a="rmset">Remove set</button><button class="link" data-a="editlive">Edit exercise</button></div>${slot('rest')}</div>`;
     }
@@ -375,6 +379,8 @@ function curSet(e,s,si){
 }
 const clock=()=>{const t=totals(db.active);return t.ticked+'/'+t.planned+' sets<br>'+mins(Date.now()-db.active.start)};
 
+/* long lists start short: the rest is one tap away. ui.all says which are open */
+const more=(key,label)=>`<button class="link more" data-a="more" data-k="${key}" aria-expanded="${!!ui.all?.[key]}">${ui.all?.[key]?'Show less':label}</button>`;
 function done(){
   const w=db.workouts.find(w=>w.id===ui.open);if(!w){ui.view='home';return home()}
   const t=totals(w),th=THINGS.find(x=>t.vol>=x[0]);let fun='';
@@ -386,10 +392,10 @@ function done(){
   const grew=(()=>{try{const b=growth(db.workouts.filter(x=>x!==w)),n=growth(db.workouts);return Hero.changes(b,n).map(m=>MUSCLES[m][0]+' grew to size '+n[m].stage+'.')}catch{return[]}})();
   const said=[...(g?.rankUp?['New rank: '+g.rank+'.']:[]),...grew,...arr(g?.lines)];
   if(said.length)h+=`<p>${said.map(esc).join('<br>')}</p>`;
-  if(g&&arr(g.skills).length)h+='<div class="stack">'+g.skills.map(k=>`<div class="row">${icon(k.skill)}<b class="grow">${MUSCLES[k.skill]?.[0]||''}</b><span class="num">+${big(k.xp)} XP${k.to>k.from?`, level ${k.to}!`:''}</span></div>`).join('')+'</div>';
+  if(g&&arr(g.skills).length)h+='<div class="gains">'+g.skills.map(k=>`<div>${icon(k.skill)}<span class="small">${MUSCLES[k.skill]?.[0]||''}</span><span class="num">+${big(k.xp)} XP</span>${k.to>k.from?`<b class="small">Level ${k.to}!</b>`:''}</div>`).join('')+'</div>';
   h+=`${t.warm?`<p class="muted small">${plural(t.warm,'warm-up set')} saved but not counted.</p>`:''}${t.body?'<p class="muted small">Total kg leaves out your own bodyweight.</p>':''}</div>`;
   const won=g?[...arr(g.pbs).map(x=>['crown','Personal best',x.text]),...arr(g.badges).map(x=>['medal',x.name,x.desc||x.text]),...arr(g.loot).map(x=>[lootIcon(x),x.name,x.text,lootPic(x)]),...arr(g.quests).map(x=>['quests','Quest done',x.text])]:[];
-  if(won.length)h+=`<div class="card loots"><h2>Rewards</h2>${won.map(([i,a,b,pic])=>`<div class="row">${pic?`<span class="ic" style="background-image:url(${pic})"></span>`:icon(i)}<div class="grow"><b>${esc(a)}</b><p class="small muted">${esc(b)}</p></div></div>`).join('')}</div>`;
+  if(won.length)h+=`<div class="card loots"><h2>Rewards</h2>${(won.length>4&&!ui.all?.won?won.slice(0,3):won).map(([i,a,b,pic])=>`<div class="row">${pic?`<span class="ic" style="background-image:url(${pic})"></span>`:icon(i)}<div class="grow"><b>${esc(a)}</b><p class="small muted">${esc(b)}</p></div></div>`).join('')}${won.length>4?more('won',`Show ${won.length-3} more`):''}</div>`;
   return h+slot('done')+`<button class="btn go big" data-a="go" data-v="home">Done</button><button class="btn" data-a="backup">Back up${unbacked()?' '+plural(unbacked(),'workout'):''}</button></div>`;
 }
 
@@ -400,16 +406,18 @@ function hero(){
   const g=game('state',db),loot=game('loot',db)||[],gr=growth(db.workouts);
   let h=`<div class="stack">${heading('hero','Hero')}<div class="card stage"><div class="hero" data-h="320"></div>${g?`<div class="plaque l">${icon('star','s')}<span>Level <b>${g.level}</b></span></div>`:''}</div><p class="small muted" style="text-align:center">Swipe sideways to turn. Tap to flex.</p>`+slot('hero');
   if(g)h+=`<div class="card"><h2 style="margin-bottom:10px">Skills</h2><div class="skills">${['shoulders','chest','back','arms'].map(k=>{const x=g.skills[k];return `<div class="skill">${icon(k)}<h3 style="color:var(--chalk)">${MUSCLES[k][0]}</h3><span class="num">${x.level}</span>${meter(x.pct,1,{cls:'thin',color:MUSCLES[k][1],label:MUSCLES[k][0]+' level '+x.level})}<span class="small muted" style="grid-column:1/-1">${x.need?big(x.need-x.into)+' XP to go':'Mastered'}${gr?.[k]?`<br>Size ${gr[k].stage} of 10`:''}</span></div>`}).join('')}</div></div>`;
-  const shelf=(key,title,list,ic)=>{if(!list.length)return'';const sel=ui.item?.[0]===key?list[ui.item[1]]:null;
-    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow">${title}</h2><span class="num muted">${list.filter(x=>x.got).length} / ${list.length}</span></div><div class="shelf" ${key==='loot'?'style="grid-template-columns:repeat(6,1fr)"':''}>${list.map((x,i)=>`<button class="slot" data-a="item" data-k="${key}" data-i="${i}" aria-pressed="${sel===x}" ${x.rarity&&x.got?`data-r="${x.rarity}"`:''} aria-label="${esc(x.name)}${x.got?'':', not earned yet'}">${icon(ic(x),x.got?'':'off')}</button>`).join('')}</div><p class="small" style="margin-top:10px;min-height:44px">${sel?`<b>${esc(sel.name)}</b><br><span class="muted">${esc(sel.desc||sel.text||'')}${sel.got?(sel.rarity?` ${sel.rarity[0].toUpperCase()+sel.rarity.slice(1)}.`:''):sel.progress?` (${big(sel.progress.n)} of ${big(sel.progress.of)})`:' Not found yet.'}</span>`:'<span class="muted">Tap one to see what it is.</span>'}</p>${sel&&key==='loot'?slot('lootItem',sel):''}</div>`};
+  const shelf=(key,title,list,ic)=>{if(!list.length)return'';const n=list.filter(x=>x.got).length,all=ui.all?.[key]||n===list.length,sel=ui.item?.[0]===key&&(all||list[ui.item[1]]?.got)?list[ui.item[1]]:null;
+    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 class="grow">${title}</h2><span class="num muted">${n} / ${list.length}</span></div><div class="shelf" ${key==='loot'?'style="grid-template-columns:repeat(6,1fr)"':''}>${list.map((x,i)=>!all&&!x.got?'':`<button class="slot" data-a="item" data-k="${key}" data-i="${i}" aria-pressed="${sel===x}" ${x.rarity&&x.got?`data-r="${x.rarity}"`:''} aria-label="${esc(x.name)}${x.got?'':', not earned yet'}">${icon(ic(x),x.got?'':'off')}</button>`).join('')}</div>${n||all?`<p class="small" style="margin-top:10px;min-height:44px">${sel?`<b>${esc(sel.name)}</b><br><span class="muted">${esc(sel.desc||sel.text||'')}${sel.got?(sel.rarity?` ${sel.rarity[0].toUpperCase()+sel.rarity.slice(1)}.`:''):sel.progress?` (${big(sel.progress.n)} of ${big(sel.progress.of)})`:' Not found yet.'}</span>`:'<span class="muted">Tap one to see what it is.</span>'}</p>`:'<p class="small muted">None yet. Workouts earn them.</p>'}${sel&&key==='loot'?slot('lootItem',sel):''}${n<list.length?more(key,`Show ${list.length-n} still to find`):''}</div>`};
   return h+shelf('badge','Badges',g?.badges||[],x=>x.icon==='chest'?'loot':x.icon)+shelf('loot','Loot',loot,lootIcon)+slot('heroEnd')+'</div>';
 }
 function quests(){
-  const f=foeNow(),q=game('quests',db,db.active?.start)||[],m=game('map',db);let h=`<div class="stack">${heading('quests','Quests')}`;
+  const f=foeNow(),q=game('quests',db,db.active?.start)||[],m=game('map',db),side=slot('road');let h=`<div class="stack">${heading('quests','Quests')}`;
   if(f)h+=`<div class="card"><p class="muted small">Foe of the week</p><div class="row"><button class="prod" data-a="tales.grumble" aria-label="Prod ${esc(f.name)}">${foePic(f,128)}</button><div class="grow"><h2>${esc(f.name)}</h2><p class="small" id="foeline" role="status" style="margin:4px 0">${esc(f.line)}</p></div></div>${meter(f.hp,f.max,{cls:'hp',text:f.beaten?'Defeated':big(f.hp)+' / '+big(f.max)})}<p class="small row" style="margin-top:10px">${!f.beaten&&!f.guard&&MUSCLES[f.weak]?icon(f.weak):''}<span>${esc(f.text||'')}</span></p></div>`;
   if(q.length)h+=`<div class="card paper"><h2 style="margin-bottom:12px">This week's quests</h2>${q.map(x=>`<div class="quest">${icon(x.done?'star':'quests')}<div class="grow"><p style="margin-bottom:5px${x.done?';text-decoration:line-through':''}">${esc(x.text)}</p>${meter(x.n,x.of,{text:x.done?'Done':big(x.n)+' / '+big(x.of)})}</div></div>`).join('')}</div>`;
-  if(m)h+=`<div class="card paper"><div class="row" style="margin-bottom:12px">${icon('map')}<h2>The road</h2></div><ol class="trail">${m.places.map((x,i)=>`<li>${icon(x.reached?(i===m.places.filter(p=>p.reached).length-1?'hero':'shield'):'lock',x.reached?'':'off')}<div><b>${esc(x.name)}</b><p class="small muted">${esc(x.line)}</p></div></li>`).join('')}</ol></div>`;
-  if(!f&&!q.length&&!m)h+='<p class="card">No quests just now. Your workouts are still being logged.</p>';
+  /* where you are and what is next; the whole road on a tap */
+  const at=m?m.places.filter(p=>p.reached).length:0;
+  if(m||side)h+=`<div class="card paper"><div class="row" style="margin-bottom:12px">${icon('map')}<h2>The road</h2></div>${m?`<ol class="trail">${m.places.map((x,i)=>!ui.all?.road&&(i<at-1||i>Math.max(at,1))?'':`<li>${icon(x.reached?(i===at-1?'hero':'shield'):'lock',x.reached?'':'off')}<div><b>${esc(x.name)}</b><p class="small muted">${esc(x.line)}</p></div></li>`).join('')}</ol>${more('road',`Show all ${m.places.length} places`)}`:''}${side}</div>`;
+  if(!f&&!q.length&&!m&&!side)h+='<p class="card">No quests just now. Your workouts are still being logged.</p>';
   return h+slot('quests')+'</div>';
 }
 
@@ -441,7 +449,7 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
   <div><label for="xn">Name</label><input id="xn" maxlength="60" value="${esc(e.name)}" placeholder="e.g. Cable fly" autocapitalize="sentences"></div>
   <div><label for="xm">Muscle</label><select id="xm">${opt(Object.entries(MUSCLES).map(([k,v])=>[k,v[0]]),e.muscle)}</select></div>
   <div><label for="xl">What the weight means</label><select id="xl">${opt(Object.entries(LOADS),e.load)}</select></div>
-  <div class="two" ${live?'hidden style="display:none"':''}><div><label for="xs">Sets</label><input id="xs" inputmode="numeric" maxlength="2" value="${live?1:e.sets}"></div><div><label for="xr">First-time reps</label><input id="xr" inputmode="numeric" maxlength="3" value="${live?1:e.reps}"></div></div>
+  <div class="two" ${live?'hidden style="display:none"':''}><div><label for="xs">Sets</label><input id="xs" inputmode="numeric" maxlength="2" value="${live?1:e.sets}"></div><div><label for="xr">Target reps</label><input id="xr" inputmode="numeric" maxlength="3" value="${live?1:e.reps}"></div></div>
   <div><label for="xp">Weight change per tap of + or −</label><select id="xp">${opt(STEPS.map(s=>[s,s+' kg']),e.step)}</select></div>
   <p id="xe" role="alert" style="color:var(--bad)"></p>
   ${isNew?'':'<p class="small muted">Renaming keeps this exercise\'s history. For a different exercise, add a new one instead.</p>'}
@@ -453,17 +461,22 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
     const list=fromWorkout?db.active.exercises:db.plan.exercises;
     const dup=list.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase());
     const inPlan=live&&db.plan.exercises.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase());
-    if(err||dup||inPlan){$('#xe').textContent=err||(dup?'That exercise is already in this workout.':'My workout already has an exercise with that name.');return}
+    const elsewhere=!isNew&&(db.extra?.coach?.others||[]).find(w=>w.exercises.some(x=>x.id===e.id)&&w.exercises.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase()));
+    if(err||dup||inPlan||elsewhere){$('#xe').textContent=err||(elsewhere?elsewhere.name+' already has an exercise with that name.':dup?'That exercise is already in this workout.':db.plan.name+' already has an exercise with that name.');return}
     const out={...e,name,muscle:$('#xm').value,load:$('#xl').value,sets,reps,step:+$('#xp').value};
     if(isNew){const old=knownId(name,out.load);if(old&&!list.some(x=>x.id===old))out.id=old}
     closeSheet();cb(out);
   });
   if(isNew){let m,l;$('#xm').onchange=()=>m=1;$('#xl').onchange=()=>l=1;$('#xn').oninput=ev=>{const g=guess(ev.target.value);if(!m)$('#xm').value=g.muscle;if(!l)$('#xl').value=g.load};$('#xn').focus()}
 }
+/* the exercises in the other saved workouts: see coach.js */
+const otherLifts=()=>{const o=db.extra?.coach?.others;return Array.isArray(o)?o.flatMap(p=>p?.exercises||[]):[]};
+const tellParts=(n,x)=>PQ.parts.forEach(p=>p[n]&&partTry(p,c=>p[n](c,x)));
 /* Re-adding an exercise you've done before reconnects it to its history. */
 function knownId(name,load){
-  const all=[...db.plan.exercises,...[...db.workouts].reverse().flatMap(w=>w.exercises)];
-  return all.find(e=>e.name.toLowerCase()===name.toLowerCase()&&e.load===load)?.id;
+  const all=[...db.plan.exercises,...otherLifts(),...[...db.workouts].reverse().flatMap(w=>w.exercises)];
+  const is=e=>e.name.toLowerCase()===name.toLowerCase(),live=[...db.plan.exercises,...otherLifts()];
+  return all.find(e=>is(e)&&e.load===load&&!live.some(x=>x.id===e.id&&!is(x)))?.id; /* not if that lift has been renamed since: they'd share a history */
 }
 
 /* ---------- workout logic ---------- */
@@ -522,8 +535,9 @@ function finish(update={}){
   db.workouts.push({...w,end,savedAt:now,bk:false,exercises:w.exercises.map(({added,n0,...e})=>({...e,sets:e.sets.filter(s=>s.t).map(({auto,...s})=>s)})).filter(e=>e.sets.length)});
   db.workouts.sort((a,b)=>a.start-b.start);db.active=null;
   if(!save()){db=JSON.parse(before);return render()}
+  tellParts('finished',w);
   const at=+/^{"at":(\d+)/.exec(kept(KEY_UNDO))?.[1];if(at&&now-at>30*864e5)try{localStorage.removeItem(KEY_UNDO)}catch{} /* the undo copy of a restore lasts a month */
-  $('#toast').classList.remove('on');ui.open=w.id;ui.head=pick(HEADS);ui.seen=false;ui.view='done';ui.moved=performance.now();render('top');ui.seen=true;
+  $('#toast').classList.remove('on');ui.open=w.id;ui.head=pick(HEADS);ui.seen=false;ui.all=null;ui.view='done';ui.moved=performance.now();render('top');ui.seen=true;
 }
 
 /* ---------- backup ---------- */
@@ -561,8 +575,9 @@ const since=u=>{const has=new Set(u.db.workouts.map(w=>w.id));return db.workouts
 /* body weight and tape entries from the stats vault: [day, ...numbers] */
 const bodyRows=d=>Array.isArray(d.extra?.charts?.rows)?d.extra.charts.rows.filter(Array.isArray):[];
 function withSince(u){
-  const old=bodyRows(u.db),rows=bodyRows(db).filter(r=>u.at&&r[0]>=dayNo(u.at)&&!old.some(o=>o[0]===r[0])),x=u.db.extra||{};
+  const old=bodyRows(u.db),rows=bodyRows(db).filter(r=>u.at&&r[0]>=dayNo(u.at)&&!old.some(o=>o[0]===r[0])),x={...u.db.extra};
   const changed=new Map(db.workouts.filter(w=>!w.bk).map(w=>[w.id,w])); /* corrected or finished off since */
+  for(const p of PQ.parts)if(p.since&&db.extra?.[p.id])try{x[p.id]=p.clean(p.since(p.clean(x[p.id]),p.clean(db.extra[p.id]),u.at))}catch{}
   return {...u.db,workouts:[...u.db.workouts.map(w=>changed.get(w.id)||w),...since(u)].sort((a,b)=>a.start-b.start),
     extra:rows.length?{...x,charts:{...db.extra.charts,...x.charts,rows:[...old,...rows].sort((a,b)=>a[0]-b[0])}}:x};
 }
@@ -583,7 +598,7 @@ function restoreText(text){
   if(canRestore()!==true)return;
   const n=d.workouts.length,last=d.workouts[n-1],un=unbacked(),body=bodyRows(db).length;
   d.workouts.forEach(w=>w.bk=true);
-  ask('Restore this backup?',`It has ${plural(n,'workout')}${last?', the latest from '+day(last.start):''}${d.active?', and one still in progress':''}. It will replace the ${plural(db.workouts.length,'workout')} on this phone${un?`, including ${un} not in any backup`:''}${body?`, and your ${body} body ${body===1?'entry':'entries'}`:''}. You can undo this in Camp for a month.`,'Replace my data',()=>{
+  ask('Restore this backup?',`It has ${plural(n,'workout')}${last?', the latest from '+day(last.start):''}${d.active?', and one still in progress':''}. It will replace the ${plural(db.workouts.length,'workout')} on this phone${un?`, including ${un} not in any backup`:''}${body?`, and your ${body} body ${body===1?'entry':'entries'}`:''}. Your workout plans are replaced too. You can undo this in Camp for a month.`,'Replace my data',()=>{
     /* a second restore in a row keeps the first undo copy, unless everything in that is safe in a backup file */
     const old=db,oldUndo=kept(KEY_UNDO),u=undoCopy();
     try{localStorage.setItem(KEY_UNDO,pack({at:Date.now(),...(u&&(u.db.workouts.some(w=>!w.bk)||bodyRows(u.db).length)?withSince(u):db)}))}catch{return toast('Not enough room to restore safely. Nothing was changed.')}
@@ -597,7 +612,7 @@ function restoreText(text){
 const already=(list,e)=>list.some(x=>x.id===e.id||x.name.toLowerCase()===e.name.toLowerCase())&&(toast(e.name+' is already back.'),true);
 const planEdit=()=>{db.plan.starter=false;save();render()};
 const acts={
-  go(d){ui.view=d.v;ui.open=null;ui.item=null;render('top')},
+  go(d){ui.view=d.v;ui.open=null;ui.item=null;ui.all=null;render('top')},
   pageback(){ui.page=ui.trail.pop();render('top')},
   page(d){
     /* a page opened from another page goes back to that page first */
@@ -626,23 +641,24 @@ const acts={
     if(!out)return acts.rmex();
     const {name,muscle,load,step}=out,p=db.plan.exercises.find(p=>p.id===e.id);
     if(load!==e.load)e.sets.forEach(s=>{if(!s.t)s.w=load==='body'?0:null});
-    Object.assign(e,{name,muscle,load,step});if(p)Object.assign(p,{name,muscle,load,step});save();render()},true)},
+    Object.assign(e,{name,muscle,load,step});if(p)Object.assign(p,{name,muscle,load,step});save();tellParts('edited',e);render()},true)},
   addex(){exerciseSheet({id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5},true,e=>{db.active.exercises.push({...liveExercise(e),added:true});ui.ei=db.active.exercises.length-1;ui.si=0;save();render('cur')},true)},
   finish(){const t=totals(db.active),left=t.planned-t.ticked;
     if(!t.ticked)return ask('No sets ticked yet','Only ticked sets are saved, so there is nothing to finish. Discard this workout?','Discard workout',discard);
     const c=planChanged(),box=(n,on,t)=>`<label class="check"><input type="checkbox" name="${n}" ${on}><span>${t}</span></label>`,
-      ch=(c.added.length?box('added','checked',`Add ${esc(c.added.map(e=>e.name).join(', '))} to My workout`):'')+(c.counts.length?box('counts','',"Use today's number of sets from now on"):'');
+      ch=(c.added.length?box('added','checked',`Add ${esc(c.added.map(e=>e.name).join(', '))} to ${esc(db.plan.name)}`):'')+(c.counts.length?box('counts','',"Use today's number of sets from now on"):'');
     ask('Finish workout?',left?`${plural(left,'set')} not ticked. ${left===1?"It won't":"They won't"} be saved.`:'Every set is ticked.','Finish',finish,false,ch)},
   discard(){ask('Discard this workout?',`${plural(totals(db.active).ticked,'ticked set')} will be deleted. This can't be undone.`,'Discard workout',discard)},
   edit(d){const i=+d.i,isNew=i<0,e=isNew?{id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5}:db.plan.exercises[i];
     exerciseSheet(e,isNew,out=>{const p=db.plan;
       if(!out){p.exercises.splice(i,1);planEdit();return toast(e.name+' deleted.','Undo',()=>{if(already(p.exercises,e))return;p.exercises.splice(i,0,e);planEdit()})}
-      isNew?p.exercises.push(out):p.exercises[i]=out;planEdit()})},
+      isNew?p.exercises.push(out):p.exercises[i]=out;planEdit();if(!isNew)tellParts('edited',out)})},
   up(d){const x=db.plan.exercises,i=+d.i;[x[i-1],x[i]]=[x[i],x[i-1]];planEdit()},
   down(d){const x=db.plan.exercises,i=+d.i;[x[i+1],x[i]]=[x[i],x[i+1]];planEdit()},
   keep(){planEdit()},
   rename(){sheet(`<h2>Rename workout</h2><div class="form"><label for="pn">Name</label><input id="pn" maxlength="40" value="${esc(db.plan.name)}"></div><button class="btn go" data-m="yes">Save</button><button class="btn" data-m="no">Cancel</button>`,m=>{const v=$('#pn').value.trim();closeSheet();if(m==='yes'&&v){db.plan.name=v;save();render()}})},
   open(d){ui.open=ui.open===d.id?null:d.id;render()},
+  more(d){ui.all={...ui.all,[d.k]:!ui.all?.[d.k]};render()},
   item(d){ui.item=ui.item?.[0]===d.k&&ui.item[1]===+d.i?null:[d.k,+d.i];render()},
   del(d){const w=db.workouts.find(w=>w.id===d.id);if(w)ask('Delete this workout?',`${day(w.start)} will be removed from your history. This can't be undone.`,'Delete',()=>{db.workouts=db.workouts.filter(x=>x.id!==w.id);save();render()})},
   /* put right a slip in a finished workout; levels and bests are worked out again from the log */
@@ -666,7 +682,7 @@ const acts={
   restore(){if(canRestore()!==true)return;$('#file').value='';$('#file').click()},
   unrestore(){if(canRestore()!==true)return;const u=undoCopy();if(!u)return toast("The undo copy couldn't be read.");
     const k=since(u).length;
-    ask('Undo the last restore?',`This brings back the ${plural(u.db.workouts.length,'workout')} you had before restoring${k?`, and keeps the ${plural(k,'workout')} you have logged since`:''}.`,'Undo restore',()=>{
+    ask('Undo the last restore?',`This brings back the ${plural(u.db.workouts.length,'workout')} you had before restoring${k?`, and keeps the ${plural(k,'workout')} you have logged since`:''}. Your saved workout plans go back to how they were too.`,'Undo restore',()=>{
       const old=db;db=withSince(u);if(!save(true)){db=old;saveFailed=false;return toast('Not enough room to undo. Nothing was changed.')}
       try{localStorage.removeItem(KEY_UNDO)}catch{} render('top');toast('Restore undone.')},false)},
   update(){if(ui.update?.state!=='installed')return location.reload();ui.wantUpdate=true;ui.update.postMessage('go')}
@@ -692,7 +708,7 @@ document.addEventListener('click',ev=>{
   const m=ev.target.closest('[data-m]');if(m){if(now-sheetAt<450)return;ui.moved=now;return modalDone?.(m.dataset.m)} /* the second half of a double tap must not answer a sheet */
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   const x=b.dataset.a;if(second)return;
-  if(/^(pick|ex|addset|start|resume|toast|rmset|tick)$/.test(x))ui.moved=now;
+  if(/^(pick|ex|addset|start|resume|toast|rmset|tick|more|coach\.(start|again|make|accept|drop|use|swap|less))$/.test(x))ui.moved=now;
   const [id,n]=x.split('.');if(!n)return acts[id](b.dataset);
   const p=PQ.parts.find(p=>p.id===id);if(p?.acts?.[n])partTry(p,c=>p.acts[n](b.dataset,c));
 });
