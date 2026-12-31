@@ -35,7 +35,7 @@ function ticks(lo,hi,n=3){
   return out;
 }
 const tick=v=>v>=1e4?kg((v/1e3).toFixed(1))+'K':v.toLocaleString('en-GB',{maximumFractionDigits:2});
-const table=(head,rows)=>`<details><summary>Show the numbers</summary><div class="wide"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+const table=(head,rows)=>`<details><summary>Show the numbers</summary><div class="scrollx"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
 const tiles=a=>`<div class="card paper tiles">${a.map(([n,t])=>`<div><b class="num">${n}</b><span>${t}</span></div>`).join('')}</div>`;
 const card=(title,body)=>`<div class="card paper stack"><h2>${title}</h2>${body}</div>`;
 const note=t=>`<p class="small muted">${t}</p>`;

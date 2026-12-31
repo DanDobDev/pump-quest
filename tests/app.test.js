@@ -55,9 +55,9 @@ let p=await ctx.newPage();p.setDefaultTimeout(8000);const errs=[];p.on('pageerro
  await a('pick',0).click();await p.fill('#fw','');await p.fill('#fr','');d=(await data()).active.exercises[0].sets[0];ok('clearing ticked set keeps values',d.w===22.5&&d.r===10);
  await a('finish').tap();await p.locator('[data-m=yes]').tap();ok('double tap cannot skip confirm',!!(await data()).active&&await p.locator('.sheet').count()===1);
  await p.waitForTimeout(500);await p.locator('[data-m=no]').click();await p.evaluate(()=>window.REAL=0);
- await a('addex').click();await p.fill('#xn','Dumbbell chin up');ok('guesses type from name',await p.inputValue('#xm')==='back'&&await p.inputValue('#xl')==='body');await shot('13-add');await p.locator('[data-m=save]').click();
+ await p.locator('[data-k=lib]').click();await a('addex').click();await p.fill('#xn','Dumbbell chin up');ok('guesses type from name',await p.inputValue('#xm')==='back'&&await p.inputValue('#xl')==='body');await shot('13-add');await p.locator('[data-m=save]').click();
  ok('bodyweight ready to tick at 0',await p.inputValue('#fw')==='0');await p.locator('.tickbig').click();await shot('14-body');
- await a('ex',0).click();await a('editlive').click();await p.selectOption('#xl','hand');await p.locator('[data-m=save]').click();d=await data();ok('edit exercise mid-workout',d.active.exercises[0].load==='hand'&&d.plan.exercises[0].load==='hand'&&d.active.exercises[0].sets.length===3);
+ await p.selectOption('#grp','all');await a('ex',0).click();await a('editlive').click();await p.selectOption('#xl','hand');await p.locator('[data-m=save]').click();d=await data();ok('edit exercise mid-workout',d.active.exercises[0].load==='hand'&&d.plan.exercises[0].load==='hand'&&d.active.exercises[0].sets.length===3);
  await a('editlive').click();await p.locator('[data-m=delete]').click();await a('toast').click();ok('remove exercise + undo',(await data()).active.exercises.length===13);
  await p.evaluate(()=>{const D=JSON.parse(localStorage['pumpquest:data']),k=48*36e5;D.active.start-=k;D.active.exercises.forEach(e=>e.sets.forEach(s=>{if(s.t)s.t-=k}));localStorage['pumpquest:data']=JSON.stringify(D)});
  await p.reload();ok('stale workout asks',(await p.textContent('.sheet')).includes('Still on this workout'));await p.waitForTimeout(500);await p.locator('[data-m=yes]').click();d=await data();

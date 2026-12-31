@@ -394,7 +394,7 @@ function groupPicker(w,g){
 function choices(g,list){
   const has=x=>list.some(e=>e.name.toLowerCase()===x.name.toLowerCase()||Lib.same(x,e.name)),own=[],seen=new Set();
   for(const e of [...db.plan.exercises,...otherLifts(),...[...db.workouts].reverse().flatMap(w=>w.exercises)]){
-    const k=e.name.toLowerCase();if(seen.has(k)||Lib.groupOf(e)!==g)continue;seen.add(k);if(!has(e)&&!list.some(x=>x.id===e.id))own.push({...e,mine:true})}
+    const k=e.name.toLowerCase();if(seen.has(k)||Lib.groupOf(e)!==g)continue;seen.add(k);const {sets,reps,...x}=e;if(!has(e)&&!list.some(x=>x.id===e.id))own.push({...x,mine:true})}
   return [...own,...Lib.of(g).filter(x=>!has(x)&&!own.some(e=>Lib.same(x,e.name)))];
 }
 const choiceRow=(x,attr,on)=>{const l=x.mine&&lastSets(x.id,x.load),b=l&&l[l.length-1];
@@ -474,7 +474,7 @@ function toast(msg,label,fn){
 /* Guess muscle and weight type from the name, so adding mid-workout is just typing and tapping Add */
 function guess(n){
   const t=(re,v)=>re.test(n)?v:null;
-  return {muscle:Lib.hint(n)||(window.PQLibrary?'misc':'other'),
+  return {muscle:Lib.hint(n),
     load:t(/pull.?up|chin.?up|\bdips?\b|push.?up|press.?up/i,'body')||(!/cable|machine|dumbbell|weighted/i.test(n)&&t(/sit.?up|crunch|plank|leg raise|knee raise|burpee/i,'body'))||t(/dumbbell|\bdb\b|lateral/i,'hand')||'total'};
 }
 function exerciseSheet(e,isNew,cb,fromWorkout){
@@ -503,7 +503,7 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
     if(isNew){const old=knownId(name,out.load);if(old&&!list.some(x=>x.id===old))out.id=old}
     closeSheet();cb(out);
   });
-  if(isNew){let m=!!e.group&&e.group!=='misc',l;$('#xm').onchange=()=>m=1;$('#xl').onchange=()=>l=1;$('#xn').oninput=ev=>{const g=guess(ev.target.value);if(!m)$('#xm').value=g.muscle;if(!l)$('#xl').value=g.load};$('#xn').focus()}
+  if(isNew){let m,l;const from=$('#xm').value; /* the name decides, else the group you came from */$('#xm').onchange=()=>m=1;$('#xl').onchange=()=>l=1;$('#xn').oninput=ev=>{const g=guess(ev.target.value);if(!m)$('#xm').value=g.muscle||from;if(!l)$('#xl').value=g.load};$('#xn').focus()}
 }
 /* the exercises in the other saved workouts: see coach.js */
 const otherLifts=()=>{const o=db.extra?.coach?.others;return Array.isArray(o)?o.flatMap(p=>p?.exercises||[]):[]};
@@ -802,7 +802,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id!=='grp'||!db.active)return;
   const g=e.target.value,ex=db.active.exercises,mine=ex.map((x,i)=>i).filter(i=>g==='all'||Lib.groupOf(ex[i])===g);
-  ui.group=g;ui.all={...ui.all,lib:false};ui.ei=mine.find(i=>ex[i].sets.some(s=>!s.t))??-1;ui.si=ui.ei<0?-1:ex[ui.ei].sets.findIndex(s=>!s.t);render('top');$('#grp').focus({preventScroll:true})});
+  ui.group=g;ui.all={...ui.all,lib:false};const left=i=>ex[i].sets.some(s=>!s.t);if(!mine.includes(ui.ei)||!left(ui.ei))ui.ei=mine.find(left)??mine[0]??-1;ui.si=ui.ei<0?-1:ex[ui.ei].sets.findIndex(s=>!s.t);render('top');$('#grp').focus({preventScroll:true})});
 document.addEventListener('focusin',e=>{if(e.target.id==='fw'||e.target.id==='fr')setTimeout(()=>e.target.select?.(),0)});
 document.addEventListener('focusout',e=>{const s=db.active&&cur();if(!s)return;
   if(e.target.id==='fw')e.target.value=s.w==null?'':kg(s.w);if(e.target.id==='fr')e.target.value=s.r||''});
