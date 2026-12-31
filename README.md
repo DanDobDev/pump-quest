@@ -8,6 +8,7 @@ A workout logger for the iPhone Home Screen. Free, works offline, and keeps work
 - `game.js` holds the game rules: levels, bests, boss, quests, badges and loot, all worked out from the workout log. Check it with `node tests/game.test.js`.
 - `hero.js` is the character who grows with your lifts: the growth rules and the drawing. `tests/hero.test.js` checks it.
 - `stats.js` does the sums for the Log tab's Progress screens; `charts.js` and `charts.css` draw them. `tests/charts.test.js` checks the sums and `tests/charts.app.test.js` the screens.
+- `hero-look.js` lets you choose his skin, hair and face, and which loot he wears. `tests/look.test.js` checks it.
 - `fonts/` has Jersey 15, free under the SIL Open Font License.
 - `sw.js` keeps an offline copy. **Raise the number in `VERSION` whenever any app file changes**, or phones keep the old version.
 - `manifest.json` and `icon.png` give it a name and icon on the Home Screen.
