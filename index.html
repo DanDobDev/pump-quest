@@ -702,7 +702,7 @@ document.addEventListener('click',ev=>{
   const m=ev.target.closest('[data-m]');if(m){if(now-sheetAt<450)return;ui.moved=now;return modalDone?.(m.dataset.m)} /* the second half of a double tap must not answer a sheet */
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   const x=b.dataset.a;if(second)return;
-  if(/^(pick|ex|addset|start|resume|toast|rmset|tick|page|coach\.(start|again|make|accept|drop|use|swap|less))$/.test(x))ui.moved=now;
+  if(/^(pick|ex|addset|start|resume|toast|rmset|tick|coach\.(start|again|make|accept|drop|use|swap|less))$/.test(x))ui.moved=now;
   const [id,n]=x.split('.');if(!n)return acts[id](b.dataset);
   const p=PQ.parts.find(p=>p.id===id);if(p?.acts?.[n])partTry(p,c=>p.acts[n](b.dataset,c));
 });
