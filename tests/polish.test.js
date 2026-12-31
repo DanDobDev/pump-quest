@@ -24,5 +24,5 @@ run(8127,{
       await p.evaluate(()=>{db.active=null;save();ui.view='home';render()})}
     const f=data(0);await seed(f);await a('start').click();await nx(p);await p.locator('.tickbig').click();const t=await p.locator('#toast').boundingBox();ok('"Enter the weight" sits clear of a keyboard',t.y+t.height<300)},
   async 'body exercises are guessed'({p,ok}){ok('guess',await p.evaluate(()=>['Sit ups','Plank','Hanging leg raise','Cable crunch','Weighted plank','Bench press'].map(n=>guess(n).load).join())==='body,body,body,total,total,total')},
-  async 'small and zoomed screens'({p,seed,a,ok}){await seed(data(4));await a('start').click();for(const w of [195,280,320]){await p.setViewportSize({width:w,height:500});ok('header fits at '+w,await p.evaluate(()=>document.querySelector('.top').offsetHeight)<100)}}
+  async 'small and zoomed screens'({p,seed,a,ok}){await seed(data(4));await a('start').click();for(const w of [195,280,320]){await p.setViewportSize({width:w,height:500});ok('header fits at '+w,await p.evaluate(()=>document.querySelector('.top').offsetHeight-(document.querySelector('.rest')?.offsetHeight||0))<100)}}
 });

@@ -1,7 +1,7 @@
 /* The Progress screens in a real browser. Run: NODE_PATH=$(npm root -g) node tests/charts.app.test.js
-   Leaves screenshots in the temp folder. PORT=8131 by default. */
+   Leaves screenshots in the temp folder. PORT=8141 by default. */
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),os=require('os');
-const A=path.join(__dirname,'..'),PORT=+process.env.PORT||8131,S=path.join(os.tmpdir(),'pump-quest-charts/');fs.mkdirSync(S,{recursive:true});
+const A=path.join(__dirname,'..'),PORT=+process.env.PORT||8141,S=path.join(os.tmpdir(),'pump-quest-charts/');fs.mkdirSync(S,{recursive:true});
 const T={html:'text/html',js:'text/javascript',json:'application/json',png:'image/png',css:'text/css',woff2:'font/woff2'};
 const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].slice(1)||'index.html';try{const b=fs.readFileSync(path.join(A,p));r.writeHead(200,{'content-type':T[p.split('.').pop()]});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(PORT);
 const ok=(n,c)=>{console.log((c?'ok   ':'FAIL ')+n);if(!c)process.exitCode=1};
