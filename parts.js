@@ -6,6 +6,9 @@
                                         // logRow(ctx, workout) above each workout in the log, logItem(ctx, workout) inside an opened one,
                                         // village(ctx) on the village page, lootItem(ctx, item) under a tapped loot item, rest(ctx) under the open exercise while logging,
                                         // scene inside the camp picture, tale(ctx, workout) on the finish screen, timer(ctx) a strip in the workout header
+                                        // planTop above the exercise list, start under the Start button, hint(ctx, exercise) above the sets of the open exercise
+     finished(ctx, workout){},           // just after a workout is saved
+     edited(ctx, exercise){},            // an exercise's name, muscle, weight meaning or step was changed
      replace: {history(ctx){...}},       // take over a tab's content; return null to leave it as it is
      pages: {main(ctx, arg){...}},       // a full screen of its own with a back button: data-a="page" data-p="charts.main" data-arg="..."
      acts: {pick(data, ctx){...}},       // taps: data-a="charts.pick", other data- values arrive in `data`

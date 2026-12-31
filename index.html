@@ -43,6 +43,9 @@
 <script src="./extras.js"></script>
 <link rel="stylesheet" href="./rest.css">
 <script src="./rest.js"></script>
+<link rel="stylesheet" href="./coach.css">
+<script src="./coach-data.js"></script>
+<script src="./coach.js"></script>
 <script>
 'use strict';
 /* If a helper file didn't arrive, log without it */
@@ -240,7 +243,7 @@ function fanfare(ic,title,text){
     fx('fanfare',icon(f[0],'l')+`<div><b>${esc(f[1])}</b><span class="small">${esc(f[2]||'')}</span></div>`,null,null,3200);fanfareT=setTimeout(next,3250)};next();
 }
 /* ---------- extra features (parts.js) ---------- */
-const partCtx=p=>({db,view:ui.view,get store(){return db.extra?.[p.id]||{}}, /* read afresh each time: another tab may have saved since */
+const partCtx=p=>({get db(){return db},view:ui.view,get store(){return db.extra?.[p.id]||{}}, /* read afresh each time: another tab may have saved since */
   save(x){db.extra={...db.extra,[p.id]:x};return save()},render:()=>render(),go:v=>acts.go({v}),page:(n,arg)=>acts.page({p:n,arg}),
   toast:t=>toast(t),sheet,closeSheet,ask,esc,icon,meter,MUSCLES,slot:(n,x)=>slot(n,x)});
 const partTry=(p,f)=>{try{return f(partCtx(p))}catch(e){console.warn('part',p.id,e);return null}};
@@ -307,6 +310,7 @@ function home(){
   else{
     h+=`<div class="card stack"><div class="row">${icon('plan','l')}<div class="grow"><h2 style="overflow-wrap:anywhere">${esc(db.plan.name)}</h2><p class="muted small">${plural(db.plan.exercises.length,'exercise')}, ${plural(db.plan.exercises.reduce((n,e)=>n+e.sets,0),'set')}</p></div></div>`;
     h+=db.plan.exercises.length?`<button class="btn go big" data-a="start">Start workout</button>`:`<button class="btn go big" data-a="go" data-v="plan">Add exercises</button>`;
+    h+=slot('start');
     if(!db.workouts.length)h+=`<p>${foe?`<b>${esc(foe.name)} has taken over the gym.</b> `:''}Every set you tick lands a hit and grows your hero.</p><p class="small muted">Enter your weights as you go. Next time, every set starts with what you did last.</p>`;
     h+='</div>';
   }
@@ -322,7 +326,7 @@ function home(){
 }
 
 function plan(){
-  const p=db.plan;let h=`<div class="stack">${heading('plan','My workout')}`;
+  const p=db.plan;let h=`<div class="stack">${heading('plan',esc(p.name))}`+slot('planTop');
   if(p.starter)h+=`<div class="note"><b>Your exercises are in.</b><p class="small">Each one starts with 3 sets, which is our guess. Tap an exercise to change it, and check what its weight means: barbell total, each dumbbell, or added to bodyweight.</p><button class="link" style="padding:0" data-a="keep">Got it</button></div>`;
   if(db.active)h+=`<p class="note small">Changes here apply from your next workout, not the one in progress.</p>`;
   p.exercises.forEach((e,i)=>{h+=`<div class="card row" style="padding:10px"><button class="grow" style="text-align:left;min-height:48px" data-a="edit" data-i="${i}"><span class="row">${icon(e.muscle)}<span class="grow"><h3>${esc(e.name)}</h3><span class="small muted">${MUSCLES[e.muscle][0]}, ${plural(e.sets,'set')}</span></span></span></button>
@@ -357,7 +361,7 @@ function workout(){
     const open=ei===ui.ei,d=e.sets.filter(s=>s.t).length,col=MUSCLES[e.muscle][1];
     h+=`<section class="ex"><button class="exhead" data-a="ex" data-i="${ei}" aria-expanded="${open}"><div class="row">${icon(e.muscle,'s')}<h3 class="grow">${esc(e.name)}</h3><span class="num ${d===e.sets.length?'':'muted'}" style="${d===e.sets.length?'color:var(--good)':''}">${d}/${e.sets.length}</span></div>${barbell(e.sets,col,{h:open?48:32,fresh:ui.fresh&&ui.fresh[0]===ei?ui.fresh[1]:-1})}</button>`;
     if(open){
-      h+='<div class="body">';
+      h+='<div class="body">'+slot('hint',e);
       e.sets.forEach((s,si)=>{h+=si===ui.si?curSet(e,s,si):`<div class="set ${s.t?'done':''}"><button class="pick num" data-a="pick" data-i="${si}"><span class="n">${si+1}</span><span>${setText(s,e.load)}</span>${s.warm?'<span class="tag">Warm-up</span>':''}</button><button class="tick" data-a="tick" data-i="${si}" aria-label="${s.t?'Untick':'Tick'} set ${si+1}"><i>${CK}</i></button></div>`});
       h+=`<div class="tools"><button class="link" data-a="addset">Add set</button><button class="link" data-a="rmset">Remove set</button><button class="link" data-a="editlive">Edit exercise</button></div>${slot('rest')}</div>`;
     }
@@ -441,7 +445,7 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
   <div><label for="xn">Name</label><input id="xn" maxlength="60" value="${esc(e.name)}" placeholder="e.g. Cable fly" autocapitalize="sentences"></div>
   <div><label for="xm">Muscle</label><select id="xm">${opt(Object.entries(MUSCLES).map(([k,v])=>[k,v[0]]),e.muscle)}</select></div>
   <div><label for="xl">What the weight means</label><select id="xl">${opt(Object.entries(LOADS),e.load)}</select></div>
-  <div class="two" ${live?'hidden style="display:none"':''}><div><label for="xs">Sets</label><input id="xs" inputmode="numeric" maxlength="2" value="${live?1:e.sets}"></div><div><label for="xr">First-time reps</label><input id="xr" inputmode="numeric" maxlength="3" value="${live?1:e.reps}"></div></div>
+  <div class="two" ${live?'hidden style="display:none"':''}><div><label for="xs">Sets</label><input id="xs" inputmode="numeric" maxlength="2" value="${live?1:e.sets}"></div><div><label for="xr">Target reps</label><input id="xr" inputmode="numeric" maxlength="3" value="${live?1:e.reps}"></div></div>
   <div><label for="xp">Weight change per tap of + or −</label><select id="xp">${opt(STEPS.map(s=>[s,s+' kg']),e.step)}</select></div>
   <p id="xe" role="alert" style="color:var(--bad)"></p>
   ${isNew?'':'<p class="small muted">Renaming keeps this exercise\'s history. For a different exercise, add a new one instead.</p>'}
@@ -453,17 +457,22 @@ function exerciseSheet(e,isNew,cb,fromWorkout){
     const list=fromWorkout?db.active.exercises:db.plan.exercises;
     const dup=list.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase());
     const inPlan=live&&db.plan.exercises.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase());
-    if(err||dup||inPlan){$('#xe').textContent=err||(dup?'That exercise is already in this workout.':'My workout already has an exercise with that name.');return}
+    const elsewhere=!isNew&&(db.extra?.coach?.others||[]).find(w=>w.exercises.some(x=>x.id===e.id)&&w.exercises.some(x=>x.id!==e.id&&x.name.toLowerCase()===name.toLowerCase()));
+    if(err||dup||inPlan||elsewhere){$('#xe').textContent=err||(elsewhere?elsewhere.name+' already has an exercise with that name.':dup?'That exercise is already in this workout.':db.plan.name+' already has an exercise with that name.');return}
     const out={...e,name,muscle:$('#xm').value,load:$('#xl').value,sets,reps,step:+$('#xp').value};
     if(isNew){const old=knownId(name,out.load);if(old&&!list.some(x=>x.id===old))out.id=old}
     closeSheet();cb(out);
   });
   if(isNew){let m,l;$('#xm').onchange=()=>m=1;$('#xl').onchange=()=>l=1;$('#xn').oninput=ev=>{const g=guess(ev.target.value);if(!m)$('#xm').value=g.muscle;if(!l)$('#xl').value=g.load};$('#xn').focus()}
 }
+/* the exercises in the other saved workouts: see coach.js */
+const otherLifts=()=>{const o=db.extra?.coach?.others;return Array.isArray(o)?o.flatMap(p=>p?.exercises||[]):[]};
+const tellParts=(n,x)=>PQ.parts.forEach(p=>p[n]&&partTry(p,c=>p[n](c,x)));
 /* Re-adding an exercise you've done before reconnects it to its history. */
 function knownId(name,load){
-  const all=[...db.plan.exercises,...[...db.workouts].reverse().flatMap(w=>w.exercises)];
-  return all.find(e=>e.name.toLowerCase()===name.toLowerCase()&&e.load===load)?.id;
+  const all=[...db.plan.exercises,...otherLifts(),...[...db.workouts].reverse().flatMap(w=>w.exercises)];
+  const is=e=>e.name.toLowerCase()===name.toLowerCase(),live=[...db.plan.exercises,...otherLifts()];
+  return all.find(e=>is(e)&&e.load===load&&!live.some(x=>x.id===e.id&&!is(x)))?.id; /* not if that lift has been renamed since: they'd share a history */
 }
 
 /* ---------- workout logic ---------- */
@@ -522,6 +531,7 @@ function finish(update={}){
   db.workouts.push({...w,end,savedAt:now,bk:false,exercises:w.exercises.map(({added,n0,...e})=>({...e,sets:e.sets.filter(s=>s.t).map(({auto,...s})=>s)})).filter(e=>e.sets.length)});
   db.workouts.sort((a,b)=>a.start-b.start);db.active=null;
   if(!save()){db=JSON.parse(before);return render()}
+  tellParts('finished',w);
   const at=+/^{"at":(\d+)/.exec(kept(KEY_UNDO))?.[1];if(at&&now-at>30*864e5)try{localStorage.removeItem(KEY_UNDO)}catch{} /* the undo copy of a restore lasts a month */
   $('#toast').classList.remove('on');ui.open=w.id;ui.head=pick(HEADS);ui.seen=false;ui.view='done';ui.moved=performance.now();render('top');ui.seen=true;
 }
@@ -584,7 +594,7 @@ function restoreText(text){
   if(canRestore()!==true)return;
   const n=d.workouts.length,last=d.workouts[n-1],un=unbacked(),body=bodyRows(db).length;
   d.workouts.forEach(w=>w.bk=true);
-  ask('Restore this backup?',`It has ${plural(n,'workout')}${last?', the latest from '+day(last.start):''}${d.active?', and one still in progress':''}. It will replace the ${plural(db.workouts.length,'workout')} on this phone${un?`, including ${un} not in any backup`:''}${body?`, and your ${body} body ${body===1?'entry':'entries'}`:''}. You can undo this in Camp for a month.`,'Replace my data',()=>{
+  ask('Restore this backup?',`It has ${plural(n,'workout')}${last?', the latest from '+day(last.start):''}${d.active?', and one still in progress':''}. It will replace the ${plural(db.workouts.length,'workout')} on this phone${un?`, including ${un} not in any backup`:''}${body?`, and your ${body} body ${body===1?'entry':'entries'}`:''}. Your workout plans are replaced too. You can undo this in Camp for a month.`,'Replace my data',()=>{
     /* a second restore in a row keeps the first undo copy, unless everything in that is safe in a backup file */
     const old=db,oldUndo=kept(KEY_UNDO),u=undoCopy();
     try{localStorage.setItem(KEY_UNDO,pack({at:Date.now(),...(u&&(u.db.workouts.some(w=>!w.bk)||bodyRows(u.db).length)?withSince(u):db)}))}catch{return toast('Not enough room to restore safely. Nothing was changed.')}
@@ -627,18 +637,18 @@ const acts={
     if(!out)return acts.rmex();
     const {name,muscle,load,step}=out,p=db.plan.exercises.find(p=>p.id===e.id);
     if(load!==e.load)e.sets.forEach(s=>{if(!s.t)s.w=load==='body'?0:null});
-    Object.assign(e,{name,muscle,load,step});if(p)Object.assign(p,{name,muscle,load,step});save();render()},true)},
+    Object.assign(e,{name,muscle,load,step});if(p)Object.assign(p,{name,muscle,load,step});save();tellParts('edited',e);render()},true)},
   addex(){exerciseSheet({id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5},true,e=>{db.active.exercises.push({...liveExercise(e),added:true});ui.ei=db.active.exercises.length-1;ui.si=0;save();render('cur')},true)},
   finish(){const t=totals(db.active),left=t.planned-t.ticked;
     if(!t.ticked)return ask('No sets ticked yet','Only ticked sets are saved, so there is nothing to finish. Discard this workout?','Discard workout',discard);
     const c=planChanged(),box=(n,on,t)=>`<label class="check"><input type="checkbox" name="${n}" ${on}><span>${t}</span></label>`,
-      ch=(c.added.length?box('added','checked',`Add ${esc(c.added.map(e=>e.name).join(', '))} to My workout`):'')+(c.counts.length?box('counts','',"Use today's number of sets from now on"):'');
+      ch=(c.added.length?box('added','checked',`Add ${esc(c.added.map(e=>e.name).join(', '))} to ${esc(db.plan.name)}`):'')+(c.counts.length?box('counts','',"Use today's number of sets from now on"):'');
     ask('Finish workout?',left?`${plural(left,'set')} not ticked. ${left===1?"It won't":"They won't"} be saved.`:'Every set is ticked.','Finish',finish,false,ch)},
   discard(){ask('Discard this workout?',`${plural(totals(db.active).ticked,'ticked set')} will be deleted. This can't be undone.`,'Discard workout',discard)},
   edit(d){const i=+d.i,isNew=i<0,e=isNew?{id:uid(),name:'',muscle:'other',load:'total',sets:3,reps:10,step:2.5}:db.plan.exercises[i];
     exerciseSheet(e,isNew,out=>{const p=db.plan;
       if(!out){p.exercises.splice(i,1);planEdit();return toast(e.name+' deleted.','Undo',()=>{if(already(p.exercises,e))return;p.exercises.splice(i,0,e);planEdit()})}
-      isNew?p.exercises.push(out):p.exercises[i]=out;planEdit()})},
+      isNew?p.exercises.push(out):p.exercises[i]=out;planEdit();if(!isNew)tellParts('edited',out)})},
   up(d){const x=db.plan.exercises,i=+d.i;[x[i-1],x[i]]=[x[i],x[i-1]];planEdit()},
   down(d){const x=db.plan.exercises,i=+d.i;[x[i+1],x[i]]=[x[i],x[i+1]];planEdit()},
   keep(){planEdit()},
@@ -667,7 +677,7 @@ const acts={
   restore(){if(canRestore()!==true)return;$('#file').value='';$('#file').click()},
   unrestore(){if(canRestore()!==true)return;const u=undoCopy();if(!u)return toast("The undo copy couldn't be read.");
     const k=since(u).length;
-    ask('Undo the last restore?',`This brings back the ${plural(u.db.workouts.length,'workout')} you had before restoring${k?`, and keeps the ${plural(k,'workout')} you have logged since`:''}.`,'Undo restore',()=>{
+    ask('Undo the last restore?',`This brings back the ${plural(u.db.workouts.length,'workout')} you had before restoring${k?`, and keeps the ${plural(k,'workout')} you have logged since`:''}. Your saved workout plans go back to how they were too.`,'Undo restore',()=>{
       const old=db;db=withSince(u);if(!save(true)){db=old;saveFailed=false;return toast('Not enough room to undo. Nothing was changed.')}
       try{localStorage.removeItem(KEY_UNDO)}catch{} render('top');toast('Restore undone.')},false)},
   update(){if(ui.update?.state!=='installed')return location.reload();ui.wantUpdate=true;ui.update.postMessage('go')}
@@ -693,7 +703,7 @@ document.addEventListener('click',ev=>{
   const m=ev.target.closest('[data-m]');if(m){if(now-sheetAt<450)return;ui.moved=now;return modalDone?.(m.dataset.m)} /* the second half of a double tap must not answer a sheet */
   const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   const x=b.dataset.a;if(second)return;
-  if(/^(pick|ex|addset|start|resume|toast|rmset|tick)$/.test(x))ui.moved=now;
+  if(/^(pick|ex|addset|start|resume|toast|rmset|tick|coach\.(start|again|make|accept|drop|use|swap|less))$/.test(x))ui.moved=now;
   const [id,n]=x.split('.');if(!n)return acts[id](b.dataset);
   const p=PQ.parts.find(p=>p.id===id);if(p?.acts?.[n])partTry(p,c=>p.acts[n](b.dataset,c));
 });

@@ -3,7 +3,7 @@ const {data,wo,run}=require('./kit');
 const ex=(id,name,muscle='chest')=>({id,name,muscle,load:'total',step:2.5}),names=[['bench','Bench press'],['row','Row','back'],['press','Shoulder press','shoulders'],['curl','Curl','arms']];
 const four=(done=true)=>{const p=data(0);p.plan.exercises=names.map(n=>({...ex(...n),sets:3,reps:10}));if(done)p.workouts=[wo(1,{exercises:names.map(n=>({...ex(...n),sets:[1,2,3].map(t=>({w:50,r:10,warm:false,t}))}))})];return p};
 const T=(p,s)=>p.locator(s).first(),act=async p=>(await p.evaluate(()=>JSON.parse(localStorage['pumpquest:data']).active));
-const dbl=async(p,s,gap=150)=>{const b=await T(p,s).boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;await p.touchscreen.tap(x,y);await p.waitForTimeout(gap);await p.touchscreen.tap(x,y);await p.waitForTimeout(100)};
+const dbl=async(p,s,gap=150)=>{await T(p,s).scrollIntoViewIfNeeded();const b=await T(p,s).boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;await p.touchscreen.tap(x,y);await p.waitForTimeout(gap);await p.touchscreen.tap(x,y);await p.waitForTimeout(100)};
 const nx=p=>p.waitForTimeout(650),ticked=a=>a.exercises.map(e=>e.sets.filter(s=>s.t).length).join();
 run(8126,{
   async 'a double tap that moves the page never ticks or removes a set'({p,seed,a,ok}){

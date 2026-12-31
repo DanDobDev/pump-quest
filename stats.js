@@ -67,7 +67,8 @@ function series(db,now=Date.now()){
     /* no crown on a slip, or below something already on the chart */
     let top=0;for(const s of x.sessions){if(s.odd||s.best.s<top-1e-9)s.star=false;if(!s.odd)top=Math.max(top,s.best.s)}
   }
-  const order=new Map(db.plan.exercises.map((e,i)=>[e.id,i])),n=order.size;
+  const o=db.extra?.coach?.others,planned=[...db.plan.exercises,...(Array.isArray(o)?o.flatMap(p=>p?.exercises||[]):[])]; /* other saved workouts count as planned too */
+  const order=new Map([...new Set(planned.map(e=>e.id))].map((id,i)=>[id,i])),n=order.size;
   const all=[...map.values()].filter(x=>x.sessions.length);
   all.forEach(x=>{x.planned=order.has(x.id);x.twin=all.some(y=>y!==x&&y.id===x.id)});
   return all.map((x,i)=>[order.has(x.id)?order.get(x.id):n+i,x]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
