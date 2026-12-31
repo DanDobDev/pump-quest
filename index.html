@@ -242,7 +242,7 @@ function fanfare(ic,title,text){
 /* ---------- extra features (parts.js) ---------- */
 const partCtx=p=>({db,view:ui.view,get store(){return db.extra?.[p.id]||{}}, /* read afresh each time: another tab may have saved since */
   save(x){db.extra={...db.extra,[p.id]:x};return save()},render:()=>render(),go:v=>acts.go({v}),page:(n,arg)=>acts.page({p:n,arg}),
-  toast:t=>toast(t),sheet,closeSheet,ask,esc,icon,meter,MUSCLES});
+  toast:t=>toast(t),sheet,closeSheet,ask,esc,icon,meter,MUSCLES,slot:(n,x)=>slot(n,x)});
 const partTry=(p,f)=>{try{return f(partCtx(p))}catch(e){console.warn('part',p.id,e);return null}};
 const slot=(n,x)=>PQ.parts.map(p=>p.slots?.[n]&&partTry(p,c=>p.slots[n](c,x))||'').join('');
 const takeOver=v=>{for(const p of PQ.parts){const h=p.replace?.[v]&&partTry(p,c=>p.replace[v](c));if(h)return h}return null};

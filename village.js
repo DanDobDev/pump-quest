@@ -77,7 +77,7 @@ const at=(list,n)=>list[((n%list.length)+list.length)%list.length];
 function news(db,now=Date.now(),back=1,known){
   const s=S(),weeks=known||s.weeks(db,'all',now),w=weeks[weeks.length-1-back];if(!w)return null;
   const n=w.days.size,kind=n>=GOAL?'full':n?'some':'quiet',sets=[...w.days.values()].reduce((a,b)=>a+b,0);
-  return {no:w.no,from:s.monday(w.no),kind,days:n,sets,split:s.MUSCLES.map(m=>[m,w.sets[m]||0]),head:at(HEADS[kind],w.no),extra:at(EXTRA,w.no)};
+  return {no:w.no,from:s.monday(w.no),kind,days:n,sets,split:[...s.MUSCLES,...(w.sets.other?['other']:[])].map(m=>[m,w.sets[m]||0]),head:at(HEADS[kind],w.no),extra:at(EXTRA,w.no)};
 }
 /* The parts that need the game rules replayed, so only for the news page */
 function details(db,no,now=Date.now()){
@@ -102,26 +102,26 @@ const swatch=k=>`<i class="vdot" data-s="${k}"></i>`;
 function camp(c){
   const db=c.db;if(!db.workouts.length||db.active)return '';
   const now=Date.now(),v=village(db,now),s=S(),wd=(s.dayOf(now)+3)%7,n=wd<2?news(db,now):null; /* on Camp on Monday and Tuesday, then in the village */
-  let h='';
-  if(n)h+=`<button class="card paper row vcard" ${back}news">${c.icon('quests','l')}<span class="grow"><span class="small muted">The Village Crier</span><h3>${c.esc(n.head)}</h3><span class="small">Read last week's news</span></span></button>`;
-  h+=`<button class="card vcard" ${back}rest"><h3>Resting muscles</h3><span class="vrow">${muscles(db,now).map(m=>`<span class="vm">${c.icon(m.muscle)}<span class="small">${swatch(m.state)}${m.state==='today'?'Today':m.ago==null?'Not yet':m.ago===1?'1 day':m.ago+' days'}</span></span>`).join('')}</span></button>`;
-  h+=`<button class="card vcard" ${back}main">${picture(v)}<span class="row" style="margin-top:8px"><h3 class="grow">The village</h3><span class="num muted">${v.built.length} of ${v.of} repaired</span></span></button>`;
-  return h;
+  /* one card, however much is going on: the rest waits in the village */
+  const say=c.slot('village')?"It's a rest day and the campfire is lit.":n?'In the news: '+n.head+'.':v.next?`${v.built.length} of ${v.of} things repaired.`:'Everything is repaired.';
+  return `<div class="card vhome"><button class="vcard" ${back}main">${picture(v)}<h3>The village</h3><span class="small">${c.esc(say)}</span></button><button class="vcard vrest" ${back}rest" aria-label="Resting muscles: days since you trained each one"><span class="small muted">Days since you trained each muscle</span><span class="vrow">${muscles(db,now).map(m=>`<span class="vm">${c.icon(m.muscle)}<span class="small">${swatch(m.state)}${m.state==='today'?'Today':m.ago==null?'Not yet':m.ago===1?'1 day':m.ago+' days'}</span></span>`).join('')}</span></button></div>`;
 }
 function main(c){
   const db=c.db,v=village(db),last=[...v.built].reverse();
   let h=`<div class="title">${c.icon('camp','l')}<h1>The village</h1></div><div class="card">${picture(v,`The village, with ${v.built.length} of ${v.of} things repaired`)}<p class="small muted" style="margin-top:8px">${v.weeks?`Population ${v.weeks}, not counting ducks.`:'Population: none. Even the ducks have left.'}</p></div>`;
+  h+=c.slot('village');
+  const paper=news(db);if(paper)h+=`<button class="card paper row vcard" ${back}news">${c.icon('quests','l')}<span class="grow"><span class="small muted">The Village Crier</span><h3>${c.esc(paper.head)}</h3><span class="small">Read last week's news</span></span></button>`;
+  h+=`<button class="btn" ${back}rest">Resting muscles</button>`;
   h+=`<div class="card paper stack">${v.next?`<h2>Next: ${c.esc(v.next.name.replace(/^(The|A) /,(m,a)=>a.toLowerCase()+' '))}</h2><p>Each week you train on three days, the villagers repair one thing.</p>`:`<h2>All repaired</h2><p>Every building is back up. Each week you train on three days, one more person moves in.</p>`}<p class="small muted">Weeks off cost nothing. Nothing here ever falls down again, and training more than three days doesn't speed it up.</p></div>`;
   if(last.length)h+=`<div class="card paper"><h2 style="margin-bottom:8px">Repaired so far</h2>${last.map(b=>`<div class="vline"><b>${c.esc(b.name)}</b> <span class="small muted">${date(b.day)}</span><p class="small">${c.esc(b.line)}</p></div>`).join('')}</div>`;
-  if(news(db))h+=`<button class="btn" ${back}news">Read the news</button>`;
   return h;
 }
 function rest(c){
   const m=muscles(c.db),col=Object.fromEntries(m.map(x=>[x.muscle,STATES[x.state][1]]));
   return `<div class="title">${c.icon('hero','l')}<h1>Resting muscles</h1></div>
-  <div class="card">${img(root.PQVillageArt?.body(col)||'','')}<div class="vkeys small">${['today','resting','rested',...(m.some(x=>x.state==='none')?['none']:[])].map(k=>`<span>${swatch(k)}${STATES[k][0]}</span>`).join('')}</div></div>
+  <div class="card">${img(root.PQVillageArt?.body(col)||'','')}<div class="vkeys small">${['today','resting','rested',...(m.some(x=>x.state==='none')?['none']:[])].map(k=>`<span>${swatch(k)}${STATES[k][0]}</span>`).join('')}</div><p class="small" style="margin-top:8px">A simple guide, not a measurement: it only counts the days since you logged a set for each muscle.</p></div>
   <div class="card paper">${m.map(x=>`<div class="row vline">${c.icon(x.muscle)}<span class="grow"><b>${c.MUSCLES[x.muscle][0]}</b><br><span class="small muted">${x.text}</span></span><span class="num">${swatch(x.state)}${x.state==='resting'?'Resting':x.state==='today'?'Today':x.state==='none'?'':'Rested'}</span></div>`).join('')}</div>
-  <div class="card paper stack"><h2>How to read it</h2><p>This is a simple guide, not a measurement. It only counts the days since you logged a set for each muscle.</p><p class="small">"Rested" means two days or more have passed. That is a common rule of thumb after hard training, but the real time depends on the workout, your sleep, food and stress. The app can't see any of those, so go by how you feel. If something still hurts, give it longer.</p></div>`;
+  <div class="card paper stack"><h2>How to read it</h2><p>"Rested" means two days or more have passed. That is a common rule of thumb after hard training, but the real time depends on the workout, your sleep, food and stress. The app can't see any of those, so go by how you feel. If something still hurts, give it longer.</p></div>`;
 }
 function newsPage(c,arg){
   const db=c.db,now=Date.now(),weeks=S().weeks(db,'all',now),back1=Math.max(1,Math.min(weeks.length-1,parseInt(arg,10)||1)),n=news(db,now,back1,weeks);
@@ -130,7 +130,7 @@ function newsPage(c,arg){
   if(n.days)facts.push(`Trained on ${plural(n.days,'day')}, ${plural(n.sets,'working set')}.`);
   if(d.pbs.length)facts.push(...d.pbs.slice(0,4).map(t=>'Personal best. '+t+'.'),...(d.pbs.length>4?[`And ${plural(d.pbs.length-4,'more personal best')}.`]:[]));
   if(d.foe)facts.push(d.foe+' was beaten.');
-  if(d.built)facts.push(d.built.name+(/^(Three|The lanterns)/.test(d.built.name)?' have':' has')+(d.built.id==='ducks'?' arrived.':' been repaired.'));
+  if(d.built)facts.push(d.built.name+(/^(Three|The lanterns|The stables)/.test(d.built.name)?' have':' has')+(d.built.id==='ducks'?' arrived.':' been repaired.'));
   if(!facts.length)facts.push('The hero rested. Muscle grows while you recover, so it still counts as part of the plan.');
   const nav=(to,t)=>`<button class="link" ${back}news" data-arg="${to}">${t}</button>`;
   return `<div class="card paper stack crier"><h1>The Village Crier</h1><p class="small muted">Week of ${date(n.from)}. Price: one turnip.</p><h2>${c.esc(n.head)}</h2>${facts.map(f=>`<p>${c.esc(f)}</p>`).join('')}

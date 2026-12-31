@@ -31,7 +31,7 @@ run(8197,{
     for(const [k,t] of [['main','Repaired so far'],['rest','not a measurement']]){
       await p.locator(`[data-p="village.${k}"]`).first().click();ok(k+' opens',(await p.textContent('main')).includes(t));
       ok(k+' fits 320 px',!await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth));ok(k+' has its picture',await p.evaluate(()=>document.querySelector('.vpic')?.naturalWidth>90));
-      await shot(p,'village-'+k);if(k==='main'){await p.locator('[data-p="village.news"]').click();ok('news opens',(await p.textContent('main')).includes('Village Crier'));for(let i=0;i<8;i++)await p.getByText('Older news').click();ok('stops at the first week',await p.getByText('Older news').count()===0);await shot(p,'village-news')}
+      if(k==='rest')await shot(p,'village-rest');if(k==='main'){await p.locator('[data-p="village.news"]').click();ok('news opens',(await p.textContent('main')).includes('Village Crier'));for(let i=0;i<8;i++)await p.getByText('Older news').click();ok('stops at the first week',await p.getByText('Older news').count()===0);await shot(p,'village-news')}
       await p.locator('[data-a=go]').first().click();ok('back to Camp',await p.locator('.logo').count()===1)}
     ok('nothing saved by looking',JSON.stringify(await raw())===was);
   },
@@ -43,7 +43,7 @@ run(8197,{
     ok('the well is repaired',(await p.textContent('main')).includes('The well repaired'));await shot(p,'village-done')},
   async 'Monday brings the news'({p,ok,seed}){
     const d=real([3,3,0]);await p.clock.setFixedTime(new Date(Date.now()-((new Date().getDay()+6)%7)*DAY));await seed(d);
-    ok('news card on Camp',await p.locator('[data-p="village.news"]').count()===1);await p.setViewportSize({width:390,height:1500});await p.evaluate(()=>document.querySelector('.vcard').scrollIntoView());await shot(p,'village-camp')},
+    ok('one card on Camp, with one line about it',await p.locator('.vhome').count()===1&&await p.locator('main .card:has([data-a="extras.cook"])').count()===0);await p.setViewportSize({width:390,height:1500});await p.evaluate(()=>document.querySelector('.vcard').scrollIntoView());await shot(p,'village-camp');await p.setViewportSize({width:393,height:760});await p.evaluate(()=>scrollTo(0,0));const q=await p.locator('[data-a=start]').boundingBox(),nav=await p.locator('#nav').boundingBox();ok('Start workout is in view',q.y+q.height<=nav.y);await p.locator('[data-p="village.main"]').click();ok('campfire and news wait in the village',await p.locator('[data-a="extras.cook"]').count()===1&&await p.locator('[data-p="village.news"]').count()===1);await p.setViewportSize({width:390,height:1500});await shot(p,'village-main')},
   async 'logger works if the village fails'({p,ok,seed,a}){
     await seed(real([3,3]));await p.evaluate(()=>{const x=()=>{throw Error('test')};PQStats.weeks=x;PQVillageArt.scene=x;render()});ok('Camp still opens',await p.locator('.logo').count()===1);
     await a('start').click();await p.waitForTimeout(700);await p.locator('.tickbig').click();ok('still logs',await p.evaluate(()=>db.active.exercises[0].sets[0].t>0))}

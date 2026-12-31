@@ -209,7 +209,7 @@ function show(db,id){
 }
 const use=f=>(a,b)=>{H=b||a;return f(b?a:undefined)}; /* slots get (ctx), taps get (data, ctx) */
 root.PQ.add({id:'extras',clean,
-  slots:{rest:use(pondButton),camp:use(campCard),hero:use(hallButton),quests:use(()=>H.db.workouts.length?roadCard():''),done:use(()=>roadCard(true))},
+  slots:{rest:use(pondButton),village:use(campCard),hero:use(hallButton),quests:use(()=>H.db.workouts.length?roadCard():''),done:use(()=>roadCard(true))},
   /* stand each trophy on its plinth: pictures have different amounts of air under them */
   mount(el){for(const x of el.querySelectorAll('.hall button>*')){const u=/url\("?(data:[^")]+)/.exec(getComputedStyle(x).backgroundImage)?.[1];if(u)air(u).then(k=>x.style.translate=`0 ${k*x.offsetHeight}px`)}},
   pages:{hall(ctx){H=ctx;return hall()}},

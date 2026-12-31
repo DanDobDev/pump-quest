@@ -4,7 +4,7 @@
      id: 'charts',                       // short and unique; also the name of its saved data
      slots: {camp(ctx){return html}},    // extra HTML for a screen. Slots: camp, hero, heroEnd, quests, plan, log, done,
                                         // logRow(ctx, workout) above each workout in the log, logItem(ctx, workout) inside an opened one,
-                                        // lootItem(ctx, item) under a tapped loot item, rest(ctx) under the open exercise while logging,
+                                        // village(ctx) on the village page, lootItem(ctx, item) under a tapped loot item, rest(ctx) under the open exercise while logging,
                                         // scene inside the camp picture, tale(ctx, workout) on the finish screen, timer(ctx) a strip in the workout header
      replace: {history(ctx){...}},       // take over a tab's content; return null to leave it as it is
      pages: {main(ctx, arg){...}},       // a full screen of its own with a back button: data-a="page" data-p="charts.main" data-arg="..."
@@ -16,7 +16,7 @@
    })
 
    ctx: db (read only), view, store (its saved data, {} at first), save(newStore), render(), go(view), page('charts.main', arg),
-        toast(text), sheet(html, onTap), closeSheet(), ask(title, text, yes, fn), esc, icon(name), meter(n, of, {text}), MUSCLES
+        toast(text), sheet(html, onTap), closeSheet(), ask(title, text, yes, fn), slot(name, extra) to show what other parts put in a slot, esc, icon(name), meter(n, of, {text}), MUSCLES
    Every call is guarded: if a part throws, it is skipped and the app carries on. The rest slot is for one small optional button:
    nothing may add a tap to logging, cover the current set by itself, or run mount() there. */
 'use strict';
