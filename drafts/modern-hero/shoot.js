@@ -1,0 +1,5 @@
+/* OUT=dir node shoot.js out.png W H page.js [pixel scale]: page.js fills document.body using render(name,w,h,options); /out/ serves $OUT, where the meshes are */
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs');const [,,out,W,H,file,scale='1']=process.argv;
+(async()=>{const s=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[0]),f=u.startsWith('/out/')?(process.env.OUT||'/tmp')+u.slice(4):__dirname+u;fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':f.endsWith('.html')?'text/html':f.endsWith('.js')?'text/javascript':'application/octet-stream'});r.end(d)})}).listen(0);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage({viewport:{width:+W,height:+H},deviceScaleFactor:+scale});p.on('console',m=>/GL Driver|WebGL contexts/.test(m.text())||console.log(m.text()));p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto(`http://localhost:${s.address().port}/view.html`);await p.evaluate(`(async()=>{${fs.readFileSync(file,'utf8')}})()`);await p.waitForTimeout(200);await p.screenshot({path:out});await b.close();s.close()})()

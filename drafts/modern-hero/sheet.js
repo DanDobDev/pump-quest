@@ -1,0 +1,3 @@
+/* Contact sheet of whatever styles are built as "real", "anime" and "comic": front, back, side and face */
+document.body.style.cssText='margin:0;background:radial-gradient(#6b95ea,#1c4db4);display:grid;grid-template-columns:repeat(4,430px)';
+for(const st of['real','anime','comic'])for(const o of[{yaw:18,span:118},{yaw:200,span:118},{yaw:-82,span:118},{yaw:8,cy:98,span:28}]){const c=await render(st,860,1160,{iris:st=='anime'?undefined:[.35,.22,.13],...o}),i=new Image();i.src=c.toDataURL();await i.decode();c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();i.style.width='430px';document.body.append(i)}
