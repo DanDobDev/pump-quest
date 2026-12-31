@@ -1,0 +1,18 @@
+/* village.js: the village, resting muscles and the weekly news */
+.vpic{display:block;width:100%;height:auto;image-rendering:pixelated;border:2px solid var(--ink)}
+.vpic[src=""]{display:none}
+.vcard{display:block;width:100%;text-align:left}
+.vcard.row{display:flex}
+.vrow{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}
+.vm{display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap}
+/* shape as well as colour, so the map reads without telling red from green */
+.vdot{display:inline-block;width:11px;height:11px;margin-right:5px;border:2px solid var(--ink);background:#7B6F5E;vertical-align:-1px}
+.vdot[data-s=today]{background:#D9543F;border-radius:50%}
+.vdot[data-s=resting]{background:linear-gradient(90deg,#E09A24 50%,#2B2118 50%)}
+.vdot[data-s=rested]{background:#7FAE4F}
+.vkeys{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px}
+.card>.vpic[alt=""]:only-of-type{max-width:100%}
+.vline{padding:8px 0;border-top:2px solid #0002}
+.vline:first-of-type{border-top:0}
+.vsets{min-height:30px}
+.crier h1{text-align:center;border-bottom:4px double var(--ink);padding-bottom:8px}
