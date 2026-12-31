@@ -5,7 +5,7 @@
      others: [{name, turns, built, exercises}]   the workouts not up next, in order
      at      where the one up next sits among them
      turns   takes turns: finishing it brings up the next one that takes turns. Off: it stays until you pick another
-     built   made by the generator, so its tips say a little more
+     built   when the generator made it (0: you made it). Built workouts get fuller tips
      tips    weight tips, on unless switched off
      ans     the last answers given to the generator
    Swapping puts db.plan into the gap the other one leaves, so nothing can be lost or doubled. Not allowed during a workout. */
@@ -17,12 +17,12 @@ const text=(s,n,f)=>typeof s==='string'&&s.trim()?s.trim().slice(0,n):f;
 const whole=(n,a,b,f)=>typeof n==='number'&&isFinite(n)?C.clamp(Math.round(n),a,b):f;
 function cleanWorkout(w){
   const ids=new Set();
-  return {name:text(w.name,40,'Workout'),turns:w.turns===true,built:w.built===true,exercises:w.exercises.filter(e=>e&&typeof e==='object').map(e=>({id:text(e.id,40,uid()),name:text(e.name,60,'Exercise'),
+  return {name:text(w.name,40,'Workout'),turns:w.turns===true,built:whole(w.built,0,8e15,0),exercises:w.exercises.filter(e=>e&&typeof e==='object').map(e=>({id:text(e.id,40,uid()),name:text(e.name,60,'Exercise'),
     muscle:Object.hasOwn(MUSCLES,e.muscle)?e.muscle:'other',load:Object.hasOwn(LOADS,e.load)?e.load:'total',step:STEPS.includes(e.step)?e.step:2.5,sets:whole(e.sets,1,20,3),reps:whole(e.reps,1,999,10)})).filter(e=>!ids.has(e.id)&&ids.add(e.id))};
 }
 function clean(x){
   const others=(Array.isArray(x.others)?x.others:[]).filter(w=>w&&typeof w==='object'&&Array.isArray(w.exercises)).map(cleanWorkout);
-  return {others,at:whole(x.at,0,others.length,0),turns:x.turns===true,built:x.built===true,tips:x.tips!==false,...(x.ans?{ans:C.cleanAnswers(x.ans)}:{})};
+  return {others,at:whole(x.at,0,others.length,0),turns:x.turns===true,built:whole(x.built,0,8e15,0),tips:x.tips!==false,...(x.ans?{ans:C.cleanAnswers(x.ans)}:{})};
 }
 /* every saved workout in order, the one up next included */
 function all(ctx){
@@ -41,10 +41,11 @@ function commit(ctx,list,now,more={}){
 }
 /* a message with Undo, which only works while nothing else has changed */
 function undoable(ctx,msg,change){
-  const db=ctx.db,snap=()=>JSON.stringify([db.plan,db.extra?.coach]),plan=db.plan,store=db.extra?.coach,was=JSON.stringify([plan,store]);
+  const snap=()=>JSON.stringify([ctx.db.plan,ctx.db.extra?.coach]),store=ctx.db.extra?.coach,was=JSON.stringify(ctx.db.plan); /* ctx.db is read afresh: another tab may have saved */
   if(!change())return false;const after=snap();
   ctx.render();
-  toast(msg,'Undo',()=>{if(db.active||snap()!==after)return ctx.toast("Too late to undo that.");[db.plan]=JSON.parse(was);ctx.save(store||{});ctx.render()});
+  toast(msg,'Undo',()=>{const db=ctx.db;if(db.active||snap()!==after)return ctx.toast('Too late to undo that.');
+    const plan=db.plan,extra=db.extra;db.plan=JSON.parse(was);if(!ctx.save(store||{})){db.plan=plan;db.extra=extra}ctx.render()});
   return true;
 }
 function choose(ctx,i){
@@ -55,8 +56,8 @@ const count=(n,w)=>n+' '+w+(n===1?'':'s');
 const size=w=>w.exercises.reduce((n,e)=>n+e.sets,0);
 /* exercises already in a workout or the log, so their history carries over */
 function mine(ctx){
-  const {list}=all(ctx),seen=new Set(),out=[];
-  for(const e of [...list.flatMap(w=>w.exercises),...[...ctx.db.workouts].reverse().flatMap(w=>w.exercises)]){const k=e.name.toLowerCase();if(!seen.has(k)){seen.add(k);out.push(e)}}
+  const {list}=all(ctx),seen=new Set(),ids=new Set(),out=[]; /* workouts come first, so a renamed lift goes by its name now */
+  for(const e of [...list.flatMap(w=>w.exercises),...[...ctx.db.workouts].reverse().flatMap(w=>w.exercises)]){const k=e.name.toLowerCase();if(!seen.has(k)&&!ids.has(e.id)){seen.add(k);ids.add(e.id);out.push(e)}}
   return out;
 }
 
@@ -118,16 +119,18 @@ function reviewPage(ctx){
   ].filter(Boolean);
   h+=`<div class="card paper"><h2 style="margin-bottom:10px">Why this plan</h2><ul class="why small">${why.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
   h+=`<p class="note small">This is general guidance, not medical advice. It doesn't know about injuries or health conditions, so check with a doctor or physio if you have one. If something hurts, stop and swap it.</p>`;
-  const old=all(ctx).list.filter(w=>w.built).length;
+  const old=lastBuilt(all(ctx).list).length;
   if(old)h+=`<button class="btn turns" data-a="coach.wipe" aria-pressed="${wipe}">Delete my last built plan (${count(old,'workout')}): ${wipe?'yes':'no'}</button>`;
   return h+`<button class="btn go big" data-a="coach.accept">Use this plan</button><p class="small muted" style="text-align:center">${old&&wipe?'Your other workouts are':'Your current workouts are'} kept, set aside.</p><button class="btn" data-a="coach.again">Change my answers</button>`;
 }
+/* the workouts from the newest build only */
+const lastBuilt=list=>{const n=Math.max(0,...list.map(w=>w.built));return n?list.filter(w=>w.built===n):[]};
 function accept(ctx){
   if(busy(ctx)||!draft?.workouts)return;
-  const old=all(ctx).list.filter(w=>!(wipe&&w.built)).map(w=>({...w,turns:false})),names=new Set(old.map(w=>w.name.toLowerCase())),ids=new Map();
+  const {list}=all(ctx),gone=wipe?lastBuilt(list):[],built=Date.now(),old=list.filter(w=>!gone.includes(w)).map(w=>({...w,turns:false})),names=new Set(old.map(w=>w.name.toLowerCase())),ids=new Map();
   if(old.length+draft.workouts.length>MAX)return ctx.toast(`That makes more than ${MAX} workouts. Delete some first.`);
   const fresh=draft.workouts.map(w=>{let name=w.name;for(let n=2;names.has(name.toLowerCase());n++)name=w.name+' '+n;names.add(name.toLowerCase());
-    return {name,turns:true,built:true,exercises:w.exercises.map(e=>{const k=e.name.toLowerCase();if(!ids.has(k))ids.set(k,e.id||uid());return {...e,id:ids.get(k)}})}});
+    return {name,turns:true,built,exercises:w.exercises.map(e=>{const k=e.name.toLowerCase();if(!ids.has(k))ids.set(k,e.id||uid());return {...e,id:ids.get(k)}})}});
   if(undoable(ctx,'Your plan is ready.',()=>commit(ctx,[...fresh,...old],0,{ans:draft.answers}))){draft=null;wipe=false;const t=document.querySelector('#toast'),on=t.className;ctx.go('plan');t.className=on+' nav'}
 }
 const redo=(ctx,f)=>{const w=draft?.workouts;if(w){f(w);ctx.render()}};
@@ -138,12 +141,15 @@ function sessions(db,e,not){
   for(let i=db.workouts.length-1;i>=0&&out.length<2;i--){const w=db.workouts[i];if(w.id===not)continue;const x=w.exercises.find(x=>x.id===e.id&&x.load===e.load),sets=x?.sets.filter(s=>!s.warm&&s.r>0);if(sets?.length)out.push({sets,t:w.start})}
   return out;
 }
-const planned=(list,id)=>{for(const w of [...list].sort((a,b)=>(b.now?1:0)-(a.now?1:0))){const e=w.exercises.find(e=>e.id===id);if(e)return {e,built:w.built}}return null};
+/* its entry in the workout called `name`, or else in the one up next, or any */
+const planned=(list,id,name)=>{const rank=w=>(w.name===name?2:0)+(w.now?1:0);for(const w of [...list].sort((a,b)=>rank(b)-rank(a))){const e=w.exercises.find(e=>e.id===id);if(e)return {e,built:w.built}}return null};
 const shown=(e,w)=>e.load==='body'?(w?'+'+kg(w)+' kg':'bodyweight'):kg(w)+' kg'+(e.load==='hand'?' each':'');
-function tipFor(ctx,e,now=Date.now()){
-  const {s,list}=all(ctx);if(!s.tips)return null;const p=planned(list,e.id);if(!p)return null;
+function tipFor(ctx,e,name,now=Date.now()){
+  const {s,list}=all(ctx);if(!s.tips)return null;const p=planned(list,e.id,name);if(!p)return null;
   const x={...e,sets:p.e.sets,reps:p.e.reps},ss=sessions(ctx.db,e);
-  return {x,built:p.built,first:!ss.length,last:ss[0],tip:C.advise(x,ss,now,p.built)};
+  /* fewer reps may have been the target in another workout, so don't call them too few */
+  const nudge=!!p.built&&!list.some(w=>w.exercises.some(o=>o.id===e.id&&o.reps<x.reps));
+  return {x,built:p.built,first:!ss.length,last:ss[0],tip:C.advise(x,ss,now,nudge)};
 }
 const open=e=>e.sets.filter(s=>!s.t&&!s.warm);
 const inUse=(e,t)=>{const o=open(e);return o.length>0&&o.every(s=>s.w===t.w)};
@@ -159,7 +165,7 @@ function hint(ctx,e){
   return box(used?`${shown(e,t.tip.w)} is set for today. Aim for ${lo} to ${hi} reps.`:ctx.esc(t.tip.why),o.length?`<button class="btn" data-a="coach.use" data-i="${i}">${b}</button>`:'');
 }
 function nextTime(ctx,w){
-  const ups=w.exercises.map(e=>[e,tipFor(ctx,e)?.tip]).filter(([,t])=>t?.kind==='up');if(!ups.length)return '';
+  const ups=w.exercises.map(e=>[e,tipFor(ctx,e,w.name)?.tip]).filter(([,t])=>t?.kind==='up');if(!ups.length)return '';
   return `<div class="card"><h2 style="margin-bottom:8px">Ready for more weight</h2>${ups.map(([e,t])=>`<div class="row"><span class="grow">${ctx.esc(e.name)}</span><span class="num">${shown(e,t.w)}</span></div>`).join('')}<p class="small muted" style="margin-top:8px">Every set reached the top of its range. The tip will be there next time, and it's up to you.</p></div>`;
 }
 
@@ -188,7 +194,7 @@ PQ.add({
     add(d,ctx){if(busy(ctx))return;const {list}=all(ctx);if(list.length>=MAX)return ctx.toast(`${MAX} workouts is the limit. Delete one first.`);
       ctx.sheet(`<h2>Add a workout</h2><div class="form"><label for="cn">Name</label><input id="cn" maxlength="40" placeholder="e.g. Back day" autocomplete="off"></div><button class="btn go" data-m="yes">Add</button><button class="btn" data-m="no">Cancel</button>`,m=>{
         const name=document.querySelector('#cn').value.trim();ctx.closeSheet();if(m!=='yes')return;
-        list.push({name:name||'Workout '+(list.length+1),turns:list.filter(w=>w.turns).length>1,built:false,exercises:[]});
+        list.push({name:name||'Workout '+(list.length+1),turns:list.filter(w=>w.turns).length>1,built:0,exercises:[]});
         if(commit(ctx,list,list.length-1)){ctx.go('plan');ctx.toast('Now add its exercises.')}});
       document.querySelector('#cn').focus()},
     tips(d,ctx){const s=clean(ctx.store);s.tips=!s.tips;ctx.save(s);ctx.render()},

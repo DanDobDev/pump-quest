@@ -28,6 +28,6 @@ const all=[
   ['two releases close together, starting from the previous release',{v:0},chain()],
   ['offline copy cleared by the phone',{},async({p,ready,go,offline})=>{await ready();await p.evaluate(async()=>{for(const k of await caches.keys())await caches.delete(k)});await go();await w(900);await offline('comes back after one open with signal')}],
   ['first install interrupted',{fail:{'game.js':'drop'}},async({C,p,ok,look,offline})=>{await w(700);ok('usable meanwhile',await p.locator('[data-a=start]').count()===1);C.fail={};await look();await active(p);await offline('retried on return to the app')}],
-  ...['art.js','parts.js','hero.js','game.js'].map(f=>['no '+f,{fail:{[f]:404}},async({p,ok})=>{await p.locator('[data-a=start]').click();await p.fill('#fw','20');await p.locator('.tickbig').click();ok('still logs',await p.evaluate(()=>JSON.parse(localStorage['pumpquest:data']).active.exercises[0].sets[0].t>0))}])
+  ...['art.js','parts.js','hero.js','game.js'].map(f=>['no '+f,{fail:{[f]:404}},async({p,ok})=>{await p.locator('[data-a=start]').click();await p.fill('#fw','20');await w(450);await p.locator('.tickbig').click();ok('still logs',await p.evaluate(()=>JSON.parse(localStorage['pumpquest:data']).active.exercises[0].sets[0].t>0))}])
 ];
 (async()=>{const q=all.map((x,i)=>[8130+i,...x]);await Promise.all([1,2,3].map(async()=>{while(q.length)await run(...q.shift())}));console.log(bad?bad+' failed':'All passed');process.exitCode=bad?1:0})();

@@ -118,6 +118,8 @@ const CALM=[
 const WARM='A quiet warm-up, and away. The tavern raised a respectful teacup.';
 
 const dayNo=t=>{const d=new Date(t);return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+/* the day a workout belongs to, on the phone's calendar at the time */
+const dayFor=w=>Number.isInteger(w.day)?w.day:dayNo(w.start);
 const at=(list,n)=>list[((n%list.length)+list.length)%list.length];
 const low=s=>/^[A-Z]([A-Z]|\b)/.test(s)?s:s[0].toLowerCase()+s.slice(1);
 const fill=(s,x)=>s.replace(/\{(\w+)\}/g,(m,k)=>x[k]??m);
@@ -125,14 +127,14 @@ const working=e=>e.sets.filter(s=>s.t&&!s.warm&&s.r>0);
 /* sum: what PQGame.summary says about this workout, or null. Only looks at this workout and the ones before it. */
 function tale(db,w,sum){
   const exs=w.exercises.filter(e=>working(e).length),sets=exs.reduce((n,e)=>n+working(e).length,0);
-  const day=dayNo(w.start),before=db.workouts.filter(x=>x.start<w.start&&x.id!==w.id);
+  const day=dayFor(w),before=db.workouts.filter(x=>x.start<w.start&&x.id!==w.id);
   /* a second workout on one day gets its own lines */
-  const n=day+before.filter(x=>dayNo(x.start)===day).length*7;
+  const n=day+before.filter(x=>dayFor(x)===day).length*7;
   if(!exs.length)return [at(OPEN,n),WARM].map(s=>fill(s,{when:when(w.start)}));
   const e=at(exs,n),pb=sum?.pbs?.length?at(sum.pbs,n):null,foe=sum?.foe;
-  const last=before.length?Math.max(...before.map(x=>x.start)):null;
+  const last=before.length?Math.max(...before.map(dayFor)):null;
   const muscles=[...new Set(exs.map(x=>x.muscle))],m=at(muscles,n);
-  const mid=pb?at(PB,n):last!=null&&day-dayNo(last)>=10?at(BACK,n):sets<=5?at(SHORT,n):at(MUSCLE[m]||MUSCLE.other,n);
+  const mid=pb?at(PB,n):last!=null&&day-last>=10?at(BACK,n):sets<=5?at(SHORT,n):at(MUSCLE[m]||MUSCLE.other,n);
   const end=foe?.beaten?at(WON,n):foe?.damage?at(FOUGHT,n):at(CALM,n);
   const x={when:when(w.start),ex:low(e.name),Ex:e.name,pb:pb?.text,foe:foe?.name.split(', ')[0],dmg:foe?.damage};
   return [at(OPEN,n),at(EX,n),mid,end].map(s=>fill(s,x).replace(/(\w,? )The (?=[A-Z])/g,'$1the '));
@@ -178,7 +180,7 @@ const mood=f=>f.beaten?'beaten':f.guard?'guard':f.hp<f.max/2?'hurt':'fresh';
 function lastBeaten(db,id){
   const g=root.PQGame||null;if(!g)return null;
   const rec=g._replay(db.workouts).rec,wins=db.workouts.filter(w=>{const f=rec.get(w.id)?.foe;return f&&f.id===id&&f.beaten});
-  const week=t=>Math.floor((dayNo(t)+3)/7),now=week(db.active?.start??Date.now()),old=wins.filter(w=>week(w.start)<now);
+  const week=d=>Math.floor((d+3)/7),now=week(db.active?dayFor(db.active):dayNo(Date.now())),old=wins.filter(w=>week(dayFor(w))<now);
   return old.length?Math.max(...old.map(w=>w.start)):null;
 }
 function foe(c,f){

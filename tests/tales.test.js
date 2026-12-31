@@ -37,13 +37,13 @@ ok('grudge without history still has a name',T.foe({db:{workouts:[]},view:'quest
   let chromium;try{({chromium}=require('playwright'))}catch{return console.log(n+' passed; no Playwright, so the screens were not checked')}
   const A=path.join(__dirname,'..'),S=path.join(os.tmpdir(),'pump-quest-shots/');fs.mkdirSync(S,{recursive:true});
   const TY={html:'text/html',js:'text/javascript',json:'application/json',png:'image/png',css:'text/css',woff2:'font/woff2'};
-  const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].slice(1)||'index.html';try{const b=fs.readFileSync(path.join(A,p));r.writeHead(200,{'content-type':TY[p.split('.').pop()]});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(8125);
+  const srv=http.createServer((q,r)=>{const p=q.url.split('?')[0].slice(1)||'index.html';try{const b=fs.readFileSync(path.join(A,p));r.writeHead(200,{'content-type':TY[p.split('.').pop()]});r.end(b)}catch{r.writeHead(404);r.end()}}).listen(8198);
   const b=await chromium.launch();
   for(const width of [320,390,430]){
     const ctx=await b.newContext({viewport:{width,height:844},hasTouch:true,isMobile:true,serviceWorkers:'block',deviceScaleFactor:2}),p=await ctx.newPage(),errs=[];
     p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>/error|warning/.test(m.type())&&!/Service Worker/.test(m.text())&&errs.push(m.text()));
     const D={v:1,plan:{name:'My workout',exercises:PLAN.map(([name,muscle,load='total'],k)=>({id:'e'+k,name,muscle,load,sets:3,reps:10,step:2.5}))},workouts:many(37).map(w=>({...w,start:w.start-NOW+Date.now()-DAY*2,end:w.end-NOW+Date.now()-DAY*2})),active:null,lastBackup:null};
-    await p.goto('http://localhost:8125/');await p.evaluate(d=>localStorage['pumpquest:data']=JSON.stringify(d),D);await p.reload();
+    await p.goto('http://localhost:8198/');await p.evaluate(d=>localStorage['pumpquest:data']=JSON.stringify(d),D);await p.reload();
     const raw=()=>p.evaluate(()=>localStorage['pumpquest:data']),before=await raw();
     const boxes=await p.$$eval('.poke',l=>l.map(x=>{const r=x.getBoundingClientRect(),h=document.querySelector('.camp').getBoundingClientRect();return [r.width,r.height,Math.abs((r.left<h.left+50?r.right:r.left)-(h.left+h.width/2))]}));
     ok(width+': four poke areas, 44 px or more, clear of the hero',boxes.length===4&&boxes.every(([w,h,gap])=>w>=44&&h>=44&&gap>=78));

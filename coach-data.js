@@ -119,7 +119,7 @@ const choices=(p,kit)=>{const a=LIB.filter(x=>x.p===p&&fits(x,kit)),real=a.filte
 
 /* mine: exercises the person already does, [{id,name,muscle,load,step}]. Returns workouts of {name, exercises:[{...exercise, sets, reps, p, mine}]} */
 function build(answers,mine=[]){
-  const a=cleanAnswers(answers),fam=a.goal==='looks'?'looks':'all',used=new Map(),missing=new Set();
+  const a=cleanAnswers(answers),fam=a.goal==='looks'?'looks':'all',used=new Map(),aims=new Map(),missing=new Set();
   const known=x=>mine.find(m=>same(x,m.name));
   const out=WEEKS[fam][a.days].map(([name,main,legs])=>{
     const today=[],slots=(main+(a.legs&&legs?' '+legs:'')).split(' ').map(s=>[s.slice(0,-1),+s.slice(-1)]);
@@ -131,8 +131,8 @@ function build(answers,mine=[]){
       }
       if(!x){ /* nothing left to do for it: put the work into one already here, or say it is missing */
         const t=today.find(t=>t.p===want||KIN[want].includes(t.p));if(t)t.sets=Math.min(5,t.sets+1);else missing.add(want);continue}
-      used.set(x,(used.get(x)||0)+1);const m=known(x);
-      today.push({lib:x,p:x.p,mine:!!m,...(m?{id:m.id,name:m.name,muscle:m.muscle,load:m.load,step:m.step}:{name:x.name,muscle:x.muscle,load:x.load,step:x.step}),sets:n,reps:target(x,a,today.length)});
+      used.set(x,(used.get(x)||0)+1);const m=known(x);if(!aims.has(x))aims.set(x,target(x,a,today.length)); /* one target per lift, all week, so sessions compare fairly */
+      today.push({lib:x,p:x.p,mine:!!m,...(m?{id:m.id,name:m.name,muscle:m.muscle,load:m.load,step:m.step}:{name:x.name,muscle:x.muscle,load:x.load,step:x.step}),sets:n,reps:aims.get(x)});
     }
     if(a.goal==='fit'){today.forEach(t=>t.sets=Math.max(2,t.sets-1))}
     if(a.time==='short'){while(today.length>5)today.pop();today.forEach(t=>t.sets=Math.max(2,Math.min(3,t.sets)))}
@@ -165,7 +165,7 @@ function swap(w,i,answers,mine=[]){
   const from=all.findIndex(x=>same(x,e.name));
   for(let k=1;k<=all.length;k++){
     const x=all[(from+k)%all.length];if(w.exercises.some(o=>same(x,o.name)))continue;
-    const m=mine.find(m=>same(x,m.name));
+    const m=mine.find(m=>same(x,m.name));if(m&&w.exercises.some(o=>o.id===m.id))continue;
     return {...(m?{id:m.id,name:m.name,muscle:m.muscle,load:m.load,step:m.step}:{name:x.name,muscle:x.muscle,load:x.load,step:x.step}),p:x.p,mine:!!m,sets:e.sets,reps:target(x,a,i)};
   }
   return null;
@@ -176,24 +176,27 @@ function swap(w,i,answers,mine=[]){
    Returns null, or {kind:'up'|'back'|'down'|'reps', w, reps, why}. It never changes anything by itself. */
 const r2=n=>Math.round(n*100)/100,num=n=>String(r2(n));
 function advise(e,sessions,now,nudge=true){
-  const last=sessions[0];if(!last||!last.sets.length)return null;
+  const last=sessions[0];if(!last||!last.sets.length||/assist/i.test(e.name))return null; /* on an assisted machine, more weight is easier */
   const [lo,hi]=range(e.reps),sets=last.sets,top=Math.max(...sets.map(s=>s.w||0)),at=sets.filter(s=>(s.w||0)===top);
   const snap=w=>Math.max(0,r2(Math.round(w/e.step)*e.step)),less=()=>{const w=snap(top*.9);return w<top?w:r2(Math.max(0,top-e.step))};
   const days=Math.floor((now-last.t)/864e5);
-  if(days>=21&&days<3650&&top>0)return {kind:'back',w:less(),reps:lo,why:`It's been ${Math.floor(days/7)} weeks. Starting about 10% lighter makes the first session back easier.`};
+  const drop=top>0?less():0,ok=e.load==='body'||drop>=top*.75; /* a tip never moves a weight by more than a quarter */
+  if(days>=21&&days<3650&&top>0){const ago=`It's been ${Math.floor(days/7)} weeks.`;
+    return ok?{kind:'back',w:drop,reps:lo,why:ago+' A bit lighter makes the first session back easier.'}:{kind:'reps',w:top,reps:lo,why:ago+' Take the first session easy and stop a few reps early.'}}
   if(at.length>=2&&at.length>=Math.min(sets.length,e.sets)&&at.length===sets.length&&sets.length>=Math.min(e.sets,3)){
     const min=Math.min(...at.map(s=>s.r));
     if(min>=hi){
       if(e.load==='body'&&!top&&!/pull.?up|chin.?up|\bdips?\b/i.test(e.name))return {kind:'reps',w:0,reps:min+2,why:`Every set reached ${min} last time. Aim for a rep or two more, or go slower.`};
       const w=r2(top+e.step);
       /* a big jump for a small weight needs a couple of spare reps first */
-      if(top>0&&e.step/top>.1&&min<hi+2)return {kind:'reps',w:top,reps:hi+2,why:`${num(e.step)} kg is a big jump from ${num(top)} kg. Get every set to ${hi+2} reps first.`};
+      if(e.load!=='body'&&top>0&&e.step/top>.25)return {kind:'reps',w:top,reps:min+1,why:`${num(e.step)} kg is a big jump from ${num(top)} kg. Keep adding reps, or set a smaller step in Edit exercise.`};
+      if(e.load!=='body'&&top>0&&e.step/top>.1&&min<hi+2)return {kind:'reps',w:top,reps:hi+2,why:`${num(e.step)} kg is a big jump from ${num(top)} kg. Get every set to ${hi+2} reps first.`};
       return w>999?null:{kind:'up',w,reps:lo,why:`All ${at.length} sets reached ${hi} reps last time.`};
     }
   }
-  if(nudge&&top>0&&sessions[1]){
+  if(nudge&&ok&&top>0&&sessions[1]){
     const low=s=>{const b=s.sets.filter(x=>(x.w||0)===top);return b.length>=2&&b.length===s.sets.length&&b.filter(x=>x.r<lo).length>b.length/2};
-    if(low(last)&&low(sessions[1]))return {kind:'down',w:less(),reps:lo,why:`Most sets were under ${lo} reps two sessions running. A little lighter should get you moving again.`};
+    if(low(last)&&low(sessions[1]))return {kind:'down',w:drop,reps:lo,why:`Most sets were under ${lo} reps two sessions running. A little lighter should get you moving again.`};
   }
   return null;
 }

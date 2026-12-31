@@ -197,7 +197,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--top);ba
   @keyframes sr{from{transform:translateX(46px);opacity:0}}
 }
 .curname{display:none;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-height:700px){.curname{display:block}}
+@media (max-height:800px){.curname{display:block}}
 .num.xpwon{font-size:46px;line-height:1;white-space:nowrap;color:var(--gold)}
 .fanfare{overflow-wrap:anywhere}
 .form textarea{width:100%;height:120px;border-radius:0;border:2px solid var(--ink);background:#F1E8CF;color:#17110B;padding:8px 12px;font:16px/1.3 var(--body);resize:none;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}

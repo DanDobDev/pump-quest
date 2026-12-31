@@ -47,7 +47,23 @@ run(8143,{
     await p.locator('[data-a=edit][data-i="-1"]').click();await nx(p);await p.fill('#xn','bench press');await p.locator('[data-m=save]').click();ok('re-adding a lift keeps its history',await p.evaluate(()=>db.plan.exercises[0].id==='e1'))},
   async 'built twice'({p,seed,ok,a}){
     await seed(mine());await build(p,a);await build(p,a);let s=await plans(p);ok('kept: '+[s.now,...s.others],s.others.length===6&&new Set([s.now,...s.others]).size===7);
-    await goPlan(p);await a('coach.start').click();await nx(p);await a('coach.make').click();await a('coach.wipe').click();await nx(p);await a('coach.accept').click();s=await plans(p);ok('replaced, mine kept: '+[s.now,...s.others],s.others.length===3&&s.others.includes('My workout'))},
+    await goPlan(p);await a('coach.start').click();await nx(p);await a('coach.make').click();await a('coach.wipe').click();await nx(p);await a('coach.accept').click();s=await plans(p);ok('only the newest build replaced, mine kept: '+[s.now,...s.others],s.others.length===6&&s.others.includes('My workout'))},
+  async 'undo after another tab has saved'({p,ctx,U,seed,ok,a}){
+    await seed(mine());await build(p,a);const q=await ctx.newPage();await q.goto(U);await q.evaluate(()=>{db.lastBackup=5;save()});await p.waitForTimeout(200);if(await a('toast').isVisible())await a('toast').click();
+    await q.reload();const s=await plans(q);ok('clean undo, the other tab’s change kept: '+JSON.stringify(s),s.now==='My workout'&&!s.others.length&&await q.evaluate(()=>db.lastBackup===5&&db.plan.exercises.length===12))},
+  async 'renamed lifts never share an id'({p,seed,ok,a,raw}){
+    const d=mine();d.plan.exercises[1].name='Smith bench';await seed(d);await goPlan(p);await a('coach.start').click();await nx(p);await a('coach.make').click();
+    for(let i=0;i<8;i++){await nx(p);await p.locator('[data-a="coach.swap"][data-k="1"]').first().click()}
+    await nx(p);await a('coach.accept').click();const n=(await raw()).plan.exercises;await p.reload();ok('none dropped on reload',await p.evaluate(()=>db.plan.exercises.length)===n.length&&new Set(n.map(e=>e.id)).size===n.length);
+    await goPlan(p);await a('coach.add').click();await nx(p);await p.locator('[data-m=yes]').click();await p.locator('[data-a=edit][data-i="-1"]').click();await nx(p);await p.fill('#xn','Bench press');await p.locator('[data-m=save]').click();ok('old name gets its own id',await p.evaluate(()=>db.plan.exercises[0].id!=='e1'));
+    await nx(p);await p.locator('[data-a=edit][data-i="-1"]').click();await nx(p);await p.fill('#xn','Incline bench press');await p.locator('[data-m=save]').click();await nx(p);await p.locator('[data-a=edit][data-i="1"]').click();await nx(p);await p.fill('#xn','Pec deck');await p.locator('[data-m=save]').click();ok('no double names elsewhere: '+await p.textContent('#xe'),(await p.textContent('#xe')).includes('already has'))},
+  async 'finish card uses the workout just done'({p,seed,ok,a}){
+    const d=mine({workouts:[]}),B=n=>({id:'e1',name:'Bench press',muscle:'chest',load:'total',step:2.5,sets:3,reps:n});d.plan={name:'A',exercises:[B(12)]};d.extra={coach:{others:[{name:'B',turns:true,built:1,exercises:[B(10)]}],at:1,turns:true,built:1}};await seed(d);
+    await a('start').click();await nx(p);await p.evaluate(()=>{db.active.exercises[0].sets.forEach(s=>Object.assign(s,{w:60,r:12,t:Date.now()}));finish()});ok('12s are not the top of 10 to 14',!(await p.textContent('main')).includes('Ready for more'));ok('B is next',(await plans(p)).now==='B')},
+  async 'double taps on the way in'({p,seed,ok,a}){
+    await seed(mine());const ans=()=>p.evaluate(()=>[...document.querySelectorAll('main [aria-pressed=true]')].map(b=>b.dataset.v).join());
+    for(const w of [320,390,430]){await p.setViewportSize({width:w,height:844});await goPlan(p);const tap=async s=>{const l=a(s);await l.scrollIntoViewIfNeeded();const b=await l.boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;await p.touchscreen.tap(x,y);await p.waitForTimeout(130);await p.touchscreen.tap(x,y);await p.waitForTimeout(500)};
+      await tap('coach.start');const one=await ans();await a('coach.make').click();await nx(p);await tap('coach.again');ok(w+' '+one,one==='looks,0,3,b,m,d,p,normal'&&await ans()===one)}},
   async 'backup and restore'({p,seed,ok,a,raw,file,yes}){
     await seed(mine());await build(p,a);await p.evaluate(()=>acts.go({v:'home'}));const was=await raw();
     const [dl]=await Promise.all([p.waitForEvent('download'),a('backup').click()]);const b=JSON.parse(require('fs').readFileSync(await dl.path(),'utf8'));
