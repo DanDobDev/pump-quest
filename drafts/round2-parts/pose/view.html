@@ -1,0 +1,46 @@
+<!doctype html><body style="margin:0"><script src="sculpt.js"></script><script src="frame.js"></script><script src="torso.js"></script><script src="arm.js"></script><script src="leg.js"></script><script src="head.js"></script><script src="rig.js"></script><script>
+/* P is the position he was sculpted in, so everything painted by position (face, belt, shoes) stays put when he moves; W is where the point is now */
+const VS=`#version 300 es
+in vec3 a_p,a_n;in vec4 a_x;uniform mat4 M;uniform float out_;uniform vec2 px;out vec3 P,N,W;out vec4 X;
+${Rig.GLSL}
+uniform mat4 LM;uniform vec3 key;uniform float live;uniform highp sampler2DShadow smap;
+/* light shadow for the pose he is in now: is anything nearer to the light? 16 soft looks around the point */
+float shade(vec3 p,vec3 n){vec4 l=LM*vec4(p+n*.75,1.);vec3 s=l.xyz*.5+.5;float a=0.;for(int i=0;i<16;i++)a+=textureLod(smap,vec3(s.xy+(vec2(i%4,i/4)-1.5)*.0042,s.z-.0035),0.);return a/16.*smoothstep(-.12,.12,dot(n,key));}
+void main(){vec3 p=a_p,n=a_n;vec4 x=a_x;P=p;rig(p,n,x.y,x.w);W=p;N=n;if(live>.5)x.z=shade(p,n);X=x;vec4 c=M*vec4(p,1.);vec2 d=normalize((M*vec4(n,0.)).xy+1e-6);/* line weight: thick on the shadow side, thin where the light hits */float w=out_*(1.-fold)*mix(.6,1.35,smoothstep(-.8,.8,dot(d,vec2(.6,-.8))));if(x.x>5.5&&x.x<6.5)w=0.;c.xy+=d*w*px*c.w;if(out_>0.)c.z+=.0035*c.w;gl_Position=c;}`;
+const get=u=>fetch(BASE+u).then(r=>r.text());let FS;const BASE=window.BASE||'';
+const shader=async()=>FS||(FS=(await get('common.glsl'))+(await get('face.glsl'))+(await get('light.glsl'))+' if(st==0){\n'+(await get('light-real.glsl'))+' }else if(st==1){\n'+(await get('light-anime.glsl'))+' }else{\n'+(await get('light-comic.glsl'))+' }\n'+(await get('end.glsl')));
+const mul=(a,b)=>{const o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o.push(a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]);return o};
+const SKIN={fair:[.93,.72,.6],tan:[.82,.58,.44],brown:[.6,.38,.26],deep:[.36,.22,.15]},HAIR={black:[.1,.085,.09],brown:[.27,.16,.1],blond:[.85,.64,.33],red:[.62,.22,.1],white:[.86,.87,.9]};
+const cache={};
+/* buffer, shader name, how many, bytes?, scaled to 0..1? */
+const ATT=[['p','a_p',3],['n','a_n',3],['x','a_x',4],['sj','a_j',4,1],['sw','a_w',4,1,1],['se','a_e',4,1,1],['sg','a_g',4,1,1]];
+const FS0=`#version 300 es
+void main(){}`,SM=1024;
+async function render(name,W,H,o={}){await shader();
+ const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true});
+ const D=cache[name]||(cache[name]=await(async()=>({j:await(await fetch('/out/'+name+'.json')).json(),b:await(await fetch('/out/'+name+'.bin')).arrayBuffer()}))());
+ const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))console.log(g.getShaderInfoLog(x));return x},link=fs=>{const p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,VS));g.attachShader(p,sh(g.FRAGMENT_SHADER,fs));for(const[i,k]of ATT.entries())g.bindAttribLocation(p,i,k[1]);g.linkProgram(p);return p},p=link(FS),ps=link(FS0);g.useProgram(p);
+ const yaw=(o.yaw||0)*Math.PI/180,pit=.045,dist=330,cx=o.cx||0,cy=o.cy??56,span=o.span||122,U=n=>g.getUniformLocation(p,n);
+ const eye=[Math.sin(yaw)*dist*Math.cos(pit),cy+dist*Math.sin(pit),Math.cos(yaw)*dist*Math.cos(pit)],f=[-eye[0]/dist,(cy-eye[1])/dist,-eye[2]/dist],r0=Math.hypot(f[0],f[2]),r=[-f[2]/r0,0,f[0]/r0],u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+ const dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],V=[r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0,-dt(r,eye)-cx,-dt(u,eye),dt(f,eye),1],n=250,fa=420,t=dist*2/span,Pj=[t*H/W,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0];
+ g.uniformMatrix4fv(U('M'),false,mul(Pj,V));g.uniform3fv(U('eye'),eye);const li=a=>a.map(v=>v**2.2);
+ g.uniform3fv(U('skin'),li(SKIN[o.skin||'tan']));g.uniform3fv(U('hairc'),li(HAIR[o.hair||'brown']));g.uniform3fv(U('rimc'),li(o.rim||[.5,.7,1]));g.uniform3fv(U('kitc'),li(o.kit||[.13,.14,.19]));g.uniform3fv(U('irisc'),li(o.iris||[.3,.5,.75]));
+ const kl=[-.55,.75,.62],kn=Math.hypot(...kl);g.uniform3fv(U('key'),kl.map(v=>v/kn));
+ g.uniform1i(U('st'),{real:0,anime:1,hero:2,comic:3}[D.j.st]);const LT=['s','c','b','a','q','h','g','f'];g.uniform1i(U('lit'),LT.indexOf(o.lit)+1);g.uniform3fv(U('litc'),li(o.litc||[.25,.6,1]));g.uniform1f(U('lita'),o.lita??1);for(const k of['sho','elb','kne'])g.uniform3fv(U(k),D.j[k]);g.uniform1fv(U('gz'),D.j.gz);g.uniform1i(U('face'),o.face??(o.beard?1:0));g.uniform1f(U('turn'),D.j.turn);for(const k of['hc','hy','belt','hem'])g.uniform1f(U(k),D.j[k]);g.uniform1f(U('dots'),(o.dots||6)*H/900);g.uniform2f(U('px'),2/W,2/H);
+ let off=0;const draws=[];
+ /* skeleton and weights: worked out once per mesh, from the growth it was built with */
+ if(!D.rig){const F=Frame(D.j.z||{},D.j.st,D.j.gear||{},D.j.look||{turn:D.j.turn});D.sk=Rig.skeleton(F);let o=0;D.rig=D.j.parts.map(q=>{const w=Rig.weights(F,D.sk,new Float32Array(D.b,o,q.v*3),new Float32Array(D.b,o+q.v*24,q.v*4));o+=q.v*40+q.i*4;return w})}
+ const po=o.pose==='rest'?Rig.rest(D.sk):Rig.pose(D.sk,Rig.at(o.t||0,o));
+ const lz=kl.map(v=>v/kn),lx=Sculpt.nor(Sculpt.cross([0,1,0],lz)),ly=Sculpt.cross(lz,lx),mid=[0,58,0],R=76,row=(a,k,z)=>[a[0]*k,a[1]*k,a[2]*k,-dt(a,mid)*k],a=row(lx,1/R),b=row(ly,1/R),z=row(lz,-1/R),LM=[a[0],b[0],z[0],0,a[1],b[1],z[1],0,a[2],b[2],z[2],0,a[3],b[3],z[3],1];
+ const setRig=(p,m,live)=>{g.useProgram(p);const U=n=>g.getUniformLocation(p,n);g.uniformMatrix4fv(U('M'),false,m);g.uniformMatrix4fv(U('LM'),false,LM);g.uniform3fv(U('key'),lz);g.uniform4fv(U('B'),po.q);g.uniform3fv(U('amt'),po.amt);g.uniform2fv(U('lift'),po.lift);g.uniform1f(U('live'),live);g.uniform1i(U('smap'),0)};
+ for(const[i,q]of D.j.parts.entries()){for(const k of['j','w','e','g']){const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,D.rig[i][k],g.STATIC_DRAW);q['s'+k]=b}for(const[k,s]of[['p',3],['n',3],['x',4]]){const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Uint8Array(D.b,off,q.v*s*4),g.STATIC_DRAW);off+=q.v*s*4;q[k]=b}q.e=g.createBuffer();g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,q.e);g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint8Array(D.b,off,q.i*4),g.STATIC_DRAW);off+=q.i*4;
+  draws.push(()=>{for(const[l,[k,,s,by,nm]]of ATT.entries()){g.bindBuffer(g.ARRAY_BUFFER,q[k]);g.enableVertexAttribArray(l);g.vertexAttribPointer(l,s,by?g.UNSIGNED_BYTE:g.FLOAT,!!nm,0,0)}g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,q.e);g.drawElements(g.TRIANGLES,q.i,g.UNSIGNED_INT,0)})}
+ g.enable(g.DEPTH_TEST);
+ /* first look from the light: what it can see is lit */
+ const tx=g.createTexture(),fb=g.createFramebuffer();g.bindTexture(g.TEXTURE_2D,tx);g.texStorage2D(g.TEXTURE_2D,1,g.DEPTH_COMPONENT24,SM,SM);for(const[k,v]of[[g.TEXTURE_COMPARE_MODE,g.COMPARE_REF_TO_TEXTURE],[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,v);
+ g.bindFramebuffer(g.FRAMEBUFFER,fb);g.bindTexture(g.TEXTURE_2D,null);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,tx,0);g.viewport(0,0,SM,SM);g.clear(g.DEPTH_BUFFER_BIT);setRig(ps,LM,0);g.uniform2f(g.getUniformLocation(ps,'px'),0,0);draws.forEach(d=>d());
+ g.bindFramebuffer(g.FRAMEBUFFER,null);g.bindTexture(g.TEXTURE_2D,tx);setRig(p,mul(Pj,V),o.shadow==='baked'?0:1);g.viewport(0,0,W,H);g.clearColor(0,0,0,0);g.clear(16640);
+ g.enable(g.CULL_FACE);
+ if(D.j.st==='anime'||D.j.st==='comic'){g.cullFace(g.FRONT);g.uniform1f(U('out_'),(o.line||(D.j.st==='comic'?2.1:1.25))*H/900);draws.forEach(d=>d())}
+ g.cullFace(g.BACK);g.uniform1f(U('out_'),0);draws.forEach(d=>d());return c}
+</script>
