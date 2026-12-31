@@ -15,6 +15,7 @@ async function run(b,W,H){
   const say=(n,x)=>ok(W+': '+n,x),raw=()=>p.evaluate(()=>localStorage['pumpquest:data']),wide=()=>p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),a=(x,v)=>p.locator(`[data-a="charts.${x}"]${v?`[data-v="${v}"]`:''}`).first();
   /* every screen at full height, without the bar in the middle */
   const shot=async n=>{await p.evaluate(()=>document.getElementById('nav').style.visibility='hidden');await p.screenshot({path:`${S}${W}-${n}.png`,fullPage:true});await p.evaluate(()=>document.getElementById('nav').style.visibility='')};
+  if(!/library\.js/.test(fs.readFileSync(path.join(A,'index.html'),'utf8')))await p.addInitScript({path:path.join(A,'library.js')});
   await p.goto(`http://localhost:${PORT}/`);
   await p.locator('nav [data-v=history]').click();await a('side','charts').click();
   for(const t of ['strength','muscles','habit','records','body'])await a('tab',t).click();
@@ -32,6 +33,14 @@ async function run(b,W,H){
   await p.touchscreen.tap(b2.x+60,b2.y+90);const tapped=await read();say('tapping picks a session',tapped!==dragged);
   await p.locator('.climb').focus();await p.keyboard.press('End');say('keys move along the line',await read()===first);
   await a('back').click();say('back returns to the same place',Math.abs(await p.evaluate(()=>scrollY)-y)<3);
+  /* the same training with leg and core work added, and put back after */
+  say('no legs or core until they are trained',!/Legs|Core/.test(await p.evaluate(()=>{const s=PQCharts.S,t=s.tab;s.tab='muscles';render();const x=document.querySelector('main').textContent;s.tab=t;render();return x})));
+  await p.evaluate(()=>{db.workouts.forEach((w,i)=>{const add=(id,name,load,kg,n)=>w.exercises.push({id,name,muscle:'other',load,step:2.5,sets:Array.from({length:n},(_,k)=>({w:kg,r:10,warm:false,t:w.start+k*1e5}))});
+    if(i%2){add('sq','Squat','total',80+i,3);add('lc','Seated leg curl','total',40+i/2,3);add('cr','Machine calf raise','total',90,4)}else{add('ht','Hip thrust','total',100+i,2);add('cc','Cable crunch','total',30+i/3,3)}if(i%5===0)add('sl','Sled','total',60,2)});render()});
+  for(const r of ['4w','3m','1y','all'])for(const t of ['strength','muscles']){await a('tab',t).click();await a('range',r).click();for(const s of await p.locator('details summary').all())await s.click();if(await wide())say(`legs: ${t} ${r} fits the screen`,false);
+    const cut=await p.evaluate(()=>[...document.querySelectorAll('.mrow span,.irow span:not(.since)')].filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.textContent));if(cut.length)say('names fit '+cut,false)}
+  await a('range','3m').click();for(const t of ['strength','muscles']){await a('tab',t).click();const m=await p.textContent('main');say('legs and core on '+t,m.includes('Legs')&&m.includes('Core'));await shot('legs-'+t)}
+  await p.evaluate(()=>{for(const w of db.workouts)w.exercises=w.exercises.filter(e=>!['sq','lc','cr','ht','cc','sl'].includes(e.id));render()});
   await a('side','list').click();await p.locator('[data-a=open]').nth(2).click();await a('open').scrollIntoViewIfNeeded();await shot('workout');await a('open').click();await a('back').click();
   say('back returns to the opened workout',await p.locator('[data-a=open][aria-expanded=true]').count()===1);
   say('looking changes nothing saved',await raw()===before);

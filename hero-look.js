@@ -8,16 +8,16 @@ const saved=ctx=>Hero.clean(ctx.store);
 const gear=ctx=>Hero.outfit(loot(ctx),saved(ctx).wear);
 const focus=a=>document.querySelector(`[data-a="${a}"]`)?.focus({preventScroll:true}); /* redrawing the page loses it */
 const css=document.createElement('style');css.textContent=`
-.lookhero{display:grid;justify-items:center;height:168px;position:sticky;top:-20px;z-index:1;margin:8px -16px 0;background:#D8C79C var(--t-paper) 0 0/128px;border-bottom:2px solid var(--ink)}
+.lookhero{display:grid;justify-items:center;height:168px;position:sticky;top:-20px;z-index:1;margin:8px -16px 0;background:#EADCB8;border-bottom:1px solid #CDB988}
 .looks{display:flex;flex-wrap:wrap;gap:9px;margin-top:6px}
 .looks button{min-width:46px;min-height:46px}
-.looks .tag{font-size:20px;padding:4px 11px;color:var(--chalk)}
-.looks .swatch{border:2px solid var(--ink);box-shadow:inset 2px 2px 0 #fff5,inset -2px -2px 0 #0005}
+.looks .tag{font-size:15px;padding:4px 14px;color:var(--chalk)}
+.looks .swatch{border-radius:50%;box-shadow:inset 0 0 0 2px #0003;}
 .looks [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:1px}
 .wearing{display:flex;align-items:center;gap:12px}
 .wearing div{flex:none;width:135px;height:180px}
 .slot.worn{position:relative}
-.slot.worn::after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;background:#FFCF3F;border:2px solid var(--ink)}
+.slot.worn::after{content:"";position:absolute;right:2px;top:2px;width:10px;height:10px;background:#FFCF3F}
 @media(max-height:480px){.lookhero{position:static}}`;
 document.head.append(css);
 

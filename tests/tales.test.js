@@ -54,7 +54,7 @@ ok('grudge without history still has a name',T.foe({db:{workouts:[]},view:'quest
     ok(width+': none of it changes saved data',await raw()===before);
     await p.locator('nav [data-v=home]').tap();await p.locator('[data-a=start]').tap();
     for(let i=0;i<4;i++){await p.waitForTimeout(650);await p.locator('.tickbig').tap()}
-    await p.locator('[data-a=finish]').tap();await p.waitForTimeout(500);await p.locator('[data-m=yes]').tap();
+    await p.waitForTimeout(450);await p.locator('[data-a=finish]').tap();await p.waitForTimeout(500);await p.locator('[data-m=yes]').tap();
     const tale=await p.$$eval('.tale p',l=>l.map(x=>x.textContent));ok(width+': tale on the finish screen',tale.length===4);await p.waitForTimeout(1500);await p.screenshot({path:S+`tales-done-${width}.png`});
     await p.locator('[data-a=go]').first().tap();await p.locator('nav [data-v=history]').tap();
     const open=p.locator('[data-a=open]').first();if(await open.count()){await open.tap();ok(width+': the Log tells the same tale',(await p.$$eval('.tale p',l=>l.map(x=>x.textContent))).join()===tale.join())}

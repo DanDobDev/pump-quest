@@ -6,13 +6,13 @@
 (function(root){
 'use strict';
 const Q=root.PQStats||require('./stats.js'),doc=root.document;
-const {NAMES,MUSCLES,FIELDS,DAY,GAP,plural,kg,setText,short,plotted,trend}=Q;
-const COLORS={shoulders:'#1F6FAE',chest:'#A3271C',back:'#7B4FC0',arms:'#855200',other:'#5E4A2E'}; /* darker than the app's, to show up on paper */
+const {NAMES,MUSCLES,EXTRAS,FINE,FIELDS,DAY,GAP,plural,kg,setText,short,plotted,trend}=Q;
+const COLORS={shoulders:'#1F6FAE',chest:'#A3271C',back:'#7B4FC0',arms:'#855200',legs:'#218358',core:'#A8209A',other:'#5E4A2E'}; /* darker than the app's, to show up on paper */
 const RANGES={'4w':'4 weeks','3m':'3 months','1y':'1 year',all:'All'};
 const TABS={strength:'Strength',muscles:'Muscles',habit:'Consistency',records:'Records',body:'Body'};
 const METRICS={score:'Score',weight:'Weight',reps:'Reps',kg:'Kg moved'};
 const LOADS={total:'total weight',hand:'weight in each hand',body:'bodyweight'};
-const INK='#2B2118',SOFT='#5E4A2E',GRID='#B99F6A',PAPER='#D8C79C',GOAL=3;
+const INK='#2B2118',SOFT='#5E4A2E',GRID='#C3AD78',PAPER='#EADCB8',GOAL=3;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 /* what is on show; forgotten when the app closes */
 const S={side:'list',tab:'strength',range:'3m',key:null,metric:'score',more:20,back:null};
@@ -35,7 +35,7 @@ function ticks(lo,hi,n=3){
   return out;
 }
 const tick=v=>v>=1e4?kg((v/1e3).toFixed(1))+'K':v.toLocaleString('en-GB',{maximumFractionDigits:2});
-const table=(head,rows)=>`<details><summary>Show the numbers</summary><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
+const table=(head,rows)=>`<details><summary>Show the numbers</summary><div class="scrollx"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
 const tiles=a=>`<div class="card paper tiles">${a.map(([n,t])=>`<div><b class="num">${n}</b><span>${t}</span></div>`).join('')}</div>`;
 const card=(title,body)=>`<div class="card paper stack"><h2>${title}</h2>${body}</div>`;
 const note=t=>`<p class="small muted">${t}</p>`;
@@ -68,10 +68,11 @@ function line(o){
 }
 const say=p=>`${short(p.day)}: ${p.main}${p.star?', personal best':''}`;
 const readout=p=>`<b class="num">${esc(p.main)}</b><span class="small muted">${wday(p.day)}${p.star?', personal best':''}${p.sub?'. '+esc(p.sub):''}</span>`;
-/* Small picture of a line, no axis. Its start and end are written beside it. */
-function spark(v,color,W=64,H=28,zero){
+/* Small picture of a line, no axis. Its start and end are written beside it.
+   `span` is [lowest, highest] shared by a group of lines, so their heights can be compared. */
+function spark(v,color,W=64,H=28,zero,span){
   if(!v.length)return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"></svg>`;
-  const top=Math.max(...v),low=Math.min(...v),mid=(top+low)/2,half=Math.max(top-mid,zero==null?top*.04:3),y=x=>H/2-(x-mid)/half*(H/2-5);
+  const top=span?span[1]:Math.max(...v),low=span?span[0]:Math.min(...v),mid=(top+low)/2,half=Math.max(top-mid,zero==null?top*.04:3),y=x=>H/2-(x-mid)/half*(H/2-5);
   const pt=v.map((x,i)=>[v.length>1?4+i*(W-9)/(v.length-1):W/2,y(x)]);
   const base=zero!=null&&zero>=mid-half&&zero<=mid+half?`<path d="M0 ${f1(y(zero))}H${W}" stroke="${GRID}"/>`:'';
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true">${base}${v.length>2?`<polyline points="${pt.map(p=>p.map(f1).join()).join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`:''}${(v.length>2?pt.slice(-1):pt).map(p=>`<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="3.5" fill="${color}"/>`).join('')}</svg>`;
@@ -104,6 +105,9 @@ const empty=()=>S.range==='all'?`<p class="card paper">Nothing to draw yet. Tick
 const named=x=>esc(x.name)+(x.twin?` <span class="small muted">(${LOADS[x.load]||''})</span>`:'');
 const signed=n=>{const r=Math.round(n);return r>0?'+'+r+'%':r<0?'−'+-r+'%':'0%'};
 
+/* the four muscles, plus legs, core and other for anyone who trains them. Without library.js, just the four. */
+const shown=all=>[...MUSCLES,...(Q.library()?EXTRAS.filter(m=>all.some(x=>x.muscle===m)):[])];
+
 /* ---------- Strength ---------- */
 function strength(c,all,now){
   const today=Q.dayOf(now),from=Q.since(S.range,now),used=all.filter(x=>inRange(x,now).length);let h=picker();
@@ -112,11 +116,12 @@ function strength(c,all,now){
   const up=n('up','reps'),flat=n('steady','swap'),down=n('down','fewer'),pb=all.reduce((k,x)=>k+inRange(x,now).filter(s=>s.star).length,0);
   if(up+flat+down)h+=tiles([[up,'going up'],[flat,'steady'],[down,'dipping'],[big(pb),pb===1?'personal best':'personal bests']]);
   else h+=`<p class="card paper">${all.every(x=>x.sessions.length<2)?"First entries are in. One dot is not a trend, but it's a very good dot.":'Trends appear once an exercise has 6 sessions over two weeks.'}</p>`;
-  const idx=MUSCLES.map(m=>[m,Q.muscleIndex(all,m,from,now)]).filter(x=>x[1]).map(([m,x])=>[m,x.pts,x.last]);
-  if(idx.length)h+=card('Strength by muscle',idx.map(([m,p,seen])=>`<div class="irow">${c.icon(m)}<span>${NAMES[m]}</span>${spark(p.map(x=>x.v),COLORS[m],120,36,0)}<b class="num">${signed(p[p.length-1].v)}</b>${today-seen>28?`<span class="small muted since">Last trained ${short(seen)}</span>`:''}</div>`).join('')+note(`Average change across each muscle's exercises since ${short(Math.min(...idx.map(x=>x[1][0].day)))}. The pale line is where you started. Exercises count once they have 6 sessions here, and reps past 12 don't.`)+table(['Week of',...idx.map(x=>NAMES[x[0]])],[...new Set(idx.flatMap(x=>x[1].map(p=>p.day)))].sort((a,b)=>b-a).map(d=>[short(d),...idx.map(x=>{const p=x[1].find(p=>p.day===d);return p?signed(p.v):''})])));
+  const idx=shown(all).map(m=>[m,Q.muscleIndex(all,m,from,now)]).filter(x=>x[1]).map(([m,x])=>[m,x.pts,x.last]);
+  const every=idx.flatMap(x=>x[1].map(p=>p.v)),span=[Math.min(0,...every),Math.max(0,...every)];
+  if(idx.length)h+=card('Strength by muscle',idx.map(([m,p,seen])=>`<div class="irow">${c.icon(m)}<span>${NAMES[m]}</span>${spark(p.map(x=>x.v),COLORS[m],120,56,0,span)}<b class="num">${signed(p[p.length-1].v)}</b>${today-seen>28?`<span class="small muted since">Last trained ${short(seen)}</span>`:''}</div>`).join('')+note(`Average change across each muscle's exercises since ${short(Math.min(...idx.map(x=>x[1][0].day)))}. All on the same scale; the pale line is where you started. Exercises count once they have 6 sessions here, and reps past 12 don't.`)+table(['Week of',...idx.map(x=>NAMES[x[0]])],[...new Set(idx.flatMap(x=>x[1].map(p=>p.day)))].sort((a,b)=>b-a).map(d=>[short(d),...idx.map(x=>{const p=x[1].find(p=>p.day===d);return p?signed(p.v):''})])));
   const row=x=>{
     const ss=inRange(x,now),good=ss.filter(s=>!s.odd),last=good[good.length-1]||ss[ss.length-1];
-    return `<button class="xrow" data-a="charts.open" data-v="${esc(x.key)}">${c.icon(x.muscle)}<span class="grow"><b>${named(x)}</b><span class="small muted">${last?setText(last.best,x.load):'Last '+short(x.sessions[x.sessions.length-1].day)}</span></span>${spark(plotted(ss).slice(-12).map(s=>s.best.s),COLORS[x.muscle])}<span class="num chg">${t.get(x).short}</span></button>`};
+    return `<button class="xrow" data-a="charts.open" data-v="${esc(x.key)}">${c.icon(x.icon)}<span class="grow"><b>${named(x)}</b><span class="small muted">${last?setText(last.best,x.load):'Last '+short(x.sessions[x.sessions.length-1].day)}</span></span>${spark(plotted(ss).slice(-12).map(s=>s.best.s),COLORS[x.muscle])}<span class="num chg">${t.get(x).short}</span></button>`};
   const old=all.filter(x=>!x.planned);
   return h+`<div class="card paper"><h2>Exercises</h2>${note('Best set last time, and how it has moved. Tap one for its chart.')}${all.filter(x=>x.planned).map(row).join('')}${old.length?`<h3 class="gone">Not in your plan now</h3>${old.map(row).join('')}`:''}</div>`;
 }
@@ -124,7 +129,7 @@ function strength(c,all,now){
 /* ---------- one exercise ---------- */
 function page(c,x,now){
   const today=Q.dayOf(now),ss=inRange(x,now),pts=plotted(ss),color=COLORS[x.muscle],body=x.load==='body';
-  let h=`<div class="row xhead"><button class="mini" data-a="charts.back" aria-label="Back">‹</button>${c.icon(x.muscle)}<h2 class="grow">${named(x)}</h2></div>`+picker();
+  let h=`<div class="row xhead"><button class="mini" data-a="charts.back" aria-label="Back">‹</button>${c.icon(x.icon)}<h2 class="grow">${named(x)}</h2></div>`+picker();
   if(!ss.length)return h+empty();
   const m=S.metric,unit=x.load==='hand'?' kg each':' kg',val={score:s=>s.best.s,weight:s=>s.top,reps:s=>s.reps,kg:s=>s.kg}[m];
   const main={score:s=>setText(s.best,x.load),weight:s=>(body?'+':'')+kg(s.top)+unit,reps:s=>plural(s.reps,'rep'),kg:s=>big(s.kg)+' kg'}[m];
@@ -149,14 +154,19 @@ function page(c,x,now){
 function muscles(c,all,now){
   const list=Q.weeks(c.db,S.range,now),today=Q.dayOf(now),full=Q.fullWeeks(list).filter(w=>w.days.size),use=full.length?full:list.filter(w=>w.days.size);let h=picker();
   if(!use.length)return h+empty();
-  const val=m=>Q.sum(use.map(w=>w.sets[m]||0))/use.length,rows=[...MUSCLES,...(val('other')?['other']:[])],say=v=>v&&v<1?'<1':Math.round(v);
+  const avg=(k,m)=>Q.sum(use.map(w=>w[k][m]||0))/use.length,val=m=>avg('parts',m),rows=[...MUSCLES,...EXTRAS.filter(val)],say=v=>v&&v<1?'<1':Math.round(v);
   h+=card('Sets a week',bars(rows.map(m=>[c.icon(m),NAMES[m],val(m),say(val(m)),COLORS[m]]))+note(`${full.length?`Average over ${plural(full.length,'full week')} you trained.`:'Your weeks so far.'} Warm-ups not counted. More isn't automatically better.`));
+  /* arms and legs, muscle by muscle: the rest are in the card above */
+  const part=g=>Q.partOf({name:'',group:g,muscle:Q.library().GROUPS[g][1]});
+  const fine=!Q.library()?[]:Object.keys(FINE).filter(g=>['arms','legs'].includes(part(g))&&avg('groups',g));
+  if(fine.length)h+=card('Arms and legs, up close',`<div class="fine">${bars(fine.map(g=>[c.icon(Q.iconOf(g,part(g)),'s'),FINE[g],avg('groups',g),say(avg('groups',g)),COLORS[part(g)]]))}</div>`+note('Average sets a week, going by the name of each exercise.'));
   const last=m=>{const d=all.filter(x=>x.muscle===m).map(x=>x.sessions[x.sessions.length-1].day);return d.length?Math.max(...d):null};
-  h+=card('Last trained',MUSCLES.map(m=>`<div class="kv">${c.icon(m,'s')}<span>${NAMES[m]}</span><b class="num">${last(m)==null?'Not yet':ago(last(m),today)}</b></div>`).join(''));
+  h+=card('Last trained',shown(all).map(m=>`<div class="kv">${c.icon(m,'s')}<span>${NAMES[m]}</span><b class="num">${last(m)==null?'Not yet':ago(last(m),today)}</b></div>`).join(''));
   if(list.length>2){
-    const monthly=list.length>27,memo={},cs=m=>memo[m]||=monthly?Q.byMonth(list,today,(w,d)=>w.split.get(d)?.[m]||0).map((x,i,a)=>({v:x.v,label:monthOf(x.day),now:i===a.length-1})):list.map(w=>({v:w.sets[m]||0,label:short(Q.monday(w.no)),now:w.now}));
-    const max=Math.max(...rows.flatMap(m=>cs(m).map(x=>x.v)));
-    h+=card(monthly?'Sets a week, by month':'Sets, week by week',rows.map(m=>`<div class="mini-h">${c.icon(m,'s')}<h3>${NAMES[m]}</h3></div>${columns(cs(m).map((x,i,a)=>i===a.length-1?{...x,label:monthly?x.label:'This week'}:x),{color:COLORS[m],h:110,min:max,label:`${NAMES[m]} sets over time. The table below has every number.`})}`).join('')+note(`All four share one scale. The hollow column is ${monthly?'this month':'this week'} so far.`)+table([monthly?'Month':'Week of',...rows.map(m=>NAMES[m])],cs(rows[0]).map((x,i)=>[x.label,...rows.map(m=>monthly?cs(m)[i].v.toFixed(1):cs(m)[i].v)]).reverse()));
+    const monthly=list.length>27,memo={},cs=m=>memo[m]||=monthly?Q.byMonth(list,today,(w,d)=>w.partsOn.get(d)?.[m]||0).map((x,i,a)=>({v:x.v,label:monthOf(x.day),now:i===a.length-1})):list.map(w=>({v:w.parts[m]||0,label:short(Q.monday(w.no)),now:w.now}));
+    const weekly=[...MUSCLES,...EXTRAS.filter(m=>list.some(w=>w.parts[m]))]; /* this week counts here, so legs show up straight away */
+    const max=Math.max(...weekly.flatMap(m=>cs(m).map(x=>x.v)));
+    h+=card(monthly?'Sets a week, by month':'Sets, week by week',weekly.map(m=>`<div class="mini-h">${c.icon(m,'s')}<h3>${NAMES[m]}</h3></div>${columns(cs(m).map((x,i,a)=>i===a.length-1?{...x,label:monthly?x.label:'This week'}:x),{color:COLORS[m],h:110,min:max,label:`${NAMES[m]} sets over time. The table below has every number.`})}`).join('')+note(`They all share one scale. The hollow column is ${monthly?'this month':'this week'} so far.`)+table([monthly?'Month':'Week of',...weekly.map(m=>NAMES[m])],cs(weekly[0]).map((x,i)=>[x.label,...weekly.map(m=>monthly?cs(m)[i].v.toFixed(1):cs(m)[i].v)]).reverse()));
   }
   const r=Q.habits(c.db,S.range,now).reps,n=Q.sum(r);
   if(n)h+=card('Reps per set',bars(['1 to 5','6 to 8','9 to 12','13 to 15','16 or more'].map((t,i)=>['',t,r[i],Math.round(r[i]/n*100)+'%']))+note(`${plural(n,'working set')}. Muscle grows across a wide range of reps, roughly 5 to 30, as long as the last few are hard.`));
@@ -196,7 +206,7 @@ function records(c,all,now){
   const r=Q.records(c.db,now),t=r.totals;if(!t.workouts)return empty();
   let h=tiles([[big(t.workouts),t.workouts===1?'workout':'workouts'],[big(t.sets),t.sets===1?'set':'sets'],[big(t.reps),t.reps===1?'rep':'reps']]);
   h+=card('All-time records',[['Total lifted',big(t.kg)+' kg'],...(r.busiest?[['Most sets in a day',r.busiest.v,r.busiest.day]]:[]),...(r.longest?[['Longest workout',Math.round(r.longest.v)+' min',r.longest.day]]:[]),...(r.week?[['Most days in a week',r.week.v,r.week.day]]:[])].map(([k,v,d])=>`<div class="kv"><span>${k}</span>${d?`<span class="small muted">${short(d)}</span>`:''}<b class="num">${v}</b></div>`).join('')+note('For bragging, not for chasing. Total kg leaves out your own bodyweight.'));
-  h+=`<div class="card paper"><h2>Best sets</h2>${r.lifts.map(({x,top,first})=>`<button class="xrow" data-a="charts.open" data-v="${esc(x.key)}">${c.icon(x.muscle)}<span class="grow"><b>${named(x)}</b><span class="small muted">${top===first?'First and best':`Started at ${setText(first.best,x.load)}`}</span></span><span class="best"><b class="num">${setText(top.best,x.load)}</b><span class="small muted">${short(top.day)}</span></span></button>`).join('')}</div>`;
+  h+=`<div class="card paper"><h2>Best sets</h2>${r.lifts.map(({x,top,first})=>`<button class="xrow" data-a="charts.open" data-v="${esc(x.key)}">${c.icon(x.icon)}<span class="grow"><b>${named(x)}</b><span class="small muted">${top===first?'First and best':`Started at ${setText(first.best,x.load)}`}</span></span><span class="best"><b class="num">${setText(top.best,x.load)}</b><span class="small muted">${short(top.day)}</span></span></button>`).join('')}</div>`;
   if(r.feed.length)h+=`<div class="card paper"><h2>Personal bests</h2>${note(plural(r.feed.length,'personal best')+' so far, newest first.')}${r.feed.slice(0,S.more).map(p=>`<button class="xrow" data-a="charts.open" data-v="${esc(p.key)}">${c.icon('crown')}<span class="grow"><b>${esc(p.name)}</b><span class="small muted">${wday(p.day)}, was ${esc(p.was)}</span></span><b class="num best">${esc(p.set)}</b></button>`).join('')}${r.feed.length>S.more?'<button class="btn" data-a="charts.more">Show more</button>':''}</div>`;
   else h+=`<p class="card paper">No personal bests yet. The first session of each exercise sets the mark, and the next one can beat it.</p>`;
   return h;

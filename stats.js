@@ -8,10 +8,14 @@
    - A session at double, or under half, of every one around it is almost surely a typing slip: listed, but left off the lines. */
 (function(root){
 'use strict';
-const NAMES={shoulders:'Shoulders',chest:'Chest',back:'Back',arms:'Arms',other:'Other'},MUSCLES=['shoulders','chest','back','arms'];
+const NAMES={shoulders:'Shoulders',chest:'Chest',back:'Back',arms:'Arms',legs:'Legs',core:'Core',other:'Other'},MUSCLES=['shoulders','chest','back','arms'];
+/* Shown besides those four, once someone trains them. A workout saves all three as 'other'; library.js tells them apart. */
+const EXTRAS=['legs','core','other'],LEGS=['quads','hamstrings','glutes','calves'];
+/* short names for its muscle groups, in the order they are listed */
+const FINE={chest:'Chest',back:'Back',shoulders:'Shoulders',biceps:'Biceps',triceps:'Triceps',forearms:'Forearms',quads:'Quads',hamstrings:'Hamstrings',glutes:'Glutes',calves:'Calves',core:'Core',misc:'Other'};
 const DAY=864e5,YEARS=10,BAND=.03,NEED=6,GAP=14,RANGE={'4w':4,'3m':13,'1y':52,all:0}; /* full weeks before this one */
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-const G=()=>root.PQGame;
+const G=()=>root.PQGame,library=()=>root.PQLibrary||null;
 
 /* ---------- small helpers ---------- */
 const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
@@ -22,7 +26,22 @@ const plural=(n,w)=>n.toLocaleString('en-GB')+' '+w+(n===1?'':'s');
 const kg=n=>String(+(+n).toFixed(2));
 const setText=(s,load)=>(load==='body'?(s.w?'+'+kg(s.w)+' kg':'Bodyweight'):kg(s.w)+' kg'+(load==='hand'?' each':''))+' × '+s.r;
 const better=(a,b)=>a.s>b.s+1e-9||(a.w>=b.w&&a.r>b.r);
-const muscleOf=e=>own(NAMES,e.muscle)?e.muscle:'other';
+/* the muscle as it is saved, which the game and the village use */
+const muscleOf=e=>MUSCLES.includes(e.muscle)?e.muscle:'other';
+/* its group in library.js, such as 'quads'. Null if that file isn't there. Remembered by name, as years of history ask again and again. */
+let memo=new Map(),memoFor=null;
+function groupOf(e){
+  const lib=library(),muscle=muscleOf(e);if(!lib)return null;
+  if(lib!==memoFor){memoFor=lib;memo=new Map()}
+  const k=muscle+'|'+(e.group||'')+'|'+e.name;
+  if(!memo.has(k)){let g=null;try{g=lib.groupOf({name:e.name,group:e.group,muscle})}catch{}memo.set(k,own(FINE,g)?g:null)}
+  return memo.get(k);
+}
+/* the muscle as the stats show it: the four, or legs, core or other */
+const partFor=(m,g)=>m!=='other'?m:LEGS.includes(g)?'legs':g==='core'?'core':'other';
+const partOf=e=>partFor(muscleOf(e),groupOf(e));
+/* a picture for a group or a muscle */
+const iconOf=(g,m)=>(g&&g!=='misc'&&library()?.GROUPS?.[g]?.[2])||m;
 const working=e=>e.sets.filter(s=>s.t&&!s.warm&&s.r>0);
 const moved=(e,s)=>(s.w||0)*s.r*(e.load==='hand'?2:1);
 /* the day a workout belongs to, on the phone's calendar at the time if the app wrote it down */
@@ -45,7 +64,7 @@ function series(db,now=Date.now()){
     for(const e of w.exercises){
       const key=e.id+'|'+e.load;
       if(!map.has(key))map.set(key,{key,id:e.id,load:e.load,sessions:[]});
-      const x=map.get(key);x.name=e.name;x.muscle=muscleOf(e);
+      const x=map.get(key);x.name=e.name;x.muscle=partOf(e);x.icon=iconOf(groupOf(e),x.muscle);
       let s=x.sessions[x.sessions.length-1];
       if(!s||s.day!==day)x.sessions.push(s={day,sets:[],best:null,star:false,odd:false,reps:0,kg:0,top:0});
       s.sets.push(...e.sets.filter(y=>y.t));
@@ -123,14 +142,15 @@ function muscleIndex(all,muscle,from,now){
   return {pts,last:seen};
 }
 
-/* ---------- week by week ---------- */
+/* ---------- week by week ----------
+   `sets` and `split` use the saved muscles. `parts` and `partsOn` are the same with legs and core told apart, `groups` finer still. */
 function weeks(db,range,now=Date.now()){
   const cur=weekOf(dayOf(now)),ws=sane(db,now),first=ws.length?Math.min(...ws.map(w=>weekOf(dayFor(w)))):cur,span=RANGE[range];
   const from=Math.max(first,span?cur-span:first),list=[],at=new Map();
-  for(let no=from;no<=cur;no++){const w={no,days:new Map(),split:new Map(),sets:{},now:no===cur,first:no===first};list.push(w);at.set(no,w)}
+  for(let no=from;no<=cur;no++){const w={no,days:new Map(),split:new Map(),sets:{},parts:{},partsOn:new Map(),groups:{},now:no===cur,first:no===first};list.push(w);at.set(no,w)}
   for(const w of ws){
     const d=dayFor(w),k=at.get(weekOf(d));if(!k)continue;
-    for(const e of w.exercises){const n=working(e).length,m=muscleOf(e);if(n){k.days.set(d,(k.days.get(d)||0)+n);k.sets[m]=(k.sets[m]||0)+n;const o=k.split.get(d)||{};o[m]=(o[m]||0)+n;k.split.set(d,o)}}
+    for(const e of w.exercises){const n=working(e).length,m=muscleOf(e);if(n){const g=groupOf(e),p=partFor(m,g),q=k.partsOn.get(d)||{};k.parts[p]=(k.parts[p]||0)+n;q[p]=(q[p]||0)+n;k.partsOn.set(d,q);if(g)k.groups[g]=(k.groups[g]||0)+n;k.days.set(d,(k.days.get(d)||0)+n);k.sets[m]=(k.sets[m]||0)+n;const o=k.split.get(d)||{};o[m]=(o[m]||0)+n;k.split.set(d,o)}}
   }
   return list;
 }
@@ -206,7 +226,7 @@ function bodyLine(store,i,from=-Infinity){
   return all.filter(p=>p.day>=from);
 }
 
-const api={NAMES,MUSCLES,RANGE,FIELDS,DAY,GAP,median,sum,dayOf,weekOf,monday,plural,kg,setText,short,since,working,muscleOf,dayFor,sane,
+const api={NAMES,MUSCLES,EXTRAS,FINE,library,groupOf,partOf,iconOf,RANGE,FIELDS,DAY,GAP,median,sum,dayOf,weekOf,monday,plural,kg,setText,short,since,working,muscleOf,dayFor,sane,
   stars,series,plotted,trend,repBests,muscleIndex,weeks,fullWeeks,byMonth,habits,records,cleanBody,putBody,bodyLine};
-if(typeof module!=='undefined'&&module.exports){root.PQGame||=require('./game.js');module.exports=api}else root.PQStats=api;
+if(typeof module!=='undefined'&&module.exports){root.PQGame||=require('./game.js');root.PQLibrary||=require('./library.js');module.exports=api}else root.PQStats=api;
 })(typeof window!=='undefined'?window:globalThis);
