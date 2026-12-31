@@ -1,287 +1,337 @@
-/* Workout history and progress: charts drawn on the phone from the workout log. Nothing here is stored and no saved data is changed.
+/* The stats vault: the Log tab's Workouts | Progress switch, five Progress tabs and a page for each exercise.
+   All drawn on the phone. stats.js does the sums; this file only turns them into screens. It plugs in through parts.js.
+   Only the Body tab saves anything: optional weight and tape measurements, in db.extra.charts, so they are in every backup.
 
-   It plugs into the Log tab through parts.js: a Workouts | Progress switch, and a page for each exercise.
-   Any other screen can open an exercise's chart with data-a="charts.open" data-v="exercise id|load".
-
-   Why it works this way (Performance Lab):
-   - The line is a strength score, the same sum game.js uses for personal bests, so more reps count as progress too.
-   - Up or down compares the middle of 3 sessions with the middle of 3, so one lucky day can't move it.
-   - Total kg is left out on purpose: it rewards piling on sloppy sets. */
+   Any other screen can open an exercise's chart with data-a="charts.open" data-v="exercise id|load". */
 (function(root){
 'use strict';
+const Q=root.PQStats||require('./stats.js'),doc=root.document;
+const {NAMES,MUSCLES,FIELDS,DAY,GAP,plural,kg,setText,short,plotted,trend}=Q;
 const COLORS={shoulders:'#1F6FAE',chest:'#A3271C',back:'#7B4FC0',arms:'#855200',other:'#5E4A2E'}; /* darker than the app's, to show up on paper */
-const NAMES={shoulders:'Shoulders',chest:'Chest',back:'Back',arms:'Arms',other:'Other'};
-const RANGES={'4w':[4,'4 weeks'],'3m':[13,'3 months'],all:[0,'All']};
+const RANGES={'4w':'4 weeks','3m':'3 months','1y':'1 year',all:'All'};
+const TABS={strength:'Strength',muscles:'Muscles',habit:'Consistency',records:'Records',body:'Body'};
+const METRICS={score:'Score',weight:'Weight',reps:'Reps',kg:'Kg moved'};
 const LOADS={total:'total weight',hand:'weight in each hand',body:'bodyweight'};
-const INK='#2B2118',SOFT='#5E4A2E',GRID='#B99F6A',PAPER='#D8C79C';
-const GOAL=3,BAND=.03,NEED=6,DAY=864e5,MAX_MONTHS=60;
+const INK='#2B2118',SOFT='#5E4A2E',GRID='#B99F6A',PAPER='#D8C79C',GOAL=3;
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+/* what is on show; forgotten when the app closes */
+const S={side:'list',tab:'strength',range:'3m',key:null,metric:'score',more:20,back:null};
+let live=[]; /* the charts on screen, for tapping and dragging */
 
-/* ---------- small helpers ---------- */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const kg=n=>String(+(+n).toFixed(2));
-const plural=(n,w)=>n.toLocaleString('en-GB')+' '+w+(n===1?'':'s');
-const f1=n=>n.toFixed(1);
-const median=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
-const dayOf=t=>{const d=new Date(t);return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY)};
-const weekOf=d=>Math.floor((d+3)/7),monday=w=>w*7-3; /* weeks start on Monday, as in game.js */
-const fmt=(d,o)=>new Date(d*DAY).toLocaleDateString('en-GB',{...o,timeZone:'UTC'});
-const thisYear=()=>new Date().getFullYear();
-const short=d=>fmt(d,{day:'numeric',month:'short',...(new Date(d*DAY).getUTCFullYear()===thisYear()?{}:{year:'2-digit'})});
-const setText=(s,load)=>(load==='body'?(s.w?'+'+kg(s.w)+' kg':'Bodyweight'):kg(s.w)+' kg'+(load==='hand'?' each':''))+' × '+s.r;
-const better=(a,b)=>a.s>b.s+1e-9||(a.w>=b.w&&a.r>b.r);
-
-/* ---------- reading the log ---------- */
-/* a phone clock that was once wrong must not stretch the charts by centuries */
-const sane=(db,now)=>db.workouts.filter(w=>w.start<now+DAY).sort((a,b)=>a.start-b.start);
-const working=e=>e.sets.filter(s=>s.t&&!s.warm&&s.r>0);
-function stars(db){
-  const out=new Map();
-  for(const [id,r] of root.PQGame._replay(db.workouts).rec)out.set(id,new Set(r.pbs.map(p=>p.id)));
-  return out;
-}
-function series(db,now=Date.now()){
-  const map=new Map(),pbs=stars(db);
-  for(const w of sane(db,now))for(const e of w.exercises){
-    const key=e.id+'|'+e.load,day=dayOf(w.start);
-    if(!map.has(key))map.set(key,{key,id:e.id,load:e.load,sessions:[]});
-    const x=map.get(key);x.name=e.name;x.muscle=Object.hasOwn(NAMES,e.muscle)?e.muscle:'other';
-    let s=x.sessions[x.sessions.length-1];
-    if(!s||s.day!==day)x.sessions.push(s={day,sets:[],best:null,star:false,odd:false}); /* two goes in one day are one session */
-    s.sets.push(...e.sets.filter(y=>y.t));
-    if(pbs.get(w.id)?.has(key))s.star=true;
-    for(const y of working(e)){const c={w:y.w||0,r:y.r,s:root.PQGame.strength(e.load,y.w,y.r)};if(!s.best||better(c,s.best))s.best=c}
-  }
-  for(const x of map.values()){
-    x.sessions=x.sessions.filter(s=>s.best); /* only warm-ups: not a session */
-    const a=x.sessions.filter(s=>s.best.s>0);
-    /* more than double, or less than half, of every session around it: almost surely a typing slip */
-    a.forEach((s,i)=>{
-      if(a.length===2&&i===0)return;
-      const near=[a[i-2],a[i-1],a[i+1],a[i+2]].filter(Boolean);
-      s.odd=near.length>0&&near.every(n=>s.best.s>n.best.s*2||s.best.s<n.best.s/2);
-    });
-    x.sessions.forEach(s=>{if(s.odd)s.star=false});
-  }
-  /* the plan's order first, then anything no longer in the plan */
-  const order=new Map(db.plan.exercises.map((e,i)=>[e.id+'|'+e.load,i])),n=order.size;
-  const all=[...map.values()].filter(x=>x.sessions.length);
-  all.forEach(x=>{x.planned=order.has(x.key);x.twin=all.some(y=>y!==x&&y.id===x.id)});
-  return all.map((x,i)=>[order.get(x.key)??n+i,x]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
-}
-const plotted=ss=>ss.filter(s=>s.best.s>0&&!s.odd);
-/* How an exercise has moved over some sessions */
-function trend(sessions,today){
-  const a=plotted(sessions),n=a.length;
-  if(!n)return {kind:'none',short:'No weight',text:'No weight logged, so there is nothing to draw yet.'};
-  const last=a[n-1];
-  if(today-last.day>28)return {kind:'old',short:'Last '+short(last.day),text:'Last done '+short(last.day)+'.'};
-  if(n<NEED)return {kind:'wait',short:NEED-n+' to go',text:`${plural(NEED-n,'more session')} to see a trend.`};
-  const span=last.day-a[0].day;
-  if(span<14)return {kind:'wait',short:'Too soon',text:'Needs two weeks of sessions to see a trend.'};
-  const A=a.slice(0,3),B=a.slice(-3),m=(g,k)=>median(g.map(s=>s.best[k])),change=m(B,'s')/m(A,'s')-1,pct=Math.round(Math.abs(change)*100);
-  if(change>=BAND)return {kind:'up',change,short:'▲ '+pct+'%',text:`Up ${pct}%.`};
-  if(change<=-BAND){
-    const back=a.slice(-6).some((s,i,b)=>i&&s.day-b[i-1].day>14);
-    return {kind:'down',change,short:'▼ '+pct+'%',text:back?`Down ${pct}%. Building back after a break.`:`Down ${pct}% lately. Sleep, food, a break or lighter weeks can all do this.`};
-  }
-  const r0=m(A,'r'),r1=m(B,'r');
-  if(m(A,'w')===m(B,'w')&&r1-r0>=2)return {kind:'reps',change,short:`▲ ${r1-r0} reps`,text:`More reps at the same weight (${r0} to ${r1}).`};
-  return {kind:'steady',change,short:'Steady',text:span>=28?'Holding steady. Normal once the early gains settle. Try one more rep before adding weight.':'Holding steady.'};
-}
-
-/* Days trained and sets per muscle, week by week */
-function weeks(db,range,now=Date.now()){
-  const cur=weekOf(dayOf(now)),ws=sane(db,now),first=ws.length?weekOf(dayOf(ws[0].start)):cur,span=RANGES[range][0];
-  const from=Math.max(first,span?cur-span:cur-Math.floor(MAX_MONTHS*30.4/7)),list=[],at=new Map();
-  for(let no=from;no<=cur;no++){const w={no,days:new Set(),sets:{},now:no===cur,first:no===first};list.push(w);at.set(no,w)}
-  for(const w of ws){
-    const d=dayOf(w.start),k=at.get(weekOf(d));if(!k)continue;
-    for(const e of w.exercises){const n=working(e).length,m=Object.hasOwn(NAMES,e.muscle)?e.muscle:'other';if(n){k.days.add(d);k.sets[m]=(k.sets[m]||0)+n}}
-  }
-  return list;
-}
+const f1=n=>n.toFixed(1),big=n=>Math.round(n).toLocaleString('en-GB');
+const wday=d=>new Date(d*DAY).toLocaleDateString('en-GB',{weekday:'short',timeZone:'UTC'})+' '+short(d);
+const monthOf=d=>new Date(d*DAY).toLocaleDateString('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'});
+const iso=d=>new Date(d*DAY).toISOString().slice(0,10),unIso=s=>/^\d{4}-\d\d-\d\d$/.test(s)?Math.round(Date.parse(s+'T00:00:00Z')/DAY):NaN;
+const ago=(d,today)=>today-d<=0?'today':today-d===1?'yesterday':today-d+' days ago';
+const width=()=>Math.max(240,Math.min(root.innerWidth||390,520)-52);
 
 /* ---------- drawing ---------- */
-const S={side:'list',range:'3m',key:null,y:0}; /* what is on show; forgotten when the app closes */
-let live=null; /* the chart on screen, for tapping and dragging */
-const width=()=>Math.max(240,Math.min(root.innerWidth||390,520)-52);
-const text=(x,y,s,o='')=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${o}>${esc(s)}</text>`;
+const text=(x,y,s,o='')=>`<text x="${f1(x)}" y="${f1(y)}" ${o}>${esc(s)}</text>`;
 const crown=(x,y)=>`<path d="M${x-8} ${y-6}l4 4 4-6 4 6 4-4-2 11h-12z" fill="#FFCF3F" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>`;
 function ticks(lo,hi,n=3){
-  const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(m=>m*p).find(s=>s>=raw-1e-9),out=[];
-  for(let v=Math.floor(lo/step+1e-9)*step;;v+=step){out.push(+v.toFixed(6));if(v>=hi-1e-9)break}
+  const raw=(hi-lo)/n||1,p=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(m=>m*p).find(s=>s>=raw-1e-9),out=[];
+  for(let v=Math.floor(lo/step+1e-9)*step;out.length<12;v+=step){out.push(+v.toFixed(6));if(v>=hi-1e-9)break}
   return out;
 }
-function spark(ss,color){
-  const a=plotted(ss).slice(-12),W=64,H=28;if(!a.length)return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"></svg>`;
-  const v=a.map(s=>s.best.s),top=Math.max(...v),mid=(top+Math.min(...v))/2,half=Math.max(top-mid,top*.04);
-  const pt=a.map((s,i)=>[a.length>1?4+i*(W-9)/(a.length-1):W/2,H/2-(s.best.s-mid)/half*(H/2-5)]);
-  const line=a.length>2?`<polyline points="${pt.map(p=>p.map(f1).join()).join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`:'';
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true">${line}${(a.length>2?pt.slice(-1):pt).map(p=>`<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="3.5" fill="${color}"/>`).join('')}</svg>`;
-}
-/* Days trained each week, or the average per week for each month once there are too many weeks to fit */
-function columns(list,today){
-  let cols=list.map(w=>({v:w.days.size,now:w.now,label:short(monday(w.no)),name:'Week of '+short(monday(w.no))})),monthly=list.length>27;
-  if(monthly){
-    const m=new Map(),from=monday(list[0].no);
-    for(const w of list)for(let d=monday(w.no);d<monday(w.no)+7&&d<=today;d++){
-      const k=fmt(d,{month:'short',year:'numeric'});if(!m.has(k))m.set(k,{n:0,days:0,d});const x=m.get(k);x.n++;if(w.days.has(d))x.days++;
-    }
-    cols=[...m].map(([name,x],i)=>({v:x.days/Math.max(1,x.n/7),now:i===m.size-1,label:fmt(x.d,{month:'short',year:'2-digit'}),name}));
-  }
-  const W=width(),H=170,L=20,B=24,T=20,h=H-T-B,max=Math.max(4,...cols.map(c=>Math.ceil(c.v))),y=v=>T+h-v/max*h;
-  const slot=(W-L)/Math.max(cols.length,5),bw=Math.min(24,slot-Math.min(2,slot/3));
-  let o=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Days trained ${monthly?'per week, by month':'each week'}. The table below has every number.">`;
-  for(let v=0;v<=max;v+=max>5?2:1)o+=`<path d="M${L} ${y(v)}H${W}" stroke="${GRID}"/>`+text(L-6,y(v)+5,v,'text-anchor="end"');
-  cols.forEach((c,i)=>{
-    const x=L+i*slot+(slot-bw)/2;
-    if(c.v)o+=c.now?`<rect x="${f1(x+1)}" y="${f1(y(c.v)+1)}" width="${f1(Math.max(1,bw-2))}" height="${f1(h+T-y(c.v)-1)}" fill="${PAPER}" stroke="${SOFT}" stroke-width="2"/>`:`<rect x="${f1(x)}" y="${f1(y(c.v))}" width="${f1(bw)}" height="${f1(T+h-y(c.v))}" fill="${SOFT}"/>`;
-  });
-  o+=`<path d="M${L} ${y(GOAL)}H${W}" stroke="${INK}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
-  const mid=i=>L+(i+.5)*slot,end=cols.length-1;
-  o+=text(Math.max(L,mid(0)-bw/2),H-6,cols[0].label);
-  if(end&&mid(end)-mid(0)>90)o+=text(Math.min(W,mid(end)+bw/2),H-6,monthly?cols[end].label:'This week','text-anchor="end"');
-  o+='</svg>';
-  const full=list.filter(w=>!w.now&&!w.first),on=full.filter(w=>w.days.size),n=on.reduce((k,w)=>k+w.days.size,0);
-  const avg=on.length?`${kg((n/on.length).toFixed(1))} days a week, in the ${on.length} of ${plural(full.length,'full week')} you trained.`:'Your average starts after your first full week.';
-  return `<div class="card paper stack"><h2>${monthly?'Days trained a week, by month':'Days trained each week'}</h2>${o}<p class="small muted">Dashed line: goal of ${GOAL}. Hollow column: ${monthly?'this month':'this week'} so far.</p><p>${avg}</p>
-  ${table(['',monthly?'Days a week':'Days'],[...cols].reverse().map(c=>[c.name+(c.now?' (so far)':''),monthly?c.v.toFixed(1):c.v]))}</div>`;
-}
+const tick=v=>v>=1e4?kg((v/1e3).toFixed(1))+'K':v.toLocaleString('en-GB',{maximumFractionDigits:2});
 const table=(head,rows)=>`<details><summary>Show the numbers</summary><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
-function muscles(list,icon){
-  const full=list.filter(w=>!w.now&&!w.first&&w.days.size),use=full.length?full:list.filter(w=>w.days.size);
-  const val=m=>use.reduce((k,w)=>k+(w.sets[m]||0),0)/Math.max(1,use.length),rows=Object.keys(NAMES).filter(m=>m!=='other'||val(m)),max=Math.max(1,...rows.map(val));
-  const say=v=>v&&v<1?'<1':Math.round(v);
-  return `<div class="card paper stack"><h2>Sets a week by muscle</h2>${rows.map(m=>`<div class="mrow">${icon(m)}<span>${NAMES[m]}</span><div class="mbar"><i style="width:${(val(m)/max*100).toFixed(1)}%;background:${COLORS[m]}"></i></div><b class="num">${say(val(m))}</b></div>`).join('')}<p class="small muted">${full.length?`Average over ${plural(full.length,'full week')} you trained.`:'Your weeks so far.'} Warm-ups not counted. More isn't automatically better.</p></div>`;
-}
-const button=(on,d,t)=>`<button ${d} aria-pressed="${on}">${t}</button>`;
-const picker=()=>`<div class="seg" role="group" aria-label="Time range">${Object.entries(RANGES).map(([k,[,t]])=>button(S.range===k,`data-a="charts.range" data-v="${k}"`,t)).join('')}</div>`;
-const rangeStart=now=>S.range==='all'?-Infinity:monday(weekOf(dayOf(now))-RANGES[S.range][0]);
-const inRange=(x,now)=>{const from=rangeStart(now);return x.sessions.filter(s=>s.day>=from)};
-const emptyRange=()=>`<div class="card paper stack"><p>Nothing in these ${RANGES[S.range][1]}. The dumbbells have been asking after you.</p><button class="btn" data-a="charts.range" data-v="all">Show all</button></div>`;
-const named=x=>esc(x.name)+(x.twin?` <span class="small muted">(${LOADS[x.load]||''})</span>`:'');
+const tiles=a=>`<div class="card paper tiles">${a.map(([n,t])=>`<div><b class="num">${n}</b><span>${t}</span></div>`).join('')}</div>`;
+const card=(title,body)=>`<div class="card paper stack"><h2>${title}</h2>${body}</div>`;
+const note=t=>`<p class="small muted">${t}</p>`;
 
-function html(db,icon,now=Date.now()){
-  live=null;
-  const all=series(db,now);
-  const x=S.key&&all.find(x=>x.key===S.key);if(!x)S.key=null;
-  return x?page(x,icon,now):overview(db,all,icon,now);
-}
-function overview(db,all,icon,now){
-  const list=weeks(db,S.range,now),days=list.reduce((n,w)=>n+w.days.size,0),today=dayOf(now);let h=picker();
-  if(!days)return h+emptyRange();
-  const sets=list.reduce((n,w)=>n+Object.values(w.sets).reduce((a,b)=>a+b,0),0),best=all.reduce((n,x)=>n+inRange(x,now).filter(s=>s.star).length,0);
-  h+=`<div class="card paper tiles">${[[days,days===1?'day trained':'days trained'],[sets,sets===1?'set done':'sets done'],[best,best===1?'personal best':'personal bests']].map(([n,t])=>`<div><b class="num">${n.toLocaleString('en-GB')}</b><span>${t}</span></div>`).join('')}</div>`;
-  if(all.every(x=>x.sessions.length<2))h+=`<p class="card paper">One workout logged. One dot is not a trend, but it's a very good dot.</p>`;
-  h+=columns(list,today)+muscles(list,icon);
-  const row=x=>{
-    const ss=inRange(x,now),last=ss[ss.length-1],t=ss.length?trend(ss,today):{short:'Not lately'};
-    return `<button class="xrow" data-a="charts.open" data-v="${esc(x.key)}">${icon(x.muscle)}<span class="grow"><b>${named(x)}</b><span class="small muted">${last?setText(last.best,x.load):'Last '+short(x.sessions[x.sessions.length-1].day)}</span></span>${spark(ss,COLORS[x.muscle])}<span class="num chg">${t.short}</span></button>`};
-  const old=all.filter(x=>!x.planned);
-  h+=`<div class="card paper"><h2>Exercises</h2><p class="small muted">Best set last time, and how it has moved. Tap one for its chart.</p>${all.filter(x=>x.planned).map(row).join('')}${old.length?`<h3 class="gone">Not in your plan now</h3>${old.map(row).join('')}`:''}</div>`;
-  return h;
-}
-function page(x,icon,now){
-  const today=dayOf(now),ss=inRange(x,now),pts=plotted(ss);
-  let h=`<div class="row xhead"><button class="mini" data-a="charts.back" aria-label="Back to all exercises">‹</button>${icon(x.muscle)}<h2 class="grow">${named(x)}</h2></div>`+picker();
-  if(!ss.length)return h+emptyRange();
-  h+=`<div class="card paper stack"><h2>The climb</h2>`;
-  if(pts.length){
-    live=climb(x,pts);
-    h+=`<div class="read" id="cread" aria-live="polite">${readout(pts.length-1)}</div>${live.svg}`;
-  }
-  const t=trend(ss,today);
-  h+=`<p>${pts.length===1&&x.sessions.length===1?"Your starting point. Do it again and we'll add another dot.":t.text}</p>`;
-  if(pts.length)h+=`<p class="small muted">${['up','down','steady','reps'].includes(t.kind)?'Compares your last 3 sessions here with the first 3. ':''}The line is a strength score worked out from your best set: more weight or more reps moves it up. It isn't a weight to attempt.${x.load==='body'?" It assumes you weigh 75 kg, so changes in your own weight don't show.":''}</p>`;
-  h+=`</div><div class="card paper"><h2>Every session</h2>${[...ss].reverse().map(s=>`<div class="sess"><div class="row"><span class="grow muted">${fmt(s.day,{weekday:'short'})} ${short(s.day)}</span>${s.star?icon('crown','s')+'<span class="sr">Personal best</span>':''}<b class="num">${setText(s.best,x.load)}</b></div><div class="sets num">${s.sets.map(y=>`<span>${x.load==='body'&&!y.w?'':(x.load==='body'?'+':'')+kg(y.w)+' × '}${y.r}${x.load==='body'&&!y.w?' reps':''}${y.warm?' warm-up':''}</span>`).join('')}</div>${s.odd?'<p class="small">Far from your usual, so left off the line. A typing slip?</p>':s.best.s?'':'<p class="small">No weight logged.</p>'}</div>`).join('')}</div>`;
-  return h;
-}
-function readout(i){
-  const p=live.pts[i];
-  return `<b class="num">${setText(p.best,live.load)}</b><span class="small muted">${fmt(p.day,{weekday:'short'})} ${short(p.day)}<br>${p.star?'Personal best<br>':''}Strength score ${Math.round(p.best.s*10)/10}</span>`;
-}
-function climb(x,pts){
-  const W=width(),H=230,T=26,B=26,L=36,R=12,c=COLORS[x.muscle],v=pts.map(p=>p.best.s),hi=Math.max(...v),lo=Math.min(...v);
-  /* a narrow spread is not blown up to fill the page: the axis always covers at least a tenth of the score */
-  const pad=Math.max(0,hi*.1-(hi-lo))/2,tk=ticks(Math.max(0,lo-pad),hi+pad),y0=tk[0],y1=tk[tk.length-1];
-  const d0=pts[0].day,d1=pts[pts.length-1].day,px=d=>d1>d0?L+8+(d-d0)/(d1-d0)*(W-L-R-8):(L+W)/2,py=s=>T+(y1-s)/(y1-y0)*(H-T-B);
-  const at=pts.map(p=>[px(p.day),py(p.best.s)]);
-  let o=`<svg class="chart climb" viewBox="0 0 ${W} ${H}" tabindex="0" role="slider" aria-label="Strength score. Left and right arrows move between sessions." aria-valuemin="1" aria-valuemax="${pts.length}" aria-valuenow="${pts.length}" aria-valuetext="${esc(say(x,pts[pts.length-1]))}">`;
-  for(const t of tk)o+=`<path d="M${L} ${f1(py(t))}H${W}" stroke="${GRID}"/>`+text(L-6,py(t)+5,kg(t),'text-anchor="end"');
+/* A line you can tap or drag. o: pts [{day, v, main, sub, star, dot}], color, label, spread (least height, as a share of the top value) */
+function line(o){
+  let pts=o.pts;const weekly=pts.length>80;
+  if(weekly){const m=new Map();for(const p of pts){const k=Q.weekOf(p.day),x=m.get(k);if(!x||p.v>=x.v)m.set(k,{...p,star:p.star||!!x?.star});else if(p.star)x.star=true}pts=[...m.values()]}
+  const W=width(),H=230,T=26,B=26,c=o.color,vs=[...pts.map(p=>p.v),...pts.map(p=>p.dot).filter(v=>v!=null)],hi=Math.max(...vs),lo=Math.min(...vs);
+  /* a narrow spread is not blown up to fill the page */
+  const pad=Math.max(0,Math.max(hi*(o.spread??.1),.5)-(hi-lo))/2,tk=ticks(Math.max(0,lo-pad),hi+pad),y0=tk[0],y1=tk[tk.length-1];
+  const L=Math.max(30,8+9*Math.max(...tk.map(t=>tick(t).length))),R=12,d0=pts[0].day,d1=pts[pts.length-1].day,last=pts.length-1,n=live.length;
+  const px=d=>d1>d0?L+8+(d-d0)/(d1-d0)*(W-L-R-8):(L+W)/2,py=v=>T+(y1-v)/(y1-y0)*(H-T-B),at=pts.map(p=>[px(p.day),py(p.v)]);
+  let s=`<svg class="chart climb" data-n="${n}" viewBox="0 0 ${W} ${H}" tabindex="0" role="slider" aria-label="${esc(o.label)}. Left and right arrows move between entries." aria-valuemin="1" aria-valuemax="${pts.length}" aria-valuenow="${pts.length}" aria-valuetext="${esc(say(pts[last]))}">`;
+  for(const t of tk)s+=`<path d="M${L} ${f1(py(t))}H${W}" stroke="${GRID}"/>`+text(L-6,py(t)+5,tick(t),'text-anchor="end"');
   /* the line stops where there was more than two weeks off */
-  const runs=[];pts.forEach((p,i)=>{if(!i||p.day-pts[i-1].day>14)runs.push([]);runs[runs.length-1].push(i)});
-  if(pts.length>2)for(const r of runs)if(r.length>1)o+=`<polyline points="${r.map(i=>at[i].map(f1).join()).join(' ')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-  const solo=new Set(runs.filter(r=>r.length===1).map(r=>r[0])),last=pts.length-1;
-  o+=`<path id="cline" d="M${f1(at[last][0])} ${T-6}V${H-B}" stroke="${INK}"/>`;
-  const crowned=new Set();let left=Infinity;for(let i=last;i>=0;i--)if(pts[i].star&&left-at[i][0]>18){left=at[i][0];crowned.add(i)}
-  pts.forEach((p,i)=>{if(pts.length<=30||crowned.has(i)||solo.has(i)||i===last)o+=`<circle cx="${f1(at[i][0])}" cy="${f1(at[i][1])}" r="4" fill="${c}" stroke="${PAPER}" stroke-width="2" paint-order="stroke"/>`});
-  crowned.forEach(i=>o+=crown(Math.round(at[i][0]),Math.round(at[i][1])-15));
-  o+=`<circle id="cdot" cx="${f1(at[last][0])}" cy="${f1(at[last][1])}" r="6.5" fill="${c}" stroke="${INK}" stroke-width="2"/>`;
-  o+=d1>d0?text(at[0][0]-4,H-6,short(d0))+text(W-R+8,H-6,short(d1),'text-anchor="end"'):text(at[0][0],H-6,short(d0),'text-anchor="middle"');
-  return {svg:o+'</svg>',pts,at,W,load:x.load,name:x,i:last};
+  const gap=o.gap||GAP,runs=[];pts.forEach((p,i)=>{if(!i||p.day-pts[i-1].day>gap)runs.push([]);runs[runs.length-1].push(i)});
+  if(pts.length>2)for(const r of runs)if(r.length>1)s+=`<polyline points="${r.map(i=>at[i].map(f1).join()).join(' ')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const solo=new Set(runs.filter(r=>r.length===1).map(r=>r[0])),crowned=new Set();
+  let left=Infinity;for(let i=last;i>=0;i--)if(pts[i].star&&left-at[i][0]>18){left=at[i][0];crowned.add(i)}
+  s+=`<path class="cline" d="M${f1(at[last][0])} ${T-6}V${H-B}" stroke="${INK}"/>`;
+  if(pts.length<=80)pts.forEach((p,i)=>{if(p.dot!=null)s+=`<circle cx="${f1(at[i][0])}" cy="${f1(py(p.dot))}" r="2.5" fill="${SOFT}" opacity=".6"/>`});
+  pts.forEach((p,i)=>{if(p.dot==null&&pts.length<=30||crowned.has(i)||solo.has(i)||i===last)s+=`<circle cx="${f1(at[i][0])}" cy="${f1(at[i][1])}" r="4" fill="${c}" stroke="${PAPER}" stroke-width="2" paint-order="stroke"/>`});
+  crowned.forEach(i=>s+=crown(Math.round(at[i][0]),Math.round(at[i][1])-15));
+  s+=`<circle class="cdot" cx="${f1(at[last][0])}" cy="${f1(at[last][1])}" r="6.5" fill="${c}" stroke="${INK}" stroke-width="2"/>`;
+  s+=d1>d0?text(at[0][0]-4,H-6,short(d0))+text(W-R+8,H-6,short(d1),'text-anchor="end"'):text(at[0][0],H-6,short(d0),'text-anchor="middle"');
+  live.push({pts,at,W,i:last});
+  return `<div class="read" id="cread${n}">${readout(pts[last])}</div>${s}</svg>${weekly?note('Showing the best of each week.'):''}`;
 }
-const say=(x,p)=>`${short(p.day)}: ${setText(p.best,x.load)}${p.star?', personal best':''}`;
+const say=p=>`${short(p.day)}: ${p.main}${p.star?', personal best':''}`;
+const readout=p=>`<b class="num">${esc(p.main)}</b><span class="small muted">${wday(p.day)}${p.star?', personal best':''}${p.sub?'. '+esc(p.sub):''}</span>`;
+/* Small picture of a line, no axis. Its start and end are written beside it. */
+function spark(v,color,W=64,H=28,zero){
+  if(!v.length)return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"></svg>`;
+  const top=Math.max(...v),low=Math.min(...v),mid=(top+low)/2,half=Math.max(top-mid,zero==null?top*.04:3),y=x=>H/2-(x-mid)/half*(H/2-5);
+  const pt=v.map((x,i)=>[v.length>1?4+i*(W-9)/(v.length-1):W/2,y(x)]);
+  const base=zero!=null&&zero>=mid-half&&zero<=mid+half?`<path d="M0 ${f1(y(zero))}H${W}" stroke="${GRID}"/>`:'';
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true">${base}${v.length>2?`<polyline points="${pt.map(p=>p.map(f1).join()).join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`:''}${(v.length>2?pt.slice(-1):pt).map(p=>`<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="3.5" fill="${color}"/>`).join('')}</svg>`;
+}
+/* Columns over time. cs: [{v, label, name, now}]; `now` is drawn hollow because it isn't finished */
+function columns(cs,o){
+  const W=width(),H=o.h||170,B=24,T=16,h=H-T-B,tk=ticks(0,Math.max(o.min||1,...cs.map(c=>c.v)),o.whole?4:3).filter((t,i,a)=>!o.whole||Number.isInteger(t)),max=tk[tk.length-1];
+  const L=8+9*Math.max(...tk.map(t=>tick(t).length)),y=v=>T+h-v/max*h,slot=(W-L)/Math.max(cs.length,5),bw=Math.min(24,slot-Math.min(2,slot/3)),end=cs.length-1,mid=i=>L+(i+.5)*slot;
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}">`;
+  for(const v of tk)s+=`<path d="M${L} ${f1(y(v))}H${W}" stroke="${GRID}"/>`+text(L-6,y(v)+5,tick(v),'text-anchor="end"');
+  cs.forEach((c,i)=>{
+    const x=mid(i)-bw/2;if(!c.v)return;
+    s+=c.now?`<rect x="${f1(x+1)}" y="${f1(y(c.v)+1)}" width="${f1(Math.max(1,bw-2))}" height="${f1(Math.max(0,h+T-y(c.v)-1))}" fill="${PAPER}" stroke="${o.color}" stroke-width="2"/>`:`<rect x="${f1(x)}" y="${f1(y(c.v))}" width="${f1(bw)}" height="${f1(T+h-y(c.v))}" fill="${o.color}"/>`;
+  });
+  if(o.goal)s+=`<path d="M${L} ${f1(y(o.goal))}H${W}" stroke="${INK}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  s+=text(Math.max(L,mid(0)-bw/2),H-6,cs[0].label);
+  if(end&&mid(end)-mid(0)>90)s+=text(Math.min(W,mid(end)+bw/2),H-6,cs[end].label,'text-anchor="end"');
+  return s+'</svg>';
+}
+/* Named bars: rows [html before the name, name, value, text, colour] */
+const bars=rows=>{const max=Math.max(...rows.map(r=>r[2]))||1;return rows.map(([ic,n,v,t,c])=>`<div class="mrow${ic?'':' plain'}">${ic}<span>${n}</span><div class="mbar"><i style="width:${(v/max*100).toFixed(1)}%;background:${c||SOFT}"></i></div><b class="num">${t}</b></div>`).join('')};
 
-/* ---------- tapping and dragging ---------- */
-function select(i){
-  const svg=root.document.querySelector('.climb');if(!live||!svg||i<0||i>=live.pts.length||i===live.i)return;
-  live.i=i;const [x,y]=live.at[i],line=svg.querySelector('#cline'),dot=svg.querySelector('#cdot');
-  line.setAttribute('d',line.getAttribute('d').replace(/^M[\d.]+/,'M'+f1(x)));dot.setAttribute('cx',f1(x));dot.setAttribute('cy',f1(y));
-  svg.setAttribute('aria-valuenow',i+1);svg.setAttribute('aria-valuetext',say(live.name,live.pts[i]));
-  root.document.getElementById('cread').innerHTML=readout(i);
+/* ---------- the pieces around the charts ---------- */
+const button=(on,d,t)=>`<button ${d} aria-pressed="${on}">${t}</button>`;
+const swap=()=>`<div class="seg" role="group" aria-label="Show">${button(S.side==='list','data-a="charts.side" data-v="list"','Workouts')}${button(S.side==='charts','data-a="charts.side" data-v="charts"','Progress')}</div>`;
+const tabs=()=>`<div class="seg tabs" role="group" aria-label="Kind of stats">${Object.entries(TABS).map(([k,t])=>button(S.tab===k,`data-a="charts.tab" data-v="${k}"`,t)).join('')}</div>`;
+const picker=()=>`<div class="seg slim" role="group" aria-label="Time range">${Object.entries(RANGES).map(([k,t])=>button(S.range===k,`data-a="charts.range" data-v="${k}"`,t)).join('')}</div>`;
+const inRange=(x,now)=>{const from=Q.since(S.range,now);return x.sessions.filter(s=>s.day>=from)};
+const empty=()=>S.range==='all'?`<p class="card paper">Nothing to draw yet. Tick some sets and finish a workout first.</p>`:`<div class="card paper stack"><p>Nothing in this range. The dumbbells have been asking after you.</p><button class="btn" data-a="charts.range" data-v="all">Show all</button></div>`;
+const named=x=>esc(x.name)+(x.twin?` <span class="small muted">(${LOADS[x.load]||''})</span>`:'');
+const signed=n=>{const r=Math.round(n);return r>0?'+'+r+'%':r<0?'−'+-r+'%':'0%'};
+
+/* ---------- Strength ---------- */
+function strength(c,all,now){
+  const today=Q.dayOf(now),from=Q.since(S.range,now),used=all.filter(x=>inRange(x,now).length);let h=picker();
+  if(!used.length)return h+empty();
+  const t=new Map(all.map(x=>{const ss=inRange(x,now);return [x,ss.length?trend(ss,today,plotted(x.sessions).length):{kind:'none',short:'Not lately'}]})),n=(...k)=>[...t.values()].filter(v=>k.includes(v.kind)).length;
+  const up=n('up','reps'),flat=n('steady','swap'),down=n('down','fewer'),pb=all.reduce((k,x)=>k+inRange(x,now).filter(s=>s.star).length,0);
+  if(up+flat+down)h+=tiles([[up,'going up'],[flat,'steady'],[down,'dipping'],[pb,pb===1?'personal best':'personal bests']]);
+  else h+=`<p class="card paper">${all.every(x=>x.sessions.length<2)?"First entries are in. One dot is not a trend, but it's a very good dot.":'Trends appear once an exercise has 6 sessions over two weeks.'}</p>`;
+  const idx=MUSCLES.map(m=>[m,Q.muscleIndex(all,m,from,now)]).filter(x=>x[1]);
+  if(idx.length)h+=card('Strength by muscle',idx.map(([m,p])=>`<div class="irow">${c.icon(m)}<span>${NAMES[m]}</span>${spark(p.map(x=>x.v),COLORS[m],120,36,0)}<b class="num">${signed(p[p.length-1].v)}</b></div>`).join('')+note(`Average change across each muscle's exercises since ${short(Math.min(...idx.map(x=>x[1][0].day)))}. The pale line is where you started.`)+table(['Week of',...idx.map(x=>NAMES[x[0]])],[...new Set(idx.flatMap(x=>x[1].map(p=>p.day)))].sort((a,b)=>b-a).map(d=>[short(d),...idx.map(x=>{const p=x[1].find(p=>p.day===d);return p?signed(p.v):''})])));
+  const row=x=>{
+    const ss=inRange(x,now),good=ss.filter(s=>!s.odd),last=good[good.length-1]||ss[ss.length-1];
+    return `<button class="xrow" data-a="charts.open" data-v="${esc(x.key)}">${c.icon(x.muscle)}<span class="grow"><b>${named(x)}</b><span class="small muted">${last?setText(last.best,x.load):'Last '+short(x.sessions[x.sessions.length-1].day)}</span></span>${spark(plotted(ss).slice(-12).map(s=>s.best.s),COLORS[x.muscle])}<span class="num chg">${t.get(x).short}</span></button>`};
+  const old=all.filter(x=>!x.planned);
+  return h+`<div class="card paper"><h2>Exercises</h2>${note('Best set last time, and how it has moved. Tap one for its chart.')}${all.filter(x=>x.planned).map(row).join('')}${old.length?`<h3 class="gone">Not in your plan now</h3>${old.map(row).join('')}`:''}</div>`;
 }
-function point(ev){
-  const svg=ev.target.closest?.('.climb');if(!svg||!live)return;
-  const b=svg.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*live.W;let k=0;
-  live.at.forEach((p,i)=>{if(Math.abs(p[0]-x)<=Math.abs(live.at[k][0]-x))k=i});select(k);
+
+/* ---------- one exercise ---------- */
+function page(c,x,now){
+  const today=Q.dayOf(now),ss=inRange(x,now),pts=plotted(ss),color=COLORS[x.muscle],body=x.load==='body';
+  let h=`<div class="row xhead"><button class="mini" data-a="charts.back" aria-label="Back">‹</button>${c.icon(x.muscle)}<h2 class="grow">${named(x)}</h2></div>`+picker();
+  if(!ss.length)return h+empty();
+  const m=S.metric,unit=x.load==='hand'?' kg each':' kg',val={score:s=>s.best.s,weight:s=>s.top,reps:s=>s.reps,kg:s=>s.kg}[m];
+  const main={score:s=>setText(s.best,x.load),weight:s=>(body?'+':'')+kg(s.top)+unit,reps:s=>plural(s.reps,'rep'),kg:s=>big(s.kg)+' kg'}[m];
+  const sub={score:s=>'Score '+kg(s.best.s.toFixed(1)),weight:s=>'Best set '+setText(s.best,x.load),reps:s=>plural(s.sets.filter(y=>!y.warm).length,'set'),kg:s=>plural(s.reps,'rep')}[m];
+  const tx=trend(ss,today,plotted(x.sessions).length);
+  let b=`<div class="seg slim onpaper" role="group" aria-label="What to draw">${Object.entries(METRICS).map(([k,n])=>button(m===k,`data-a="charts.metric" data-v="${k}"`,n)).join('')}</div>`;
+  if(pts.length)b+=line({pts:pts.map(s=>({day:s.day,v:val(s),main:main(s),sub:sub(s),star:m==='score'&&s.star})),color,label:`${x.name}, ${METRICS[m]}`});
+  if(m==='score')b+=`<p>${pts.length===1&&x.sessions.length===1?"Your starting point. Do it again and we'll add another dot.":tx.text}</p>`;
+  if(pts.length)b+=note({score:(['up','down','steady','reps','fewer'].includes(tx.kind)?'Compares your last 3 sessions here with the first 3. ':'')+"The score comes from your best set: more weight or more reps moves it up, though reps past 12 don't count. It isn't a weight to attempt."+(body?" It assumes you weigh 75 kg, so changes in your own weight don't show.":''),
+    weight:`The heaviest working set each session${body?', as weight added to your own':''}.`,reps:'All working reps each session, added up. More weight often means fewer reps, so a dip here can be good news.',kg:`Weight × reps, added up over your working sets${x.load==='hand'?', both hands':''}.${body?' Your own bodyweight is left out.':''} More sets always push this up, so it shows workload, not strength.`}[m]);
+  h+=card('The climb',b);
+  const good=x.sessions.filter(s=>!s.odd),rb=Q.repBests(x);
+  if(rb.length&&rb.some(r=>r.w))h+=card('Heaviest for the reps',rb.map(r=>`<div class="kv"><span>${r.n} reps or more</span><span class="small muted">${short(r.day)}</span><b class="num">${body?'+':''}${kg(r.w)}${unit}</b></div>`).join('')+note('All time.'));
+  if(good.length>1){const g=good.slice(1).map((s,i)=>s.day-good[i].day),top=Math.max(...good.map(s=>s.reps));
+    h+=card('In numbers',[['Sessions',big(x.sessions.length)],['Working sets',big(Q.sum(x.sessions.map(s=>s.sets.filter(y=>!y.warm).length)))],['Personal bests',big(x.sessions.filter(s=>s.star).length)],['Usual gap between sessions',plural(Math.round(Q.median(g)),'day')],['Most reps in a session',big(top)],['First logged',short(x.sessions[0].day)]].map(([k,v])=>`<div class="kv"><span>${k}</span><b class="num">${v}</b></div>`).join('')+note('All time.'))}
+  const list=[...ss].reverse();
+  h+=`<div class="card paper"><h2>Every session</h2>${list.slice(0,S.more).map(s=>`<div class="sess"><div class="row"><span class="grow muted">${wday(s.day)}</span>${s.star?c.icon('crown','s')+'<span class="sr">Personal best</span>':''}<b class="num">${setText(s.best,x.load)}</b></div><div class="sets num">${s.sets.map(y=>`<span>${body&&!y.w?'':(body?'+':'')+kg(y.w)+' × '}${y.r}${body&&!y.w?' reps':''}${y.warm?' warm-up':''}</span>`).join('')}</div>${s.odd?'<p class="small">Far from your usual, so left off the line. A typing slip?</p>':s.best.s?'':'<p class="small">No weight logged.</p>'}</div>`).join('')}${list.length>S.more?`<button class="btn" data-a="charts.more">Show more</button>`:''}</div>`;
+  return h;
 }
-if(root.document){
-  root.document.addEventListener('pointerdown',point);
-  root.document.addEventListener('pointermove',ev=>{if(ev.buttons||ev.pointerType==='mouse')point(ev)});
-  root.document.addEventListener('keydown',ev=>{
-    if(!live||!ev.target.closest?.('.climb'))return;
-    const n=live.pts.length-1,to={ArrowLeft:live.i-1,ArrowDown:live.i-1,ArrowRight:live.i+1,ArrowUp:live.i+1,Home:0,End:n}[ev.key];
-    if(to!=null){ev.preventDefault();select(to)}
+
+/* ---------- Muscles ---------- */
+function muscles(c,all,now){
+  const list=Q.weeks(c.db,S.range,now),today=Q.dayOf(now),full=Q.fullWeeks(list).filter(w=>w.days.size),use=full.length?full:list.filter(w=>w.days.size);let h=picker();
+  if(!use.length)return h+empty();
+  const val=m=>Q.sum(use.map(w=>w.sets[m]||0))/use.length,rows=[...MUSCLES,...(val('other')?['other']:[])],say=v=>v&&v<1?'<1':Math.round(v);
+  h+=card('Sets a week',bars(rows.map(m=>[c.icon(m),NAMES[m],val(m),say(val(m)),COLORS[m]]))+note(`${full.length?`Average over ${plural(full.length,'full week')} you trained.`:'Your weeks so far.'} Warm-ups not counted. More isn't automatically better.`));
+  const last=m=>{const d=all.filter(x=>x.muscle===m).map(x=>x.sessions[x.sessions.length-1].day);return d.length?Math.max(...d):null};
+  h+=card('Last trained',MUSCLES.map(m=>`<div class="kv">${c.icon(m,'s')}<span>${NAMES[m]}</span><b class="num">${last(m)==null?'Not yet':ago(last(m),today)}</b></div>`).join(''));
+  if(list.length>2){
+    const monthly=list.length>27,cs=m=>monthly?Q.byMonth(list,today,(w,d)=>d===Q.monday(w.no)?w.sets[m]||0:0).map((x,i,a)=>({v:x.v,label:monthOf(x.day),now:i===a.length-1})):list.map(w=>({v:w.sets[m]||0,label:short(Q.monday(w.no)),now:w.now}));
+    const max=Math.max(...rows.flatMap(m=>cs(m).map(x=>x.v)));
+    h+=card(monthly?'Sets a week, by month':'Sets, week by week',rows.map(m=>`<div class="mini-h">${c.icon(m,'s')}<h3>${NAMES[m]}</h3></div>${columns(cs(m).map((x,i,a)=>i===a.length-1?{...x,label:monthly?x.label:'This week'}:x),{color:COLORS[m],h:110,min:max,label:`${NAMES[m]} sets over time. The table below has every number.`})}`).join('')+note(`All four share one scale. The hollow column is ${monthly?'this month':'this week'} so far.`)+table([monthly?'Month':'Week of',...rows.map(m=>NAMES[m])],cs(rows[0]).map((x,i)=>[x.label,...rows.map(m=>monthly?cs(m)[i].v.toFixed(1):cs(m)[i].v)]).reverse()));
+  }
+  const r=Q.habits(c.db,S.range,now).reps,n=Q.sum(r);
+  if(n)h+=card('Reps per set',bars(['1 to 5','6 to 8','9 to 12','13 to 15','16 or more'].map((t,i)=>['',t,r[i],Math.round(r[i]/n*100)+'%']))+note(`${plural(n,'working set')}. Muscle grows across a wide range of reps, roughly 5 to 30, as long as the last few are hard.`));
+  return h;
+}
+
+/* ---------- Consistency ---------- */
+function grid(list,today){
+  const ws=list.slice(-53),W=width(),L=24,n=Math.max(ws.length,8),cell=Math.min(26,(W-L)/n),H=20+7*cell,tone=k=>k>24?'#4B3617':k>12?'#7D6033':'#A5854D';
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${f1(H)}" role="img" aria-label="Calendar of the days you trained">`;
+  ['M','','W','','F','','S'].forEach((d,i)=>{if(d)s+=text(0,20+(i+.5)*cell+5,d)});
+  let was='',edge=-99;ws.forEach((w,i)=>{
+    const m=new Date((Q.monday(w.no)+6)*DAY).toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'}),x=L+i*cell;
+    if(m!==was){if(x-edge>34&&x<W-24){s+=text(x,14,m);edge=x}was=m}
+    for(let d=0;d<7;d++){const day=Q.monday(w.no)+d,k=w.days.get(day);if(day>today)break;
+      s+=`<rect x="${f1(x)}" y="${f1(20+d*cell)}" width="${f1(cell-Math.min(2,cell/4))}" height="${f1(cell-Math.min(2,cell/4))}" fill="${k?tone(k):'#CBB785'}"/>`}
+  });
+  return s+'</svg><div class="keys small muted">'+[['#CBB785','Rest'],['#A5854D','1 to 12 sets'],['#7D6033','13 to 24'],['#4B3617','25 or more']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+'</div>'+(list.length>53?note('The last year.'):'');
+}
+function habit(c,all,now){
+  const list=Q.weeks(c.db,S.range,now),today=Q.dayOf(now),t=Q.habits(c.db,S.range,now);let h=picker();
+  if(!t.trained)return h+empty();
+  let st=null;try{st=root.PQGame.state(c.db,now).streak}catch{}
+  h+=tiles([[big(t.trained),t.trained===1?'day trained':'days trained'],...(st?[[st.weeks,'week streak'],[st.best,'best streak']]:[])]);
+  const monthly=list.length>27,cs=monthly?Q.byMonth(list,today,(w,d)=>w.days.has(d)?1:0).map((x,i,a)=>({v:x.v,label:monthOf(x.day),name:monthOf(x.day),now:i===a.length-1})):list.map(w=>({v:w.days.size,now:w.now,label:w.now?'This week':short(Q.monday(w.no)),name:short(Q.monday(w.no))}));
+  const full=Q.fullWeeks(list),on=full.filter(w=>w.days.size),avg=on.length?`You trained in ${on.length} of ${plural(full.length,'full week')}, about ${plural(+(Q.sum(on.map(w=>w.days.size))/on.length).toFixed(1),'day')} each.`:'No full weeks trained in this range yet.';
+  h+=card(monthly?'Days trained a week, by month':'Days trained each week',columns(cs,{color:SOFT,goal:GOAL,min:4,whole:true,label:'Days trained over time. The table below has every number.'})+note(`Dashed line: goal of ${GOAL}. Hollow column: ${monthly?'this month':'this week'} so far.`)+`<p>${avg}</p>`+table([monthly?'Month':'Week of',monthly?'Days a week':'Days'],[...cs].reverse().map(x=>[x.name+(x.now?' (so far)':''),monthly?x.v.toFixed(1):x.v])));
+  h+=card('Calendar',grid(list,today));
+  h+=card('Your training days',bars(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,i)=>['',d,t.days[i],t.days[i]])));
+  h+=card('Time of day',bars(['Morning','Afternoon','Evening','Night'].map((d,i)=>['',d,t.hours[i],t.hours[i]]))+note('When your workouts started.'));
+  h+=card('A usual workout',[['Working sets',Math.round(t.sets)],...(t.mins?[['Length',Math.round(t.mins)+' min']]:[]),...(t.gap?[['From one set to the next',Math.floor(Math.round(t.gap)/60)+':'+String(Math.round(t.gap)%60).padStart(2,'0')]]:[])].map(([k,v])=>`<div class="kv"><span>${k}</span><b class="num">${v}</b></div>`).join('')+note('The middle of all your workouts here. Set to set counts from tick to tick, so it includes the lifting.'));
+  return h;
+}
+
+/* ---------- Records ---------- */
+function records(c,all,now){
+  const r=Q.records(c.db,now),t=r.totals;if(!t.workouts)return empty();
+  let h=tiles([[big(t.workouts),t.workouts===1?'workout':'workouts'],[big(t.sets),t.sets===1?'set':'sets'],[big(t.reps),t.reps===1?'rep':'reps']]);
+  h+=card('All-time records',[['Total lifted',big(t.kg)+' kg'],...(r.busiest?[['Most sets in a day',r.busiest.v,r.busiest.day]]:[]),...(r.longest?[['Longest workout',Math.round(r.longest.v)+' min',r.longest.day]]:[]),...(r.week?[['Most days in a week',r.week.v,r.week.day]]:[])].map(([k,v,d])=>`<div class="kv"><span>${k}</span>${d?`<span class="small muted">${short(d)}</span>`:''}<b class="num">${v}</b></div>`).join('')+note('For bragging, not for chasing. Total kg leaves out your own bodyweight.'));
+  h+=`<div class="card paper"><h2>Best sets</h2>${r.lifts.map(({x,top,first})=>`<button class="xrow" data-a="charts.open" data-v="${esc(x.key)}">${c.icon(x.muscle)}<span class="grow"><b>${named(x)}</b><span class="small muted">${top===first?'First and best':`Started at ${setText(first.best,x.load)}`}</span></span><span class="best"><b class="num">${setText(top.best,x.load)}</b><span class="small muted">${short(top.day)}</span></span></button>`).join('')}</div>`;
+  if(r.feed.length)h+=`<div class="card paper"><h2>Personal bests</h2>${note(plural(r.feed.length,'personal best')+' so far, newest first.')}${r.feed.slice(0,S.more).map(p=>`<button class="xrow" data-a="charts.open" data-v="${esc(p.key)}">${c.icon('crown')}<span class="grow"><b>${esc(p.name)}</b><span class="small muted">${wday(p.day)}, was ${esc(p.was)}</span></span><b class="num best">${esc(p.set)}</b></button>`).join('')}${r.feed.length>S.more?'<button class="btn" data-a="charts.more">Show more</button>':''}</div>`;
+  else h+=`<p class="card paper">No personal bests yet. The first session of each exercise sets the mark, and the next one can beat it.</p>`;
+  return h;
+}
+
+/* ---------- Body ---------- */
+function body(c,now){
+  const st=c.store,rows=st.rows||[],from=Q.since(S.range,now);
+  let h=`<div class="card paper stack"><h2>Body</h2><p>Track your weight or tape measurements if you'd like to. Fill in only what you want, whenever you want.</p><button class="btn go" data-a="charts.log">Add an entry</button>${rows.length&&st.at>(c.db.lastBackup||0)?`<p class="small">Saved on this phone only. Your latest change isn't in a backup yet.</p><button class="btn" data-a="backup">Back up</button>`:note('Saved on this phone only, and included in your backup file.')}</div>`;
+  if(!rows.length)return h;
+  h+=picker();let any=false;
+  FIELDS.forEach(([k,name,u],i)=>{
+    const pts=Q.bodyLine(st,i,from);if(!pts.length)return;any=true;
+    const a=pts[0],b=pts[pts.length-1],v=p=>i?p.v:p.avg,diff=+(v(b)-v(a)).toFixed(1);
+    h+=card(name,line({pts:pts.map(p=>({day:p.day,v:v(p),dot:i?null:p.v,main:kg(p.v)+' '+u,sub:i?'':'7-day average '+p.avg.toFixed(1)})),color:SOFT,label:name,spread:.06,gap:i?120:21})+
+      (pts.length>1&&b.day-a.day>=14?`<p>${diff?`${diff>0?'+':'−'}${Math.abs(diff)} ${u} since ${short(a.day)}.`:`No change since ${short(a.day)}.`}</p>`:'')+(i?'':note('Dots are what you typed. The line is the average of the last 7 days, because weight jumps about with food and water.')));
+  });
+  if(!any)return h+`<p class="card paper">No entries in this range.</p>`;
+  const list=[...rows].reverse();
+  return h+`<div class="card paper"><h2>Entries</h2>${note('Tap one to change or delete it.')}${list.slice(0,S.more).map(r=>`<button class="xrow" data-a="charts.log" data-v="${r[0]}"><span class="grow"><b>${wday(r[0])}</b><span class="small muted">${FIELDS.map((f,i)=>r[i+1]?`${f[1]} ${kg(r[i+1])} ${f[2]}`:'').filter(Boolean).join(', ')}</span></span><span aria-hidden="true">›</span></button>`).join('')}${list.length>S.more?'<button class="btn" data-a="charts.more">Show more</button>':''}</div>`;
+}
+function bodySheet(c,day){
+  const today=Q.dayOf(Date.now()),old=day!=null,rows=c.store.rows||[],row=rows.find(r=>r[0]===(old?day:today))||[],shown=n=>n?kg(n):'';
+  const field=([k,name,u],i)=>`<div><label for="b-${k}">${name} (${u})</label><input id="b-${k}" inputmode="decimal" autocomplete="off" maxlength="6" value="${shown(row[i+1])}"></div>`;
+  c.sheet(`<h2>${old?wday(day):'Add an entry'}</h2><div class="form bodyform">${old?'':`<div><label for="b-day">Day</label><input id="b-day" type="date" value="${iso(today)}" max="${iso(today)}"></div>`}<div class="two">${FIELDS.map(field).join('')}</div></div><p class="small" id="b-err" role="alert"></p><button class="btn go" data-m="save">Save</button>${old?'<button class="btn bad" data-m="delete">Delete entry</button>':''}<button class="btn" data-m="no">Cancel</button>`,m=>{
+    if(m==='no')return c.closeSheet();
+    const err=t=>{doc.getElementById('b-err').textContent=t};
+    if(m==='delete'){c.closeSheet();return c.ask('Delete this entry?',`${wday(day)} will be removed. This can't be undone.`,'Delete',()=>keep(c,day,null,'Entry deleted.'))}
+    const d=old?day:unIso(doc.getElementById('b-day').value);
+    if(!Number.isInteger(d)||d>today||d<3e3)return err('Pick a day, today or earlier.');
+    const v=[];for(const [k,name,u,lo,hi] of FIELDS){
+      const s=doc.getElementById('b-'+k).value.trim().replace(',','.');if(!s){v.push(0);continue}
+      const n=/^\d*\.?\d*$/.test(s)?parseFloat(s):NaN;if(!(n>=lo&&n<=hi))return err(`${name} should be between ${lo} and ${hi} ${u}.`);
+      v.push(n);
+    }
+    if(!v.some(Boolean))return err('Fill in at least one box.');
+    /* adding to a day that already has an entry fills in the gaps and never wipes a box left empty */
+    if(!old){const had=(c.store.rows||[]).find(r=>r[0]===d);if(had)v.forEach((n,i)=>{if(!n)v[i]=had[i+1]||0})}
+    if(keep(c,d,v,'Saved.'))c.closeSheet();else err("Couldn't save. Your phone's storage may be full.");
   });
 }
-/* ---------- plugging in ---------- */
-const swap=()=>`<div class="seg" role="group" aria-label="Show">${button(S.side==='list','data-a="charts.side" data-v="list"','Workouts')}${button(S.side==='charts','data-a="charts.side" data-v="charts"','Progress')}</div>`;
-const month=t=>new Date(t).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-let log=null; /* worked out once each time the list is drawn */
-function screen(c){
-  if(S.side!=='charts'||!c.db.workouts.length)return null;
-  let body;
-  try{body=html(c.db,c.icon)}
-  catch(e){console.warn('charts',e);live=null;body='<p class="card paper">The charts could not be drawn. Your workouts are safe under Workouts.</p>'}
-  return `<div class="stack"><div class="title">${c.icon('history','l')}<h1>Quest log</h1></div>${S.key?'':swap()}${body}</div>`;
+function keep(c,day,v,msg){
+  const next=Q.putBody(c.store,day,v),was=c.store;
+  if(!next)return false;
+  if(!c.save(next)){c.save(was);return false}
+  c.render();c.toast(msg);return true;
 }
-if(root.document)root.document.addEventListener('click',ev=>{if(ev.target.closest?.('[data-a=go]'))S.key=null},true); /* the Log tab always opens on the overview */
-root.PQ?.add({id:'charts',
+
+/* ---------- plugging in ---------- */
+const month=t=>new Date(t).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+function html(c,now=Date.now()){
+  live=[];
+  if(S.key==null&&S.tab==='body')return tabs()+body(c,now);
+  const all=Q.series(c.db,now),x=S.key!=null&&all.find(x=>x.key===S.key);if(!x)S.key=null;
+  if(x)return page(c,x,now);
+  if(!all.length)return tabs()+`<p class="card paper">Nothing here yet. Finish a workout and the scribe will start drawing.</p>`;
+  return tabs()+({strength,muscles,habit,records}[S.tab]||strength)(c,all,now);
+}
+function screen(c){
+  if(S.side!=='charts')return null;
+  let b;
+  try{b=html(c)}catch(e){console.warn('charts',e);live=[];S.key=null;b=tabs()+'<p class="card paper">This could not be drawn. Your workouts are safe under Workouts.</p>'}
+  return `<div class="stack"><div class="title">${c.icon('history','l')}<h1>Quest log</h1></div>${S.key!=null?'':swap()}${b}</div>`;
+}
+let log=null; /* worked out once each time the list is drawn */
+const part={id:'charts',clean:Q.cleanBody,
   replace:{history:screen},
   slots:{
     log(c){
-      if(!c.db.workouts.length)return '';
       log={months:{},first:new Set(),stars:new Map()};
-      try{log.stars=stars(c.db)}catch{}
-      let was='';for(const w of [...c.db.workouts].reverse()){const m=month(w.start);log.months[m]=(log.months[m]||0)+1;if(m!==was)log.first.add(w.id);was=m}
+      try{log.stars=Q.stars(c.db)}catch{}
+      let was='';for(const w of [...c.db.workouts].reverse()){const m=month(w.start);log.months[m]=(log.months[m]||0)+1;if(m!==was)log.first.add(w);was=m}
       return swap();
     },
     /* a heading above the newest workout of each month */
-    logRow(c,w){if(!log?.first.has(w.id))return '';const m=month(w.start);return `<div class="month"><h3>${m}</h3><span class="muted small">${plural(log.months[m],'workout')}</span></div>`},
+    logRow(c,w){if(!log?.first.has(w))return '';const m=month(w.start);return `<div class="month"><h3>${m}</h3><span class="muted small">${plural(log.months[m],'workout')}</span></div>`},
     /* inside an opened workout: its exercises, each a way to its chart, with a crown for a best */
     logItem(c,w){
-      const won=log?.stars.get(w.id),seen=new Set();
-      return `<div><h3>See the charts</h3>${w.exercises.map(e=>[e.id+'|'+e.load,e]).filter(([k])=>!seen.has(k)&&seen.add(k)).map(([k,e])=>`<button class="tochart" data-a="charts.open" data-v="${esc(k)}"><span class="grow">${esc(e.name)}</span>${won?.has(k)?c.icon('crown','s')+'<span class="small muted">Personal best</span>':''}<span aria-hidden="true">›</span></button>`).join('')}</div>`;
+      const won=log?.stars.get(w.id),seen=new Set(),ex=Q.sane(c.db,Date.now()).includes(w)?w.exercises.filter(e=>Q.working(e).length):[];
+      const rows=ex.map(e=>[e.id+'|'+e.load,e]).filter(([k])=>!seen.has(k)&&seen.add(k)).map(([k,e])=>`<button class="tochart" data-a="charts.open" data-v="${esc(k)}"><span class="grow">${esc(e.name)}</span>${won?.has(k)?c.icon('crown','s')+'<span class="small muted">Personal best</span>':''}<span aria-hidden="true">›</span></button>`).join('');
+      return rows&&`<div><h3>See the charts</h3>${rows}</div>`;
     }
   },
   acts:{
-    side(d,c){S.side=d.v==='charts'?'charts':'list';S.key=null;c.render();root.scrollTo(0,0)},
-    range(d,c){if(Object.hasOwn(RANGES,d.v)){S.range=d.v;c.render()}},
-    open(d,c){S.y=S.side==='charts'&&c.view==='history'?root.scrollY:0;S.side='charts';S.key=d.v;c.go('history')},
-    back(d,c){S.key=null;c.render();root.scrollTo(0,S.y)}
+    side(d,c){S.side=d.v==='charts'?'charts':'list';S.key=null;S.more=20;c.render();root.scrollTo(0,0)},
+    tab(d,c){if(own(TABS,d.v)){S.tab=d.v;S.more=20;c.render()}},
+    range(d,c){if(own(RANGES,d.v)){S.range=d.v;S.more=20;c.render()}},
+    metric(d,c){if(own(METRICS,d.v)){S.metric=d.v;c.render()}},
+    more(d,c){S.more+=50;c.render()},
+    open(d,c){
+      const here=c.view==='history';S.back={side:here?S.side:'charts',y:here?root.scrollY:0,key:d.v,more:S.more};
+      S.side='charts';S.key=d.v;S.more=20;S.metric='score';
+      if(here)c.render();else c.go('history');root.scrollTo(0,0);
+    },
+    back(d,c){
+      const b=S.back||{side:'charts',y:0};S.key=null;S.side=b.side;S.more=b.more||20;c.render();root.scrollTo(0,b.y);
+      [...doc.querySelectorAll('[data-a="charts.open"]')].find(x=>x.dataset.v===b.key)?.focus({preventScroll:true});
+    },
+    log(d,c){bodySheet(c,d.v==null?null:+d.v)}
   }
-});
+};
 
-const api={html,stars,series,trend,weeks,S};
-if(typeof module!=='undefined'&&module.exports){root.PQGame||=require('./game.js');module.exports=api}else root.PQCharts=api;
+/* ---------- tapping and dragging ----------
+   A tap or a sideways drag picks a point. An up or down swipe only scrolls the page. */
+function select(svg,i){
+  const l=live[svg.dataset.n];if(!l||i<0||i>=l.pts.length||i===l.i)return;
+  l.i=i;const [x,y]=l.at[i],cl=svg.querySelector('.cline'),dot=svg.querySelector('.cdot');
+  cl.setAttribute('d',cl.getAttribute('d').replace(/^M[\d.]+/,'M'+f1(x)));dot.setAttribute('cx',f1(x));dot.setAttribute('cy',f1(y));
+  svg.setAttribute('aria-valuenow',i+1);svg.setAttribute('aria-valuetext',say(l.pts[i]));
+  doc.getElementById('cread'+svg.dataset.n).innerHTML=readout(l.pts[i]);
+}
+function point(svg,cx){
+  const l=live[svg.dataset.n];if(!l)return;
+  const b=svg.getBoundingClientRect(),x=(cx-b.left)/b.width*l.W;let k=0;
+  l.at.forEach((p,i)=>{if(Math.abs(p[0]-x)<=Math.abs(l.at[k][0]-x))k=i});select(svg,k);
+}
+if(doc){
+  const chart=ev=>ev.target.closest?.('.climb');let from=null;
+  doc.addEventListener('pointerdown',ev=>{const g=chart(ev);from=g&&{x:ev.clientX,y:ev.clientY,on:false}});
+  doc.addEventListener('pointermove',ev=>{
+    const g=chart(ev);if(!g)return;if(ev.pointerType==='mouse')return point(g,ev.clientX);if(!from)return;
+    const dx=Math.abs(ev.clientX-from.x),dy=Math.abs(ev.clientY-from.y);
+    if(from.on||(dx>8&&dx>dy)){from.on=true;point(g,ev.clientX)}
+  });
+  for(const t of ['pointerup','pointercancel'])doc.addEventListener(t,()=>from=null);
+  doc.addEventListener('click',ev=>{const g=chart(ev);if(g)point(g,ev.clientX)});
+  /* the Log tab always opens on the lists, not on the last exercise looked at */
+  doc.addEventListener('click',ev=>{if(ev.target.closest?.('[data-a=go]'))S.key=null},true);
+  /* typing here must not reach the workout logger, which listens for its own boxes */
+  doc.addEventListener('input',ev=>{if(ev.target.closest?.('.bodyform'))ev.stopPropagation()},true);
+  doc.addEventListener('keydown',ev=>{
+    const g=chart(ev),l=g&&live[g.dataset.n];if(!l)return;
+    const n=l.pts.length-1,to={ArrowLeft:l.i-1,ArrowDown:l.i-1,ArrowRight:l.i+1,ArrowUp:l.i+1,Home:0,End:n}[ev.key];
+    if(to!=null){ev.preventDefault();select(g,to)}
+  });
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={...Q,html,S,part};
+else{root.PQ?.add(part);root.PQCharts={html,S}}
 })(typeof window!=='undefined'?window:globalThis);
