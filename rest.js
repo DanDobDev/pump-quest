@@ -8,7 +8,7 @@ function clean(x){const o=x&&typeof x==='object'?x:{},n=o.secs;return {on:o.on!=
 /* null: nothing to time. left can go below 0 once the rest is over. */
 function timing(active,secs,now){
   if(!active)return null;
-  let last=0,open=0;for(const e of active.exercises)for(const s of e.sets){if(!s.t)open++;else if(s.t>last)last=s.t}
+  let last=0,open=0;for(const e of active.exercises)for(const s of e.sets){if(!s.t)open++;else if(s.t>last&&s.t<=now+1000)last=s.t} /* ticks from the future mean the clock was moved back */
   if(!open)return {done:true};
   if(!last)return {idle:true};
   const gone=Math.max(0,(now-last)/1000);return {last,gone,left:Math.ceil(secs-gone)};
@@ -26,18 +26,19 @@ function words(t,secs){
   if(t.left>0)return `Rest <b>${clock(t.left)}</b>`;
   return t.gone>LONG?'Ready when you are':`<b>Rest over.</b> ${clock(Math.floor(t.gone))} since your last set`;
 }
+const isOver=t=>!!t.last&&t.left<=0&&t.gone<=LONG,share=(t,secs)=>t.left>0?Math.min(100,t.left/secs*100):0;
 function strip(){
   const s=set(),t=read();if(!t)return '';
-  return `<button class="rest" data-a="rest.open" aria-label="Rest timer settings"><i></i><span>${words(t,s.secs)}</span></button>`;
+  return `<button class="rest ${isOver(t)?'over':''}" data-a="rest.open" aria-label="Rest timer settings"><i style="width:${share(t,s.secs)}%"></i><span>${words(t,s.secs)}</span></button>`;
 }
 function paint(){
   const el=document.querySelector('.rest');if(!el)return;const s=set(),t=read();if(!t)return;
   const live=t.left>0,html=words(t,s.secs),span=el.lastElementChild;
   if(span.innerHTML!==html)span.innerHTML=html;
-  el.firstElementChild.style.width=live?Math.min(100,t.left/s.secs*100)+'%':'0';
-  el.classList.toggle('over',!live&&!!t.last&&t.gone<=LONG);
+  el.firstElementChild.style.width=share(t,s.secs)+'%';
+  el.classList.toggle('over',isOver(t));
   /* only as it happens: coming back late shows the time but makes no noise */
-  if(t.last&&!live&&rang!==t.last){rang=t.last;if(t.gone-s.secs<2){if(typeof speak==='function')speak('Rest over');if(s.beep)beep()}}
+  if(t.last&&!live&&rang!==t.last){rang=t.last;if(t.gone-s.secs<2){el.classList.add('flash');if(typeof speak==='function')speak('Rest over');if(s.beep)beep()}}
 }
 /* iPhones only allow sound after a tap, so get it ready on the taps that are happening anyway */
 function wakeSound(){
@@ -49,7 +50,9 @@ function beep(){
   if(!sound)return;
   try{[0,.18].forEach((d,i)=>{const o=sound.createOscillator(),g=sound.createGain(),t=sound.currentTime+d;o.type='square';o.frequency.value=i?880:660;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(sound.destination);o.start(t);o.stop(t+.17)})}catch{}
 }
-function save(change){H.save({...set(),...change});H.render()}
+/* if the phone won't store it, carry on with the old setting rather than one that will be forgotten */
+function store(next){const db=H.db,old=db.extra;if(H.save(next))return true;db.extra=old;return false}
+function save(change){store({...set(),...change});H.render()}
 function open(){
   const s=set();
   H.sheet(`<div class="stack restset"><h2>Rest timer</h2><p class="small">Starts by itself each time you tick a set.</p>
@@ -61,21 +64,24 @@ function open(){
     if(m==='close'||m==='no')return shut();
     if(m==='off'){shut();return save({on:false})}
     const s=set(),c=m==='beep'?{beep:!s.beep}:{secs:m==='less'?s.secs-STEP:m==='more'?s.secs+STEP:+m.slice(1)},next=clean({...s,...c});
-    if(!H.save(next))return;
+    if(!store(next))return;
     /* change the sheet in place, so fast taps on + and − aren't lost */
     const q=x=>document.querySelector('.restset '+x);q('.restnow').textContent=clock(next.secs);
     PRESETS.forEach(p=>q(`[data-m=p${p}]`).setAttribute('aria-pressed',p===next.secs));const b=q('[data-m=beep]');b.textContent='Beep when rest is over: '+(next.beep?'on':'off');b.setAttribute('aria-pressed',next.beep);
-    const t=read();if(t&&t.left<=0)rang=t.last; /* shortening the rest mustn't set it off */
+    const t=read();if(t&&t.last)rang=t.left>0?0:t.last; /* a shorter rest mustn't set it off; a longer one rings again */
     if(m==='beep'&&next.beep){wakeSound();beep()}paint();
   });
 }
 /* a double tap on Done must not reach the sets underneath */
-function shut(){H.closeSheet();const g=document.createElement('div');g.className='glass';document.body.append(g);setTimeout(()=>g.remove(),450)}
+function shut(){H.closeSheet();glass()}
+function glass(){const g=document.createElement('div');g.className='glass';document.body.append(g);setTimeout(()=>g.remove(),450)}
 const use=f=>(a,b)=>{H=b||a;return f()};
 document.addEventListener('pointerup',wakeSound,true);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')paint()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;
+  /* back after hours: get out of the way, so the app can ask if this workout is still going */
+  const t=read();if(t&&t.last&&t.gone>=21600&&document.querySelector('.restset'))H.closeSheet();paint()});
 setInterval(()=>{try{paint()}catch{}},500);
 root.PQRest={left(){const t=read();return t&&t.last&&t.gone<=LONG?Math.max(0,t.left):null}};
 root.PQ.add({id:'rest',clean,slots:{timer:use(strip),rest:use(()=>set().on?'':'<button class="link" data-a="rest.on">Turn on the rest timer</button>')},
-  acts:{open:use(open),on:use(()=>save({on:true}))}});
+  acts:{open:use(open),on:use(()=>{save({on:true});glass()}) /* the strip pushes the page down under the finger */}});
 })(typeof window!=='undefined'?window:globalThis);

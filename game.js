@@ -224,15 +224,18 @@ function lift(g,e,m,work,at,strict){
   const heaviest=Math.max(...old.last.map(s=>s.w||0));
   out.beat=pairs.some(([s,l])=>(s.w>l.w&&s.r>=l.r)||(s.w===l.w&&s.r>l.r));
   out.step=work.some(s=>s.w>heaviest&&s.r>=6);
-  old.last=work;if(!top)return out;
+  old.last=work;
+  /* Every set counts as evidence that the old best was real, heavy low-rep ones too */
+  const near=Math.max(...work.map(s=>strength(e.load,s.w,s.r)));
+  if(old.best&&near<=old.best.s*2&&near>=old.best.s*.9)old.sure=true;
+  if(old.best&&near>=old.best.s*.5)old.low=0;
+  if(!top)return out;
   if(!old.best){old.first=old.best=mark;return out}
   old.best.name=e.name;
-  /* A record that nothing comes near twice running was a typing slip, so start again. Every set counts as evidence, heavy low-rep ones too.
+  /* A record that nothing comes near twice running was a typing slip, so start again.
      Not if a second workout had already come close to it: then it was real, and these are just light days. */
-  const near=Math.max(...work.map(s=>strength(e.load,s.w,s.r)));
-  if(near<=old.best.s*2&&near>=old.best.s*.9)old.sure=true;
-  if(near>=old.best.s*.5)old.low=0;
-  if(top.s<old.best.s*.5){if(near<old.best.s*.5&&++old.low>=2&&!old.sure){old.best=old.first=mark;old.pbs=0;old.low=0;old.odd=null}return out}
+  if(near<old.best.s*.5&&top.s<old.best.s*.5&&++old.low>=2&&!old.sure){old.best=old.first=mark;old.pbs=0;old.low=0;old.odd=null;return out}
+  if(top.s<old.best.s*.5)return out;
   if(!better(top,old.best)){old.odd=null;return out}
   /* Double your best in one go is probably a slip too: wait for a second workout to back it up */
   if(old.best.s>0&&top.s>old.best.s*2&&!(old.odd&&top.s>=old.odd*.8)){old.odd=top.s;return out}

@@ -11,4 +11,5 @@
 .restset .row{gap:6px}
 .restset .row .btn{padding:8px 2px}
 .restset [aria-pressed=true]{background:#47732A;color:#fff;box-shadow:inset 2px 2px 0 #8DBB5C,inset -2px -2px 0 #29430F}
-@media (prefers-reduced-motion:no-preference){.rest.over{animation:restover .5s steps(2) 3}@keyframes restover{50%{background:#FFCF3F}}}
+@media (max-width:280px){.top .foe{display:none}}
+@media (prefers-reduced-motion:no-preference){.rest.flash{animation:restover .5s steps(2) 3}@keyframes restover{50%{background:#8DBB5C}}}
