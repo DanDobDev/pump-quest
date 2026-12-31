@@ -15,6 +15,16 @@ run(8128,{
     await file(data(1,{extra:{look:{look:{hair:'grey'}}}}));ok('body entry mentioned',(await p.textContent('.sheet')).includes('your 1 body entry'));await yes();ok('look from the file',(await raw()).extra.look.look.hair==='grey');
     await a('unrestore').click();await yes();const d=await raw();ok('all back',d.workouts.length===3&&JSON.stringify(d.extra)===was);
     const [dl]=await Promise.all([p.waitForEvent('download'),a('backup').click()]);const b=JSON.parse(require('fs').readFileSync(await dl.path(),'utf8'));ok('and in the backup file',JSON.stringify(b.extra)===was)},
+  async 'undoing a restore keeps catches and stews made since'({p,seed,raw,file,yes,a,ok}){
+    const now=Date.now(),t=await p.evaluate(()=>dayNo(Date.now()));await seed(data(9,{extra:{extras:{fish:{carp:[3,now-9e8]},stews:[t-9],roads:[0]},rest:{on:true,secs:75}}}));
+    await file(data(3,{extra:{extras:{fish:{carp:[1,now-9e9],anchor:[1,now-9e9]},stews:[t-20]}}}));await yes();
+    await p.evaluate(()=>{const e=db.extra.extras=PQ.parts.find(x=>x.id==='extras').clean(db.extra.extras);e.fish.tin=[1,Date.now()];e.stews.push(dayNo(Date.now()));save()});
+    await a('unrestore').click();await yes();const x=(await raw()).extra;
+    ok('caught since is kept, the file’s own fish are not '+JSON.stringify(x.extras.fish),x.extras.fish.tin&&!x.extras.fish.anchor&&x.extras.fish.carp[0]===3);
+    ok('stews',x.extras.stews.join()===[t-9,t].join());ok('the rest is as before',x.extras.roads.join()==='0'&&x.rest.secs===75)},
+  async 'damaged saved data in every part'({p,seed,ok}){
+    for(const bad of [5,[],{fish:[],stews:'x',roads:{},bait:7,shelf:[{}]},{fish:{carp:'<b>'},roads:[9,'0'],stews:[-4,1e99,null]}]){await seed(data(5,{extra:{extras:bad,rest:bad,look:bad,charts:{rows:bad}}}));
+      let n=0;for(const v of ['home','hero','quests','plan','history']){await p.evaluate(v=>acts.go({v}),v);n+=(await p.textContent('main')).length>60}ok('all screens open: '+JSON.stringify(bad),n===5&&await p.evaluate(()=>db.workouts.length)===5)}},
   async 'deleting the workout behind worn loot'({p,seed,ok,yes,a,raw}){
     await seed(data(0,{workouts:[one(1,60),one(3,60),one(5,60)]}));const id=await p.evaluate(()=>PQGame.loot(db).filter(l=>l.got&&Hero.canWear(l)).pop()?.id);
     await p.evaluate(()=>acts.go({v:'hero'}));const i=await p.evaluate(id=>PQGame.loot(db).findIndex(l=>l.id===id),id);await p.locator(`[data-k=loot][data-i="${i}"]`).click();

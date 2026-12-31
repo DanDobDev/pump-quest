@@ -30,6 +30,11 @@ function clean(x){
     stews:[...new Set(arr(o.stews).map(n=>whole(n,1e8)).filter(Boolean))].slice(0,VISITORS.length*PARTS),roads,
     shelf:[...new Set(arr(o.shelf).filter(s=>typeof s==='string'&&s.length<120))].slice(0,3)};
 }
+/* undoing a restore: what was caught or cooked after it stays. A side road can simply be chosen again */
+function since(before,now,at){
+  const fish={...before.fish};for(const id in now.fish)if(!fish[id]&&now.fish[id][1]>=at)fish[id]=now.fish[id];
+  return {...before,fish,stews:[...before.stews,...now.stews.filter(d=>d>=dayOf(at))]};
+}
 function mine(db){
   if(!db.extra||typeof db.extra!=='object')db.extra={};
   const e=db.extra.extras;
@@ -208,7 +213,7 @@ function show(db,id){
   return true;
 }
 const use=f=>(a,b)=>{H=b||a;return f(b?a:undefined)}; /* slots get (ctx), taps get (data, ctx) */
-root.PQ.add({id:'extras',clean,
+root.PQ.add({id:'extras',clean,since,
   slots:{rest:use(pondButton),village:use(campCard),hero:use(hallButton),quests:use(()=>H.db.workouts.length?roadCard():''),done:use(()=>roadCard(true))},
   /* stand each trophy on its plinth: pictures have different amounts of air under them */
   mount(el){for(const x of el.querySelectorAll('.hall button>*')){const u=/url\("?(data:[^")]+)/.exec(getComputedStyle(x).backgroundImage)?.[1];if(u)air(u).then(k=>x.style.translate=`0 ${k*x.offsetHeight}px`)}},

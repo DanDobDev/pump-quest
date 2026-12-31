@@ -561,8 +561,9 @@ const since=u=>{const has=new Set(u.db.workouts.map(w=>w.id));return db.workouts
 /* body weight and tape entries from the stats vault: [day, ...numbers] */
 const bodyRows=d=>Array.isArray(d.extra?.charts?.rows)?d.extra.charts.rows.filter(Array.isArray):[];
 function withSince(u){
-  const old=bodyRows(u.db),rows=bodyRows(db).filter(r=>u.at&&r[0]>=dayNo(u.at)&&!old.some(o=>o[0]===r[0])),x=u.db.extra||{};
+  const old=bodyRows(u.db),rows=bodyRows(db).filter(r=>u.at&&r[0]>=dayNo(u.at)&&!old.some(o=>o[0]===r[0])),x={...u.db.extra};
   const changed=new Map(db.workouts.filter(w=>!w.bk).map(w=>[w.id,w])); /* corrected or finished off since */
+  for(const p of PQ.parts)if(p.since&&db.extra?.[p.id])try{x[p.id]=p.clean(p.since(p.clean(x[p.id]),p.clean(db.extra[p.id]),u.at))}catch{}
   return {...u.db,workouts:[...u.db.workouts.map(w=>changed.get(w.id)||w),...since(u)].sort((a,b)=>a.start-b.start),
     extra:rows.length?{...x,charts:{...db.extra.charts,...x.charts,rows:[...old,...rows].sort((a,b)=>a[0]-b[0])}}:x};
 }

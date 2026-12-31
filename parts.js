@@ -12,7 +12,8 @@
      mount(root, ctx){...},              // after every redraw, for canvases. May return a function that tidies up before the next one
      foe(ctx, foe){return {name, line, recolour}}, // change how this week's foe is shown. Runs on every redraw, so keep it quick
      heroOptions(ctx){return {gear, look}}, // extra options for Hero.mount
-     clean(saved){return tidy}           // tidy its saved data. It may come from a damaged backup, so trust nothing
+     clean(saved){return tidy},          // tidy its saved data. It may come from a damaged backup, so trust nothing
+     since(before, now, at){return kept} // optional: undoing a restore made at `at` brings back `before`; add what was gained since
    })
 
    ctx: db (read only), view, store (its saved data, {} at first), save(newStore), render(), go(view), page('charts.main', arg),

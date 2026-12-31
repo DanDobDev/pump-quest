@@ -5,7 +5,7 @@ assert.deepEqual(R.timing(null,90,0),null);assert(R.timing(act([null,null]),90,5
 assert.equal(R.timing(act([1000,null]),90,31000).left,60);assert.equal(R.timing(act([1000,null]),90,101000).left,-10);assert(R.timing(act([9e6,null]),90,1000).idle);assert.equal(R.timing(act([9e6,5000,null]),90,6000).left,89); /* clock moved back */
 for(const x of [null,1,[],{secs:'9'},{secs:NaN},{secs:1e9},{secs:-5}]){const c=R.clean(x);assert(c.on&&!c.beep&&c.secs>=15&&c.secs<=600)}assert.equal(R.clean({secs:100}).secs,105);
 const active=()=>({id:'a',start:Date.now()-6e4,end:null,name:'My workout',exercises:['bench','row'].map(id=>({id,name:id,muscle:'chest',load:'total',step:2.5,sets:[0,1,2].map(()=>({w:60,r:10,warm:false,t:null}))}))});
-K.run(8141,{
+K.run(8157,{
   async 'starts by itself and takes no taps'({p,ok,seed,raw}){
     await seed(K.data(2,{active:active()}));ok('waits for the first set',(await p.textContent('.rest')).includes('1:30 after each set'));
     await p.locator('.tickbig').click();await p.waitForTimeout(700);ok('counts down',/Rest 1:(30|29)/.test(await p.textContent('.rest')));
@@ -26,7 +26,7 @@ K.run(8141,{
   },
   async 'full phone keeps the old rest time'({p,ok,seed}){await seed(K.data(2,{active:active()}));await p.locator('.rest').click();await p.waitForTimeout(500);await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('full')}});await p.locator('[data-m=more]').click();ok('unchanged',await p.evaluate(()=>!db.extra.rest));},
   async 'when it ends'({p,ok,seed}){
-    const a=active();a.exercises[0].sets[0].t=Date.now()-13500;await seed(K.data(2,{active:a,extra:{rest:{on:true,secs:15,beep:true}}}));
+    const a=active();a.exercises[0].sets[0].t=Date.now()-12000;await seed(K.data(2,{active:a,extra:{rest:{on:true,secs:15,beep:true}}}));
     await p.evaluate(()=>{window.beeps=0;const o=AudioContext.prototype.createOscillator;AudioContext.prototype.createOscillator=function(){beeps++;return o.call(this)}});await p.locator('h3').first().tap();
     await p.waitForSelector('.rest.over',{timeout:6000});ok('says so',(await p.textContent('.rest')).includes('Rest over'));ok('beeps once',(await p.waitForTimeout(1200),await p.evaluate(()=>beeps))===2);
     const c=active();c.exercises[0].sets[0].t=Date.now()-3e5;await seed(K.data(2,{active:c,extra:{rest:{on:true,secs:15,beep:true}}}));await p.evaluate(()=>{window.beeps=0;const o=AudioContext.prototype.createOscillator;AudioContext.prototype.createOscillator=function(){beeps++;return o.call(this)}});await p.locator('h3').first().tap();await p.waitForTimeout(1200);
