@@ -143,6 +143,12 @@ function build(z,flex,breath,look,gear){
   const drop=(at,h,w,d,col)=>limb([at[0],at[1]-h,at[2]],[0,1,0],[[0,w*.71,d*.71],[h,w*.71,d*.71]],col,null,4); /* cloth hanging from a point */
   const box=(x,y,zz,w,h,d,col)=>limb([x,y-h/2,zz],[0,1,0],[[0,w*.71,d*.71],[h,w*.71,d*.71]],col,null,4);
   const up=breath*.5;
+  /* a limb that is not round: shape(distance, angle) gives the radius. Angle 0 points away from the body, a quarter turn is the front */
+  const flesh=(from,dir,x,ts,shape,col,part,n=12)=>{
+    const d=norm(dir),u=norm(cross([0,0,1],d)).map(v=>v*x),v=cross(d,u).map(v=>v*x);
+    skin(ts.map(t=>Array.from({length:n},(_,j)=>{const q=j/n*2*Math.PI,r=shape(t,q);return add(add(add(from,d,t),u,Math.cos(q)*r),v,Math.sin(q)*r)})),col,part);
+  };
+  const bump=(v,mid,wide)=>Math.exp(-(((v-mid)/wide)**2)),turn=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 
   /* legs: they follow the rest a little, so he never topples over */
   for(const x of [-1,1]){
@@ -180,20 +186,35 @@ function build(z,flex,breath,look,gear){
   const surface=(x,y,side)=>{let i=0;while(i<T.length-2&&T[i+1][0]<y)i++;const q=clamp((y-T[i][0])/(T[i+1][0]-T[i][0]),0,1);
     const w=mix(T[i][1],T[i+1][1],q),d=mix(T[i][side>0?2:3],T[i+1][side>0?2:3],q);return side*d*Math.max(0,1-Math.min(1,Math.abs(x)/w)**2.5)**.4};
   /* a flat plate of muscle with bevelled edges, laid on the torso */
-  const plate=(x,pts,depth,side,col,part)=>{
+  const plate=(x,pts,depth,side,col,part,fibre=0,inset=.7)=>{
     const m=[0,1].map(i=>pts.reduce((t,p)=>t+p[i],0)/pts.length),lift=breath*(side>0?.3:0);
     const at=([px,py],d)=>[x*px,py+up,surface(px,py,side)+side*d+lift];
-    const lo=pts.map(p=>at(p,-1)),hi=pts.map(p=>at([mix(m[0],p[0],.7),mix(m[1],p[1],.74)],depth)),mid=at(m,depth*1.12);
-    pts.forEach((_,i)=>{const j=(i+1)%pts.length;face(lo[i],lo[j],hi[j],col,part);face(lo[i],hi[j],hi[i],col,part);face(mid,hi[i],hi[j],col,part)});
+    const lo=pts.map(p=>at(p,-1)),hi=pts.map(p=>at([mix(m[0],p[0],inset),mix(m[1],p[1],inset+.04)],depth)),mid=at(m,depth*1.12);
+    pts.forEach((_,i)=>{const j=(i+1)%pts.length;face(lo[i],lo[j],hi[j],col,part);face(lo[i],hi[j],hi[i],col,part);face(mid,hi[i],hi[j],i%2?dark(col,1-fibre):col,part)});
   };
   for(const x of [-1,1]){
     /* chest */
-    plate(x,[[.3,80],[4.5,81.4],[8.4+c*1.6,79.5],[9.6+c*2.4,75.5],[7.8+c*1.4,71-c*1.2],[3.6,69.6-c*1.6],[.3,70.8-c]],.35+c*3.3,1,body,'chest');
+    plate(x,[[.3,80.4],[4.5,82],[9.4+c*1.2+s,81],[10.6+c*2.4+s*.6,76.5],[8.4+c*2,71.4-c*1.2],[4,69.6-c*1.8],[.3,71-c*1.2]],.3+c*2.7,1,body,'chest',c*.1,.8);
     /* back: the wide lat, then the shoulder blade and trap on top */
-    plate(x,[[.7,71],[6,75],[9+lat*.8,75],[8.4+lat*.75,69],[7.4+lat*.3,62],[4,56],[.7,58]],.2+b*2.2,-1,body,'back');
-    plate(x,[[.5,85],[3.4+b,84.4],[8+b*2,80.5],[8.6+b*2.6,76],[4.5,72.5],[.5,68]],.4+b*2.9,-1,body,'back');
+    plate(x,[[.9,69],[6,75],[9+lat*.8,75],[8.4+lat*.75,69],[7.4+lat*.3,62],[4,56],[.9,59]],.2+b*2.2,-1,body,'back',b*.08,.78);
+    plate(x,[[.5,85],[3.4+b,84.4],[8+b*2,80.5],[8.6+b*2.6,76],[4.5,72.5],[.5,68]],.4+b*2.3,-1,body,'back');
+    plate(x,[[4.6,79],[8+b*2,80],[9+b*2.5,77],[7.4+b*1.6,74.2],[5,74.6]],.4+b*3,-1,body,'back',b*.05);
+    plate(x,[[.7,86],[3+b,85.6],[7+b*1.6,83],[4+b*.5,77],[1.6,68.5],[.7,68.5]],.4+b*3.1,-1,body,'back',b*.05,.76);
+    /* the two columns beside the spine */
+    plate(x,[[.8,51],[3.2,51],[3.8,57],[3,64],[.8,65]],.1+b*1.9,-1,body,'back');
     /* stomach, once there is no shirt to hide it */
-    if(!shirt||worn?.abs)for(const y of [54,59.2,64.4])plate(x,[[.3,y],[3.6,y+.3],[3.9,y+4.4],[.3,y+4.8]],.25+all*.6,1,shirt?dark(shirt,.94):L.skin,null);
+    if(!shirt||worn?.abs)for(const y of [54,59.2,64.4])plate(x,[[.3,y],[3.6,y+.3],[3.9,y+4.4],[.3,y+4.8]],.1+all*1.05,1,shirt?dark(shirt,.94):L.skin,null);
+    if(!shirt){
+      /* sides of the waist, then the ribs' little fingers of muscle under the chest */
+      plate(x,[[4.7,52.6],[7.2+all,53.4],[7.8+all*1.2,58.5],[7,63.4],[4.8,61]],.02+all*.7,1,L.skin,null);
+      for(let i=0;i<3;i++)plate(x,[[5.4+i*.5,63.2+i*2.5],[8.2+i*.5+lat*.3,64.2+i*2.5],[8.2+i*.5+lat*.3,65.7+i*2.5],[5.6+i*.5,65.2+i*2.5]],(all+b)*.45,1,L.skin,null);
+    }
+    if(!worn||gear.body==='tshirt'){
+      /* collarbone, and the cords of the neck */
+      const bone=(A,B,w)=>limb([A[0],A[1]+up,A[2]],add(B,A,-1),[[0,w],[Math.hypot(...add(B,A,-1)),w*.8]],L.skin,null,5);
+      if(!shirt)bone([x*1.2,81.6,surface(1.2,81.6,1)+.1],[x*(7.6+s*1.8),82.8,1.6],.75);
+      bone([x*.9,82.4,2.7],[x*3.5,89.4,1],.95+all*.35);
+    }
   }
   const hip=9.8+all*3.2,hipF=7.3+all*1.6,W=gear.waist;
   const band=(y,h,col,k=1)=>limb([0,y,0],[0,1,0],[[0,hip*k,hipF*k],[h,(9.4+all*2)*k,(7+all*.7)*k]],col,null,12);
@@ -205,10 +226,10 @@ function build(z,flex,breath,look,gear){
 
   /* extras on the chest */
   const front=(x,y,out=0)=>surface(x,y,1)+c*2.3+out;
-  if(gear.body==='tshirt'){box(0,73+up,front(0,73,.1+c*2),9,3,1.2,[186,62,50]);box(0,69.4+up,front(0,69,-.4+c*1.6),6,1.2,1.4,[70,96,150])}
+  if(gear.body==='tshirt'){box(0,73+up,front(0,73,.1+c*3),9,3,1.2,[186,62,50]);box(0,69.4+up,front(0,69,-.4+c*2.7),6,1.2,1.4,[70,96,150])}
   if(gear.body==='hoodie'){limb([0,81+up,-2.6],[0,1,-.25],[[0,6+b*2,4],[3,6.8+b*2,4.6],[5.6,5.4+b,3.6]],dark(shirt,.85),null,10);box(0,59+up,surface(0,59,1)+.4,10,6,1.4,dark(shirt,.85));for(const x of [-1,1])drop([x*1.7,81+up,front(1.7,79,.2)],7,.7,.7,WHITE)}
   if(gear.body==='tabard'){for(const side of [1,-1]){const at=[0,28,side*(5.4+all*1.4)],d=[0,21,side*(hipF+.4)-at[2]];limb(at,d,[[0,9.4,1.1],[21,8.6,1.1]],[58,82,140],null,4);limb(at,d,[[0,9.5,1.4],[2.4,9.5,1.4]],GOLD,null,4)}
-    for(let i=0;i<3;i++)box(0,77-i*3.6+up,front(0,76-i*3.6,.2+c*2),8,1.6,1.4,GOLD)}
+    for(let i=0;i<3;i++)box(0,77-i*3.6+up,front(0,76-i*3.6,.2+c*2.7),8,1.6,1.4,GOLD)}
   if(gear.body==='cuirass')limb([0,81.6+up,-b*2.4],[0,1,0],[[0,8.4+b*2,5.6+b*3.4],[2.4,5.6+b*2.2,4.6+b*3]],GOLD,null,12);
   if(gear.body==='aegis'){lump([0,75+up,front(0,75,.4)],[3.6,3.6,1.5],GOLD,null,8);lump([0,75+up,front(0,75,1.3)],[1.9,1.9,1.3],[120,220,214],null,6)}
 
@@ -243,15 +264,27 @@ function build(z,flex,breath,look,gear){
     const ud=norm([x*mix(.2+b*.17+a*.04,1,flex),mix(-1,.16,flex),mix(-.04,.05,flex)]);
     const fd=norm([x*mix(.1+b*.04,-.3,flex),mix(-1,1,flex),mix(.3,.18,flex)]);
     const elbow=add(at,ud,17);
-    const r=2.5+a*.5,peak=2.9+a*3.1+flex*a*1.1;
-    limb(at,ud,[[-1,r+s*1.2],[5,mix(r,peak,.75)],[9.5,peak,peak*1.06],[14,mix(2.5,3.3,a)],[17.6,2.2+a*.8]],worn?.arm||L.skin,'arms',8);
-    limb(elbow,fd,[[-1.4,2.1+a*.9],[4,2.7+a*2],[9,2.2+a*1.1],[14.5,1.8+a*.4]],worn?.arm||L.skin,'arms',8);
+    /* upper arm: biceps in front, triceps behind, a groove between them. Flexing rolls the biceps up to the top */
+    const bi=mix(Math.PI/2,.35,flex),cutA=.05+a*.22;
+    flesh(at,ud,x,[-1,3,5.5,8,10.5,13,15.5,17.6],(t,q)=>{
+      const f=turn(q,bi),front=Math.max(0,Math.cos(f)),rear=Math.max(0,-Math.cos(f)),bone=mix(2.6+s*.8,2.2+a*.7,clamp(t/16,0,1));
+      const r=bone+front*bump(t,9.8,4.6)*(.5+a*3.2+flex*a*1.7)+rear*bump(t,6.8,5.4)*(.5+a*3.3)+(1-front-rear)*bump(t,8,5)*a*1.5;
+      return r*(1-cutA*bump(f,Math.PI/2,.35)*bump(t,9.5,5))},worn?.arm||L.skin,'arms');
+    /* forearm: thick just below the elbow, narrow at the wrist, split along its length */
+    flesh(elbow,fd,x,[-1.4,1.5,4,6.5,9,14.5],(t,q)=>{
+      const r=mix(2.1+a*.7,1.7+a*.4,clamp(t/14,0,1))+bump(t,3.6,3.8)*(.5+a*1.6)*(1+.28*Math.cos(q));
+      return r*(1-cutA*.75*Math.max(bump(turn(q,Math.PI/3),0,.3),bump(turn(q,Math.PI),0,.3))*bump(t,4.5,4))},worn?.arm||L.skin,'arms');
     const gl=GLOVES[gear.hands],size=gl?.size||1,big=gl?.flare?1.25:1.04;
     if(gl?.cuff||!worn?.arm)limb(elbow,fd,[[8.6,(2.7+a*1.25)*(gl?.cuff?big:1)],[14,(2.2+a*.65)*(gl?.cuff?1.06:1)]],gl?.cuff||kit,null,8);
     if(gl?.trim)limb(elbow,fd,[[7.6,(2.8+a*1.3)*big],[9,(2.8+a*1.3)*big]],gl.trim,null,8);
     const hand=add(elbow,fd,16.6);lump(hand,[(2.7+a*.5)*size,3*size,(3+a*.5)*size],gl?(x>0?gl.r:gl.l):L.skin,null,6);
     held(hand,x,gl?(x>0?gl.r:gl.l):L.skin);
-    lump(add(at,ud,1.2),[3.6+s*3.4,4.1+s*2.9,3.8+s*2.9],worn?worn.sleeve:shirt&&s<.35?shirt:L.skin,'shoulders',9);
+    /* shoulder cap: front, side and rear heads running down the arm to a point */
+    const R=3.7+s*2.9,top=3.5+s*2.1,down=(6.6+s*5)*mix(1,.82,flex);
+    flesh(add(at,ud,1.4),ud,x,[-.96,-.78,-.45,0,.3,.55,.8,1].map(h=>h<0?h*top:h*down),(t,q)=>{
+      const h=t<0?t/top:t/down,out=turn(q,0),k=h<0?Math.sqrt(1-h*h):1-.92*h**1.7;
+      return R*k*(1+.1*Math.cos(q))*(1-(.02+s*.17)*Math.max(bump(out,Math.PI/4,.3),bump(out,Math.PI*.75,.3))*bump(h,.35,.4))},
+      worn?worn.sleeve:shirt&&s<.35?shirt:L.skin,'shoulders',16);
   }
   /* head */
   const hy=86+up;
@@ -301,7 +334,7 @@ function twinkle(px,W,H,gear,now){
     dot(x,y,[255,255,240],255);for(let q=1;q<=r;q++)for(const [a,b] of [[q,0],[-q,0],[0,q],[0,-q]])dot(x+a,y+b,c,255);
   }
 }
-function draw(ctx,W,H,tris,angle,glow,gear,now,fit){
+function draw(ctx,W,H,tris,angle,glow,gear,now,fit,sizes){
   const img=ctx.createImageData(W,H),px=img.data,deep=new Float32Array(W*H).fill(-1e9);
   let k=H/112,cx=W/2,cy=H-6.5*k;const ca=Math.cos(angle),sa=Math.sin(angle),cp=Math.cos(PITCH),sp=Math.sin(PITCH);
   const view=p=>{const x=p[0]*ca+p[2]*sa,z=p[2]*ca-p[0]*sa;return[x,p[1]*cp-z*sp,z*cp+p[1]*sp]};
@@ -312,7 +345,9 @@ function draw(ctx,W,H,tris,angle,glow,gear,now,fit){
   for(const t of tris){
     const [a,b,c]=t.p.map(view);
     let n=norm(cross(add(b,a,-1),add(c,a,-1)));if(n[2]<0)n=n.map(v=>-v);
-    const l=.5+.62*Math.max(0,n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]),g=glow?.[t.part]||0;
+    const e=sizes?.[t.part]||0,lit=Math.max(0,n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]);
+    /* a bigger muscle is lit more sharply: darker in shadow, with a sheen where the light hits it square on */
+    const l=.5-e*.07+(.62+e*.1)*lit+(t.part?(.06+e*.16)*lit**8:0),g=glow?.[t.part]||0;
     const R=mix(t.col[0]*l,255,g*.6),G=mix(t.col[1]*l,214,g*.6),B=mix(t.col[2]*l,90,g*.6);
     const ax=cx+a[0]*k,ay=cy-a[1]*k,bx=cx+b[0]*k,by=cy-b[1]*k,dx=cx+c[0]*k,dy=cy-c[1]*k;
     const area=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax);if(Math.abs(area)<1e-6)continue;
@@ -325,8 +360,14 @@ function draw(ctx,W,H,tris,angle,glow,gear,now,fit){
       deep[i]=z;px[i*4]=R;px[i*4+1]=G;px[i*4+2]=B;px[i*4+3]=255;
     }
   }
-  /* dark outline, then a speckled shadow on the ground */
   const solid=i=>deep[i]>-1e8;
+  /* soft shade wherever something nearby stands proud, which is what makes the lines between muscles read */
+  const reach=[1,2.4].map(v=>clamp(Math.round(v*k*.55),1,3)),around=Int32Array.from([[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].flatMap(([x,y])=>reach.map(d=>Math.round(y*d)*W+Math.round(x*d))));
+  for(let y=3;y<H-3;y++)for(let i=y*W+3,end=y*W+W-3;i<end;i++){const z=deep[i];if(z<-1e8)continue;
+    let o=0;for(let n=0;n<16;n++){const up=deep[i+around[n]]-z;if(up>.25)o+=up>2.05?1:(up-.25)/1.8}
+    if(o){const v=Math.min(.52,o*.06),j=i*4;px[j]*=1-v*.86;px[j+1]*=1-v;px[j+2]*=1-v*1.04}
+  }
+  /* dark outline, then a speckled shadow on the ground */
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(solid(i))continue;
     if((x&&solid(i-1))||(x<W-1&&solid(i+1))||(y&&solid(i-W))||(y<H-1&&solid(i+W))){px[i*4]=26;px[i*4+1]=18;px[i*4+2]=12;px[i*4+3]=255}
     else if(!fit&&(x+y)%2&&((x-cx)/(23*k))**2+((y-cy+.5*k)/(5*k))**2<1)px[i*4+3]=130;
@@ -344,7 +385,7 @@ function icon(l,px=36){
     const bare=new Set(build(z,0,0,{},{}).map(key)),side=l.slot==='hands'||l.slot==='held'; /* one hand is enough */
     const tris=build(z,0,0,{},{[l.slot]:l.id}).filter(t=>!bare.has(key(t))&&(!side||t.p[0][0]>0));
     const cv=document.createElement('canvas');cv.width=cv.height=px;
-    draw(cv.getContext('2d'),px,px,tris,({back:155,held:62,feet:35}[l.slot]??20)*Math.PI/180,null,null,0,true);
+    draw(cv.getContext('2d'),px,px,tris,({back:155,held:62,feet:35}[l.slot]??20)*Math.PI/180,null,null,0,true,z);
     return cv.toDataURL();
   })();
 }
@@ -358,7 +399,7 @@ function mount(el,opt={}){
 function start(el,opt){
   let look=opt.look,gear=opt.gear;
   const cv=document.createElement('canvas'),ctx=cv.getContext('2d'),h=opt.height||280,w=h*.75;
-  const dpr=Math.max(1,devicePixelRatio||1),dot=Math.max(1,Math.round(dpr*1.35)); /* chunky, but always whole screen pixels */
+  const dpr=Math.max(1,devicePixelRatio||1),dot=Math.max(1,Math.round(dpr)); /* chunky, but always whole screen pixels */
   cv.width=Math.round(w*dpr/dot);cv.height=Math.round(h*dpr/dot);
   cv.style.cssText=`display:block;width:${cv.width*dot/dpr}px;height:${cv.height*dot/dpr}px;image-rendering:pixelated;touch-action:pan-y;cursor:grab`;
   cv.setAttribute('role','img');
@@ -376,7 +417,7 @@ function start(el,opt){
       if(t===1)from=glow=null;
     }
     const f=flex*flex*(3-2*flex);
-    draw(ctx,cv.width,cv.height,build(z,f,calm?0:Math.sin(now/900),look,gear),angle,glow,gear,calm?450:now);
+    draw(ctx,cv.width,cv.height,build(z,f,calm?0:Math.sin(now/900),look,gear),angle,glow,gear,calm?450:now,false,z);
   }
   function loop(now){
     if(dead)return;
