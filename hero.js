@@ -12,6 +12,7 @@
               look     {skin, hair, style, face}: ids from Hero.LOOKS
               gear     {slot: loot id}: what he wears, from Hero.outfit
    Hero.outfit(loot, wear)        -> the gear to draw: earned loot only, see the rules beside it
+   Hero.icon(loot item)           -> a small picture of that item, as a data URL
    Hero.clean(saved)              -> {look, wear} tidied up; never throws
    mount(...).dress({look, gear}) changes his look or kit without starting again.
    Dragging sideways turns him and a tap makes him flex. Drawing stops by itself when he leaves the page. */
@@ -197,11 +198,11 @@ function build(z,flex,breath,look,gear){
 
   /* extras on the chest */
   const front=(x,y,out=0)=>surface(x,y,1)+c*2.3+out;
-  if(gear.body==='tshirt'){box(0,73+up,front(0,73,.1),9,3,1.2,[186,62,50]);box(0,69.4+up,front(0,69,-.4),6,1.2,1.4,[70,96,150])}
+  if(gear.body==='tshirt'){box(0,73+up,front(0,73,.1+c*2),9,3,1.2,[186,62,50]);box(0,69.4+up,front(0,69,-.4+c*1.6),6,1.2,1.4,[70,96,150])}
   if(gear.body==='hoodie'){limb([0,81+up,-2.6],[0,1,-.25],[[0,6+b*2,4],[3,6.8+b*2,4.6],[5.6,5.4+b,3.6]],dark(shirt,.85),null,10);box(0,59+up,surface(0,59,1)+.4,10,6,1.4,dark(shirt,.85));for(const x of [-1,1])drop([x*1.7,81+up,front(1.7,79,.2)],7,.7,.7,WHITE)}
-  if(gear.body==='tabard'){for(const side of [1,-1]){const at=side*(hipF+.8);limb([0,28,at],[0,1,0],[[0,5.4,.5],[20,5.8,.5]],[58,82,140],null,4);limb([0,28,at],[0,1,0],[[0,5.4,.7],[2,5.4,.7]],GOLD,null,4)}
-    for(let i=0;i<3;i++)box(0,77-i*3.6+up,front(0,76-i*3.6,.2),8,1.6,1.4,GOLD)}
-  if(gear.body==='cuirass')limb([0,81.6+up,0],[0,1,0],[[0,8.4+b*2,5.6+b],[2.4,5.6+b*2.2,4.6+b]],GOLD,null,12);
+  if(gear.body==='tabard'){for(const side of [1,-1]){const at=[0,28,side*(5.4+all*1.4)],d=[0,21,side*(hipF+.4)-at[2]];limb(at,d,[[0,9.4,1.1],[21,8.6,1.1]],[58,82,140],null,4);limb(at,d,[[0,9.5,1.4],[2.4,9.5,1.4]],GOLD,null,4)}
+    for(let i=0;i<3;i++)box(0,77-i*3.6+up,front(0,76-i*3.6,.2+c*2),8,1.6,1.4,GOLD)}
+  if(gear.body==='cuirass')limb([0,81.6+up,-b*2.4],[0,1,0],[[0,8.4+b*2,5.6+b*3.4],[2.4,5.6+b*2.2,4.6+b*3]],GOLD,null,12);
   if(gear.body==='aegis'){lump([0,75+up,front(0,75,.4)],[3.6,3.6,1.5],GOLD,null,8);lump([0,75+up,front(0,75,1.3)],[1.9,1.9,1.3],[120,220,214],null,6)}
 
   /* a strap or strip of cloth through a list of points, one each side */
@@ -209,22 +210,22 @@ function build(z,flex,breath,look,gear){
   /* on his back */
   const behind=6+b*6.4,shoulderW=10+s*3+b*3;
   /* rows from the collar down; the last strip is the trim */
-  const cape=(len,wide,col,edge)=>{const R=[84,80,72,60,46,86-len,83-len].map((y,i)=>Array.from({length:9},(_,j)=>{const q=(j/8-.5)*2.7,t=i/6,w=mix(shoulderW*.86,shoulderW*wide,t);
+  const cape=(len,wide,col,edge,fur)=>{const R=[84,80,72,60,46,86-len,83-len].map((y,i)=>Array.from({length:9},(_,j)=>{const q=(j/8-.5)*2.7,t=i/6,w=mix(shoulderW*.86,shoulderW*wide,t);
       return[Math.sin(q)*w,y+up*(1-t),-(i?.45+.55*Math.cos(q):.3+.4*Math.cos(q))*(behind+2.4+i*.6)+(j%2?.8:-.4)*Math.min(1,i/2)+breath*.15*i]}));
     for(let i=0;i<6;i++)for(let j=0;j<8;j++){const k=i===5?edge:j%2?dark(col,.9):col;face(R[i][j],R[i][j+1],R[i+1][j+1],k,null);face(R[i][j],R[i+1][j+1],R[i+1][j],k,null)}
-    strap(x=>[[x*shoulderW*.7,83.6,-3],[x*shoulderW*.6,83.4,2],[x*3.4,80,front(3.4,79,.6)]],1.3,edge);lump([0,79.6+up,front(0,79,1)],[2,2,1.2],edge,null,6)};
+    if(!fur)strap(x=>[[x*shoulderW*.7,83.6,-3],[x*shoulderW*.6,83.4,2],[x*3.4,80,front(3.4,79,.6)]],1.3,edge);lump([0,(fur?80.6:79.6)+up,fur?behind*.97+.2:front(0,79,1)],[2,2,1.2],edge,null,6)};
   if(gear.back==='cloak')cape(62,1.25,[54,92,66],[176,150,86]);
-  if(gear.back==='mantle'){cape(70,1.5,[140,34,40],GOLD);limb([0,79.5+up,-.6],[0,1,0],[[0,shoulderW+.6,behind+.8],[3,shoulderW*.9,behind*.92],[5.4,5+b*2.4,5+b*1.6]],(i,j)=>j%2?[222,212,190]:[186,172,146],null,14)}
-  if(gear.back==='bag'){const z=-behind-2.6;box(0,68+up,z,14,16,4.4,[74,142,84]);box(0,69+up,z-2.2,7,5,.8,WHITE);strap(x=>[[x*4.6,75,z+1.2],[x*5.4,85.4,-4],[x*5.6,84.4,3],[x*6,76,front(6,76,2)],[x*8,66,front(7.4,66,1.2)],[x*(10+b*4),62,-3]],1.1,[60,116,70])}
-  if(gear.back==='towel'){limb([0,83+up,-.8],[0,1,0],[[0,7.4+b*2.2,5+b*1.6],[3,5+b*2,4.4+b]],WHITE,null,10);strap(x=>[[x*5.2,85,-1],[x*5.6,83,3],[x*5.6,78,front(5.6,78,1.4)],[x*5.6,72,front(5.6,73,1.4)],[x*5.6,x>0?63:66,front(5.6,70,.8)]],2.4,WHITE);strap(x=>[[x*5.6,x>0?64.6:67.6,front(5.6,70,1.2)],[x*5.6,x>0?63.4:66.4,front(5.6,70,1.2)]],2.5,[84,130,176])}
+  if(gear.back==='mantle'){cape(70,1.5,[140,34,40],GOLD,true);limb([0,79.5+up,-.6],[0,1,0],[[0,shoulderW+.6,behind+.8],[3,shoulderW*.9,behind*.92],[5.4,5+b*2.4,5+b*1.6]],(i,j)=>j%2?[222,212,190]:[186,172,146],null,14)}
+  if(gear.back==='bag'){const z=-7.6-b*5.4;box(0,68+up,z,14,16,4.4,[74,142,84]);box(0,69+up,z-2.2,7,5,.8,WHITE);strap(x=>[[x*4.6,75,z+1.2],[x*5,82.5,-5.6-b*5.4],[x*5.4,85.6,-3],[x*5.6,84.4,3],[x*6,76,front(6,76,2)],[x*8,66,front(7.4,66,1.2)],[x*(9.4+b*2.6),63,0],[x*6.4,62,z+2]],1.1,[60,116,70])}
+  if(gear.back==='towel'){limb([0,83+up,-.8],[0,1,0],[[0,7.4+b*2.2,5+b*1.6],[3,5+b*2,4.4+b]],WHITE,null,10);strap(x=>[[x*5.2,85,-1],[x*5.6,83,3],[x*5.6,78,front(5.6,78,1.4+c*2.4)],[x*5.6,72,front(5.6,73,1.4+c*2.4)],[x*5.6,x>0?63:66,front(5.6,70,.8+c*2.4)]],2.4,WHITE);strap(x=>[[x*5.6,x>0?64.6:67.6,front(5.6,70,1.2+c*2.4)],[x*5.6,x>0?63.4:66.4,front(5.6,70,1.2+c*2.4)]],2.5,[84,130,176])}
 
   /* arms: swing between hanging and a double-biceps pose */
-  const held=(h,x)=>{
-    const H=gear.held,bell=(len,R,plates,bar,trim)=>{limb([h[0],h[1],h[2]-len],[0,0,1],[[0,.9],[len*2,.9]],bar,null,6);
-      for(const e of [-1,1])plates.forEach((k,i)=>{const z=h[2]+e*(len-1.4-i*2.6)-1.1;limb([h[0],h[1],z],[0,0,1],[[0,R*k],[2.2,R*k]],i%2?dark(trim,.8):trim,null,8)})};
+  const held=(h,x,col)=>{
+    const H=gear.held,bell=(len,R,plates,bar,trim)=>{const D=norm([-.55*(1-flex*.6),0,1]);limb(add(h,D,-len),D,[[0,.9],[len*2,.9]],bar,null,6);
+      for(const e of [-1,1])plates.forEach((k,i)=>{limb(add(h,D,e*(len-1.4-i*2.6)-1.1),D,[[0,R*k],[2.2,R*k]],i%2?dark(trim,.8):trim,null,8)})};
     if(H==='clips'){for(const e of [-1,1])box(h[0]+e*1.7,h[1]-1,h[2]+3.6,1.2,5,2,STEEL);box(h[0],h[1]+1.6,h[2]+3.8,4.6,1.3,2.2,[190,50,40]);return}
     if(x<0||!H)return; /* everything else goes in one hand */
-    const cup=(h2,r1,r2,col,lid)=>{limb([h[0],h[1]-4,h[2]+2.6],[0,1,0],[[0,r1],[h2,r2]],col,null,8);limb([h[0],h[1]-4+h2,h[2]+2.6],[0,1,0],[[0,r2*1.08],[1.8,r2*1.05]],lid,null,8);limb([h[0],h[1]-2.2+h2,h[2]+2.6],[0,1,0],[[0,.9],[1.6,.8]],lid,null,6)};
+    const cup=(h2,r1,r2,col,lid)=>{limb([h[0],h[1]-4,h[2]+2.6],[0,1,0],[[0,r1],[h2,r2]],col,null,8);limb([h[0],h[1]-4+h2,h[2]+2.6],[0,1,0],[[0,r2*1.08],[1.8,r2*1.05]],lid,null,8);limb([h[0],h[1]-2.2+h2,h[2]+2.6],[0,1,0],[[0,.9],[1.6,.8]],lid,null,6);box(h[0],h[1],h[2]+4.9,5.2,2.8,1.6,col)};
     if(H==='bottle')cup(9,2.3,2.1,[92,164,204],[46,84,150]);
     if(H==='shaker')cup(8.4,2.3,3.1,[196,196,190],INK);
     if(H==='drowned')bell(8,4.6,[.8,1],[150,150,140],[66,140,122]);
@@ -242,7 +243,7 @@ function build(z,flex,breath,look,gear){
     if(gl?.cuff||!worn?.arm)limb(elbow,fd,[[8.6,(2.7+a*1.25)*(gl?.cuff?big:1)],[14,(2.2+a*.65)*(gl?.cuff?1.06:1)]],gl?.cuff||kit,null,8);
     if(gl?.trim)limb(elbow,fd,[[7.6,(2.8+a*1.3)*big],[9,(2.8+a*1.3)*big]],gl.trim,null,8);
     const hand=add(elbow,fd,16.6);lump(hand,[(2.7+a*.5)*size,3*size,(3+a*.5)*size],gl?(x>0?gl.r:gl.l):L.skin,null,6);
-    held(hand,x);
+    held(hand,x,gl?(x>0?gl.r:gl.l):L.skin);
     lump(add(at,ud,1.2),[3.6+s*3.4,4.1+s*2.9,3.8+s*2.9],worn?worn.sleeve:shirt&&s<.35?shirt:L.skin,'shoulders',9);
   }
   /* head */
@@ -256,23 +257,23 @@ function build(z,flex,breath,look,gear){
   const nape=(k,col,down=0)=>limb([0,hy+2.6-down,-2.2],[0,1,0],[[0,3.6*k,2.6*k],[5+down,4.9*k,3.5*k]],col,null,8);
   if(style==='buzz'){const h=L.hair.map((v,i)=>mix(v,L.skin[i],.35));cap(.97,h);nape(.96,h)}
   else if(style!=='bald'){
-    if(style==='curly'&&G!=='helm'){for(const [x,y,q,r] of [[0,12.4,.4,4.6],[-3.6,11.4,1.6,3.5],[3.6,11.4,1.6,3.5],[-4.6,8.8,-1.6,3.5],[4.6,8.8,-1.6,3.5],[0,9,-3.8,4.6],[0,5.4,-3.6,3.8]])lump([x,hy+y,q],[r,r*.8,r],L.hair,null,7)}
+    const tight=['sweatband','headphones','crown'].includes(G);if(style==='curly'&&G!=='helm'){if(tight)cap(1,L.hair);for(const [x,y,q,r] of tight?[[0,13.4,.2,4.2],[-4.4,5.4,-3,2.8],[4.4,5.4,-3,2.8],[0,5.4,-3.6,3.8]]:[[0,12.4,.4,4.6],[-3.6,11.4,1.6,3.5],[3.6,11.4,1.6,3.5],[-4.6,8.8,-1.6,3.5],[4.6,8.8,-1.6,3.5],[0,9,-3.8,4.6],[0,5.4,-3.6,3.8]])lump([x,hy+y,q],[r,r*.8,r],L.hair,null,7)}
     else cap(1,L.hair);
     nape(1,L.hair);
     if(style==='long'){limb([0,hy-5,-3.4],[0,1,0],[[0,3.8,1.6],[4,5,2.4],[12,5.3,3.2]],L.hair,null,8);for(const x of [-1,1])drop([x*4.9,hy+9.6,.2],10,1.6,3.4,L.hair)}
     if(style==='bun'&&G!=='helm'&&G!=='crown')lump([0,hy+13.2,-3.4],[2.7,2.5,2.7],L.hair,null,7);
   }
-  const ring=(y,h,col,k=1)=>limb([0,hy+y,.1],[0,1,0],[[0,5.8*k,6.3*k],[h,5.7*k,6.2*k]],col,null,10);
-  if(G==='bobble'){lump([0,hy+14.6,-.6],[1.9,1.5,1.9],[226,92,140],null,7);if(style!=='bald'&&style!=='buzz')lump([0,hy+16,-.8],[1.5,1.3,1.5],L.hair,null,6)}
+  const hug=style==='bald'?.88:1,ring=(y,h,col,k=1)=>{k*=hug;return limb([0,hy+y,.1],[0,1,0],[[0,5.8*k,6.3*k],[h,5.7*k,6.2*k]],col,null,10)};
+  if(G==='bobble'){const hy=86+up+(style==='curly'?2.2:0);lump([0,hy+14.6,-.6],[1.9,1.5,1.9],[226,92,140],null,7);if(style!=='bald'&&style!=='buzz')lump([0,hy+16,-.8],[1.5,1.3,1.5],L.hair,null,6)}
   if(G==='sweatband'){ring(8.8,2.4,[196,48,40]);ring(9.7,.7,WHITE,1.03)}
-  if(G==='headphones'){for(let i=0;i<8;i++){const p=q=>[Math.cos(q)*6.4,hy+7+Math.sin(q)*8.3,.2],A=p(i/8*Math.PI),B=p((i+1)/8*Math.PI),d=add(B,A,-1);limb(A,d,[[-.2,1,1.2],[Math.hypot(...d)+.2,1,1.2]],INK,null,4)}
+  if(G==='headphones'){for(let i=0;i<8;i++){const p=q=>[Math.cos(q)*6.4,hy+7+Math.sin(q)*(style==='bald'?7:8.3),.2],A=p(i/8*Math.PI),B=p((i+1)/8*Math.PI),d=add(B,A,-1);limb(A,d,[[-.2,1,1.2],[Math.hypot(...d)+.2,1,1.2]],INK,null,4)}
     for(const x of [-1,1]){limb([x*5,hy+6.6,.4],[x,0,0],[[0,3],[2,2.8]],INK,null,8);limb([x*7,hy+6.6,.4],[x,0,0],[[0,1.9],[.7,1.7]],[196,48,40],null,8)}}
   if(G==='helm'){limb([0,hy+8.6,.1],[0,1,0],[[0,6.2,6.6],[3.4,5.9,6.3],[6,3.6,4],[7.2,.8,.9]],STEEL,null,10);ring(8.4,1.6,GOLD,1.1);
     for(const x of [-1,1])box(x*5.6,hy+5.4,.4,1.4,7,5.4,dark(STEEL,.86));limb([0,hy+2.4,-3.4],[0,1,0],[[0,5.2,3.2],[6.6,6,3.8]],dark(STEEL,.86),null,8);box(0,hy+7,6.8,1.3,4,.9,STEEL)}
   if(G==='crown'){ring(9.8,2.6,GOLD,1.03);for(let i=0;i<8;i++){const q=(i+.5)/8*2*Math.PI,x=Math.cos(q)*5.6,v=Math.sin(q)*6.1;limb([x,hy+12,v],[0,1,0],[[0,1.3],[3.1,.35]],GOLD,null,4);if(v>4)lump([x*1.05,hy+11.1,v*1.08],[.9,.9,.7],[190,40,60],null,5)}}
   for(const x of [-1,1]){
-    box(x*1.9,hy+6.6,5.5,1.7,1.1,.6,[240,234,220]);box(x*1.8,hy+6.6,5.8,.8,1.1,.6,[40,34,30]);
-    box(x*1.9,hy+8.1,5.6,2.3,.7,.7,L.hair);box(x*4.9,hy+5.8,.8,.9,2.4,1.6,L.skin);
+    box(x*1.9,hy+6.6,5.05,1.7,1.1,.6,[240,234,220]);box(x*1.8,hy+6.6,5.35,.8,1.1,.6,[40,34,30]);
+    box(x*1.9,hy+8.1,5.15,2.3,.7,.7,L.hair);box(x*4.9,hy+5.8,.8,.9,2.4,1.6,L.skin);
   }
   box(0,hy+5.2,5.9,1.1,2.2,1.6,dark(L.skin,1.04));box(0,hy+2.7,5.1,2.8,.6,.7,dark(L.skin,.62));
   return tris;
@@ -293,10 +294,14 @@ function twinkle(px,W,H,gear,now){
     dot(x,y,[255,255,240],255);for(let q=1;q<=r;q++)for(const [a,b] of [[q,0],[-q,0],[0,q],[0,-q]])dot(x+a,y+b,c,255);
   }
 }
-function draw(ctx,W,H,tris,angle,glow,gear,now){
+function draw(ctx,W,H,tris,angle,glow,gear,now,fit){
   const img=ctx.createImageData(W,H),px=img.data,deep=new Float32Array(W*H).fill(-1e9);
-  const k=H/112,cx=W/2,cy=H-6.5*k,ca=Math.cos(angle),sa=Math.sin(angle),cp=Math.cos(PITCH),sp=Math.sin(PITCH);
+  let k=H/112,cx=W/2,cy=H-6.5*k;const ca=Math.cos(angle),sa=Math.sin(angle),cp=Math.cos(PITCH),sp=Math.sin(PITCH);
   const view=p=>{const x=p[0]*ca+p[2]*sa,z=p[2]*ca-p[0]*sa;return[x,p[1]*cp-z*sp,z*cp+p[1]*sp]};
+  if(fit){ /* fill the picture with whatever was passed in */
+    const P=tris.flatMap(t=>t.p.map(view)),x=P.map(p=>p[0]),y=P.map(p=>p[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y);
+    k=Math.min((W-4)/(x1-x0),(H-4)/(y1-y0));cx=W/2-(x0+x1)/2*k;cy=H/2+(y0+y1)/2*k;
+  }
   for(const t of tris){
     const [a,b,c]=t.p.map(view);
     let n=norm(cross(add(b,a,-1),add(c,a,-1)));if(n[2]<0)n=n.map(v=>-v);
@@ -317,10 +322,24 @@ function draw(ctx,W,H,tris,angle,glow,gear,now){
   const solid=i=>deep[i]>-1e8;
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(solid(i))continue;
     if((x&&solid(i-1))||(x<W-1&&solid(i+1))||(y&&solid(i-W))||(y<H-1&&solid(i+W))){px[i*4]=26;px[i*4+1]=18;px[i*4+2]=12;px[i*4+3]=255}
-    else if((x+y)%2&&((x-cx)/(23*k))**2+((y-cy+.5*k)/(5*k))**2<1)px[i*4+3]=130;
+    else if(!fit&&(x+y)%2&&((x-cx)/(23*k))**2+((y-cy+.5*k)/(5*k))**2<1)px[i*4+3]=130;
   }
   twinkle(px,W,H,gear,now);
   ctx.putImageData(img,0,0);
+}
+
+/* A small picture of one piece of loot by itself: draw him with and without it, and keep only what changed. */
+const icons={};
+function icon(l,px=36){
+  if(!canWear(l))return'';
+  return icons[l.id+px]||=(()=>{
+    const z={shoulders:.5,chest:.5,back:.5,arms:.5},key=t=>t.p.flat().map(v=>v.toFixed(2)).join()+t.col.map(Math.round);
+    const bare=new Set(build(z,0,0,{},{}).map(key)),side=l.slot==='hands'||l.slot==='held'; /* one hand is enough */
+    const tris=build(z,0,0,{},{[l.slot]:l.id}).filter(t=>!bare.has(key(t))&&(!side||t.p[0][0]>0));
+    const cv=document.createElement('canvas');cv.width=cv.height=px;
+    draw(cv.getContext('2d'),px,px,tris,({back:155,held:62,feet:35}[l.slot]??20)*Math.PI/180,null,null,0,true);
+    return cv.toDataURL();
+  })();
 }
 
 /* ---------- putting him on the page ---------- */
@@ -381,6 +400,6 @@ function start(el,opt){
   paint(t0);if(calm)from=null;else raf=requestAnimationFrame(loop);
   return {canvas:cv,dress(d){if(d.look)look=d.look;if(d.gear)gear=d.gear;wakeUp()},flex:doFlex,destroy,update(g){from=calm?null:to;to=sizes(g);t0=performance.now();label(g);wakeUp()}};
 }
-return {growth,changes,mount,outfit,clean,canWear,LOOKS,SLOTS,PARTS,NAMES};
+return {growth,changes,mount,outfit,clean,canWear,icon,LOOKS,SLOTS,PARTS,NAMES};
 })();
 if(typeof module!=='undefined')module.exports=Hero;
