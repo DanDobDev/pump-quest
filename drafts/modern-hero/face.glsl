@@ -55,7 +55,7 @@
    vec2 e=vec2(ax-1.85,h.y-100.55)*1.1;e.y-=e.x*.09;float up=lidUp(e.x),dn=lidDn(e.x),inW=smoothstep(1.32,1.2,abs(e.x));
    /* skin zones: rosier cheeks, nose and lids, a cooler jaw */
    float rosy=smoothstep(1.9,.2,length(vec2(ax-3.,h.y-98.9)))*.55+smoothstep(1.1,.2,length(vec3(h.x,h.y-98.6,h.z-5.6)))*.5;
-   c*=mix(vec3(1.),vec3(1.05,.85,.82),rosy*.75);
+   c*=mix(vec3(1.),vec3(1.05,.87,.84),rosy*.5);
    c*=mix(vec3(1.),vec3(.86,.74,.72),smoothstep(1.05,.3,length(e*vec2(.62,1.)-vec2(0.,.12)))*mix(.2,.55,smoothstep(.13,.05,px))); /* lids */
    /* relief as a tilt of the surface */
    float E=max(.03,px*.6),r0=relief(f);vec2 gr=vec2(relief(f+vec2(E,0))-r0,relief(f+vec2(0,E))-r0)/E;gr=clamp(gr,-1.2,1.2)*mix(.0,1.,smoothstep(.085,.04,px)); /* softer when he is small, or lids read as spectacles */n=normalize(n-HW*vec3(gr,0.)*smoothstep(1.,2.6,h.z)*.8);
@@ -72,6 +72,8 @@
    float hx=b.x*7.-(b.y-by)*mix(2.,9.,bt),strand=mix(.55,ns(vec3(hx*1.3,b.y*1.6,side*3.)),fine),bd=abs(b.y-by)-max(bh,px*.7);
    float bm=smoothstep(.13,-.13,bd+.2*(.55-strand))*smoothstep(.72,.98,b.x)*smoothstep(3.86,3.6,b.x);
    c=mix(c,mix(hairc,skin*.18,.35)*(.45+.5*strand),bm*.92);stub=bm;
+   /* an old nick through his left brow */
+   {float d=abs(h.x-2.55-(h.y-101.9)*.35);float k=smoothstep(.13,.05,d)*smoothstep(1.05,.75,abs(h.y-101.85));c=mix(c,skin*vec3(1.12,.88,.84),k*.85);stub*=1.-k;}
    /* whiskers; clean shaven keeps a faint cool shadow */
    float soft=smoothstep(.5,-.5,whisk+.35*(hairy-.5)),full=smoothstep(.3,-.25,whisk+.4*(hairy-.5)),ln=mix(.5,ns(vec3(h.x*9.+h.y,h.y*2.4,h.z*7.)),fine);
    if(face!=3&&face!=1)full=0.;if(face==0)c=mix(c,c*vec3(.86,.87,.92),soft*.4*(1.-lipM));
@@ -83,7 +85,7 @@
    float open_=min(up-e.y,e.y-dn),em=smoothstep(-px*.5,px*.5,open_)*step(abs(e.x),1.265);
    if(em>0.&&q2>0.){
     vec3 s=(o-vl*(od-sqrt(q2)))/1.4;vec2 ga=clamp(vec2(vl.x*.75,vl.y*.4),-.3,.3);vec2 g2=s.xy*1.4-ga-vec2(.035*side,.02);float r=length(g2)/.56;
-    vec3 wc=vec3(.66,.625,.60)*mix(.72,1.,smoothstep(.13,.05,px))*mix(.6,1.,smoothstep(.02,.3,skin.g))*mix(vec3(1.),vec3(.9,.66,.62),smoothstep(.75,1.25,abs(e.x)));
+    vec3 wc=vec3(.52,.49,.47)*mix(.72,1.,smoothstep(.13,.05,px))*mix(.6,1.,smoothstep(.02,.3,skin.g))*mix(vec3(1.),vec3(.9,.66,.62),smoothstep(.75,1.25,abs(e.x)));
     float an=atan(g2.y,g2.x),fib=mix(.5,ns(vec3(an*7.,r*2.,side)),smoothstep(.06,.015,px));
     vec3 ic=irisc*(.55+.9*fib*smoothstep(.3,.7,r)+1.2*smoothstep(.2,-.6,g2.y)*smoothstep(1.,.6,r));ic*=mix(1.,.22,smoothstep(.72,1.,r));ic=mix(ic,vec3(.006),smoothstep(.45,.38,r));
     vec3 ec=mix(wc,ic,smoothstep(1.04+px,.93-px,r));

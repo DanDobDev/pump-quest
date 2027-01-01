@@ -40,7 +40,7 @@ void main(){
  vec3 alb=c;float ax=abs(h.x);
  /* close-cropped hair and every hairline: the cap of hair leaves the skin at a very flat angle and is coloured as skin with more and more hair on it, so there is no edge. scalp: 1 there */
  float scalp=0.;if(m==5&&st==0){if(cut==1)scalp=1.;else{float ed=h.y-hairLine(ax,h.z),top=1.-smoothstep(1.,2.4,ed),on=smoothstep(1.2,1.11,length((h-vec3(0.,102.6,-.65))/vec3(4.7,4.9,5.35)));
-   scalp=cut==0?mix(max(on,smoothstep(102.6,101.4,h.y))*smoothstep(104.9,103.2,h.y),on*top,smoothstep(1.8,3.2,h.z)):on*top;}cv=clamp(cv,-4.,4.);}
+   scalp=cut==0?mix(1.,smoothstep(2.3,2.66,cv),smoothstep(1.2,2.2,h.z))*mix(max(on,smoothstep(102.6,101.4,h.y))*smoothstep(104.9,103.2,h.y),on*top,smoothstep(1.8,3.2,h.z)):on*top;}cv=clamp(cv,-4.,4.);}
  if(out_>0.){vec3 k=st==3?c*.02+vec3(.003,.003,.01):c*c*.16+vec3(.004,.002,.01);O=vec4(pow(k,vec3(1./2.2)),1.);return;}
  float skinM=m==0?1.:0.;
 
