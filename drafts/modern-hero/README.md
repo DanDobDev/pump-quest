@@ -29,5 +29,11 @@ Growth `z`: s shoulders, c chest, b back, a arms, q quads, h hamstrings, g glute
 - Original art only: no copying of any existing character, game or show, and no downloaded models or pictures.
 - Every muscle grows by itself, smoothly from 0 to 1, and never looks broken when one is 1 and the rest are 0. Skipped legs must be obvious.
 - He is a friendly, confident adult who trains. Not angry, not sexualised; shorts always on.
-- All three styles share the body, so check a body change in each. Anime comes first.
+- All three styles share the body, so check a body change in each. The owner picked `real`; it comes first.
 - Plain JavaScript and WebGL2, no libraries, no build step: it will run inside a free iPhone web app.
+
+## Where it stands (1 Jan)
+Four rounds done in the `real` style; anime and comic still build but are not kept polished. Poses: `{flex:1}`, `{cheer:1}`, `{calm:1}` in `view.html`'s `render`. `rig.js` is the skeleton, and decides which loot piece follows which bone.
+`node loot-check.js 2 1` looks for loot that skin pokes through, at one size (about 90 s); run sizes side by side. `loot-look.js` makes contact sheets. Look at the pictures too: the numbers also count places where things only touch.
+Small things left: faint seam marks where t-shirt and hoodie sleeves meet the body; armour armhole edges flare a little when he flexes; the starter's arms are plain; `PACK=1` has not been tried with the rig.
+Before the app: speed on a real iPhone, and entering through `Hero.mount`.
