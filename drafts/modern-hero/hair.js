@@ -29,11 +29,13 @@ function lock(p0,p1,p2,w,d,ridge,strands){
 /* ---------- the cuts ---------- m:1 = the same on both sides, 2 = a loose strand, left off under a hat. mass: soft filling under the locks */
 const CUTS={
 /* a textured quiff: brushed up off the forehead and over to his right, sides and back clipped short and faded */
-short:{cap:.4,mass:[[[.2,105.7,.2],[3.9,2.5,4.1]],[[0,104.7,-1.9],[4.1,2.6,3.5]]],locks:[
+short:{cap:.4,mass:[[[-2.5,106.1,2.7],[1.9,1.5,2]],[[.2,105.7,.2],[3.9,2.5,4.1]],[[0,104.7,-1.9],[4.1,2.6,3.5]]],locks:[
  /* front: a few big pieces off a side parting, swept up and across to his right, one fallen forward */
- [[3,104.9,2.6],[4.2,108.3,3.4],[2.6,107.8,-.6],1.3,.55],[[2.2,105,3.2],[2.4,109.4,5.2],[-1.6,109,1.2],1.6,.7],[[.7,105.1,3.7],[.2,109.6,6],[-3.4,108.2,2.2],1.6,.75],[[-.9,105,3.7],[-2.2,108.6,5.9],[-4.7,106.2,2.2],1.45,.7],[[-2.3,104.8,3.1],[-3.9,106.9,4.4],[-4.9,104.2,1.2],1.15,.6],
- [[3.5,105,1.2],[4.8,106.9,-.6],[3.9,103.9,-4],1.3,.5],[[2.6,106.3,1.2],[3.3,109.1,-.6],[2.2,105,-4.4],1.6,.65],[[.8,107,1.6],[.6,109.8,-.4],[.2,105.6,-4.8],1.7,.7],[[-1.2,107,1.4],[-2,109.4,-.6],[-1.9,105,-4.6],1.7,.7],[[-3,106,1],[-4.7,107.6,-.8],[-3.7,103.9,-3.8],1.4,.6],
- [[2.6,105.8,-2.4],[3.7,105.4,-5.2],[2.6,101.6,-4.2],1.5,.5],[[.9,106.5,-2.8],[1.3,106.8,-6.4],[.9,101.2,-5],1.6,.55],[[-.9,106.5,-2.8],[-1.2,106.8,-6.4],[-1,101.4,-5],1.6,.55],[[-2.6,105.8,-2.4],[-3.8,105.3,-5.2],[-2.8,101.7,-4.1],1.5,.5]]},
+ [[2.9,105,2.6],[3.8,108.2,3.4],[2.4,107.9,-.6],1.25,.55],[[2.2,105,3.2],[2.4,109.4,5.2],[-1.6,109,1.2],1.6,.7],[[.7,105.1,3.7],[.2,109.6,6],[-3.4,108.2,2.2],1.6,.75],[[-.9,105,3.7],[-2.2,108.6,5.9],[-4.1,106.8,1.9],1.4,.65],[[-2.2,104.9,3.1],[-3.5,106.9,4.1],[-4.05,105.1,.8],1.1,.45],
+ [[3.3,105.5,1.3],[4.1,106.9,-.6],[3.5,104.5,-4],1.2,.4],[[2.6,106.3,1.2],[3.3,109.1,-.6],[2.2,105,-4.4],1.6,.65],[[.8,107,1.6],[.6,109.8,-.4],[.2,105.6,-4.8],1.7,.7],[[-1.2,107,1.4],[-2,109.4,-.6],[-1.9,105,-4.6],1.7,.7],[[-2.9,106,1],[-4.1,107.4,-.8],[-3.4,104.5,-3.8],1.25,.45],
+ [[2.6,105.8,-2.4],[3.7,105.4,-5.2],[2.6,101.6,-4.2],1.5,.5],[[.9,106.5,-2.8],[1.3,106.8,-6.4],[.9,101.2,-5],1.6,.55],[[-.9,106.5,-2.8],[-1.2,106.8,-6.4],[-1,101.4,-5],1.6,.55],[[-2.6,105.8,-2.4],[-3.8,105.3,-5.2],[-2.8,101.7,-4.1],1.5,.5],
+ /* one that has come loose and falls over his right temple */
+ [[1.7,106.3,3.4],[-.8,107.1,6.9],[-3.5,104.1,2.7],.78,.4,2]]},
 /* very short all over, squared off at the front */
 buzz:{cap:.24},
 /* swept back off the forehead, tucked behind the ears, down to the collar */
@@ -57,7 +59,7 @@ function curls(n){const out=[];
 return function(F0){
   const {A,hc,hy,L,r3,gear,look}=F0,style=look.style||'short',cut=look.hair==='none'?null:style in CUTS?CUTS[style]:CUTS.short;
   if(!cut)return{hairAt:()=>60};
-  const laid=[],hair=new Group(),flip=p=>[-p[0],p[1],p[2]];
+  const laid=[],hair=new Group(),loose=new Group(),flip=p=>[-p[0],p[1],p[2]];
   /* anime hair stands proud; the other two lie closer to the head */
   const C=[0,102.6,-.65],r0=[4.8,5.2,5.45],vol=A?1:.62,near=p=>{const v=sub(p,C),k=Math.hypot(v[0]/r0[0],v[1]/r0[1],v[2]/r0[2]);return k>1?add(C,v,(1+(k-1)*vol)/k):p};
   for(const[p,r]of cut.mass||[])hair.ell(L(near(p)),r.map(v=>v*hc*(A?1:.93)),1.2);
@@ -65,12 +67,12 @@ return function(F0){
   if(cut.knot){const k=cut.knot,o=hat?[0,-5.6,.4]:[0,0,0],c=add(k,o),at=(x,y,z)=>add(c,[x,y,z]);
     if(hat)for(let i=0;i<locks.length-1;i++)locks[i]=[...locks[i].slice(0,2),add(locks[i][2],o),...locks[i].slice(3)];
     hair.ell(L(c),r3([2.3,2.2,2]),.2);locks.push([at(-2,-.8,.2),at(-1.6,3.9,-.6),at(1.9,1.2,-1),1.3,.7],[at(2.1,.6,.2),at(2.4,-3.6,-1.4),at(-1.4,-1.6,-1.2),1.3,.7],[at(1.2,1.4,-.8),at(-.2,.6,-3.6),at(-1.7,-.6,-.6),1.2,.6])}
-  for(const[p,q,r,w,d,m]of locks)if(m!==2||!hat)for(const s of m===1?[0,1]:[0]){const P=[p,q,r].map(v=>L((cut.knot?v=>v:near)(s?flip(v):v))),k=lock(...P,w*hc,d*hc,A,A?0:.1);laid.push(k);hair.one(k,k.c,k.R,(cut.knot?.45:A?.12:.5)*hc)}
+  for(const[p,q,r,w,d,m]of locks)if(m!==2||!hat)for(const s of m===1?[0,1]:[0]){const P=[p,q,r].map(v=>L((cut.knot?v=>v:near)(s?flip(v):v))),k=lock(...P,w*hc,d*hc,A,A?0:.1);laid.push(k);(m===2&&cut===CUTS.short&&!A?loose:hair).one(k,k.c,k.R,(cut.knot?.45:A?.12:.5)*hc)}
   const ease=(v,a,b)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t)};
   /* lowest point of the hair going round the head: nape, behind the ear, over it, sideburn, temple, forehead */
-  const line=(x,z)=>z<-1.6?mix(95.8,101.25,ease(z,-4.6,-1.6)):z<1.1?mix(101.25,99.5,ease(z,-.5,.3)):mix(mix(99.5,102.6,ease(z,1.1,1.75)),104.9+.2*ease(x,.3,1.9)-1.5*ease(x,1.9,4.1),ease(z,1.6,2.9));
-  /* the strand at a point of the finished hair, -2.6 to 2.6; 2.7 away from any lock */
-  const strandAt=(x,y,z)=>{let best=1.2*hc,s=2.7;laid.forEach((k,i)=>{if(Math.hypot(x-k.c[0],y-k.c[1],z-k.c[2])>k.R+1.3)return;const d=k.d(x,y,z);if(d<best){best=d;s=cl(k.across()/hc+(i*.618%1-.5)*1.8,-2.6,2.6)}});return s};
+  const line=(x,z)=>z<-1.6?mix(95.8,101.25,ease(z,-4.6,-1.6)):z<1.1?mix(101.25,99.5,ease(z,-.5,.3)):mix(mix(99.5,102.6,ease(z,.95,1.85)),104.9+.2*ease(x,.3,1.9)-1.5*ease(x,1.9,4.1),ease(z,1.6,2.9));
+  /* the strand at a point of the finished hair, -2.6 to 2.6; 2.7 away from any lock. Then 0 in the seam between two locks, up to .6 well inside one; 1 on a loose one over the forehead */
+  const strandAt=(x,y,z)=>{let best=1.2*hc,next=best,s=2.7;laid.forEach((k,i)=>{if(Math.hypot(x-k.c[0],y-k.c[1],z-k.c[2])>k.R+1.3)return;const d=k.d(x,y,z);if(d<best){next=best;best=d;s=cl(k.across()/hc+(i*.618%1-.5)*1.8,-2.6,2.6)}else if(d<next)next=d});return[s,Math.max(.6*(laid.length?ease(next-best,0,.5*hc):1),loose.p.length?ease(loose.d(x,y,z,9),.3*hc,.1*hc):0)]};
   /* px is not mirrored; skull is the distance to the bare head there */
   const hairAt=(px,y,pz,skull)=>{
     if(skull>10*hc)return skull-7*hc; /* no hair reaches this far, so skip the work */
@@ -78,7 +80,8 @@ return function(F0){
     const ed=(ly-line(lx,z)),grow=cl(ed/(A?.8:3.5)),thick=A?cut.cap*hc*(.35+.65*Math.sqrt(grow)):(-.12+(cut.cap+.12)*Math.min(1,grow*mix(1,2.2,ease(z,1.4,2.6))))*hc; /* real: starts just under the skin, so there is no step */
     let d=A?smax(skull-thick,-ed*.6*hc,.1):Math.max(skull-thick,(-.5+.45*ease(z,1.6,2.6)-ed)*.6*hc);
     if(hair.p.length)d=hair.d(px,y,pz,Math.min(d,30));
-    if(!A&&z>.8&&cut===CUTS.short)d=smax(d,(line(lx,z)-.02-ly)*.5*hc*ease(z,.8,1.5)-(1-ease(z,.8,1.5))*2,.12); /* locks never hang below the drawn hairline */
+    if(!A&&z>.8&&cut===CUTS.short){const in_=ease(z,-.4,1.7);d=smax(d,(skull/hc-.06-1.5*Math.max(ly-line(lx,z),-.3))*.55*hc*in_-(1-in_)*2,.3)} /* locks rise from the skin at the drawn hairline, like a wedge, so there is no step */
+    if(loose.p.length)d=loose.d(px,y,pz,d);
     if(hat&&ly>101){ /* tight under the band, loose below it, spilling over the top of a crown */
       const room=5.1+Math.max(0,104.2-ly)*2+Math.max(0,ly-107.3)*.8;d=smax(d,(Math.hypot(px/hc,z*.86+.6)-room)*hc,.4);
       if(gear.hat)d=smax(d,skull-(.5+Math.max(0,104.2-ly)*1.3)*hc,.3)}

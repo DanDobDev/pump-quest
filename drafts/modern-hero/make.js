@@ -20,14 +20,14 @@ function hero(z,st,gear={},look={},k=2.2,{only,hide=.4,refine=1}={}){
     /* reuse what growth cannot have changed: hair and headgear never depend on it, shoes only on the legs */
     const grown=lo[1]>hy-3&&m!==0?[]:hi[1]<30?['q','h','g','f']:['s','c','b','a','q','h','g','f'],key=JSON.stringify([m,piece,lo,hi,h,k,hide,refine,st,gear,look,grown.map(q=>z[q]||0)]),old=keep.get(key);
     if(old){next.set(key,old);if(old.I.length)out.push(old);return}
-    const f=(x,y,z)=>{b.only(m);I.want=piece;return b.d(x,y,z)},M=S.mesh({f,far:piece===9?own:far,light,lo,hi,h:h*k,e:h*.05,mirror,hide:BARE.includes(piece)?0:hide,refine,within,crease:m===0});if(m===5&&b.strand)for(let i=0;i<M.P.length;i+=3)M.X[i+2]=b.strand(M.P[i],M.P[i+1],M.P[i+2]); /* hair: which strand this is, for the shine */
+    const f=(x,y,z)=>{b.only(m);I.want=piece;return b.d(x,y,z)},M=S.mesh({f,far:piece===9?own:far,light,lo,hi,h:h*k,e:h*.05,mirror,hide:BARE.includes(piece)?0:hide,refine,within,crease:m===0});if(m===5&&b.strand)for(let i=0;i<M.P.length;i+=3)[M.X[i+2],M.X[i+1]]=b.strand(M.P[i],M.P[i+1],M.P[i+2]); /* hair: which strand this is, for the shine, and how far from the seam between two locks */
     if(piece)for(let i=2;i<M.X.length;i+=3)M.X[i]=piece/4; /* loot has no creases: that place says which piece it is (PIECE in gear.js), for rig.js */
     I.want=0;const p={m,...M};tick(m);next.set(key,p);if(M.I.length)out.push(p)},next=new Map();
   /* material, box low and high corner (roomy, empty space is almost free), cell size, same left and right */
   /* hands are small and close to the eye, so they get a finer mesh; the two overlap a little at the wrist */
   const w=I.wr,hand=o=>(x,y,z)=>y<w[1]+1+o&&Math.abs(x)>w[0]-8&&b.arms(x,y,z)>-o,arm=hand(0),fist=hand(2);
   part(0,[-38,2,-17],[38,hy-.6,15],.42,true,(x,y,z)=>!arm(x,y,z));part(0,[-w[0]-8,w[1]-15,w[2]-9],[w[0]+8,w[1]+4,w[2]+10],.24,true,fist);
-  part(0,[-13,hy-2,-13],[13,hy+15*b.hc,13],.13);part(5,[-15,hy-1,-17],[15,hy+22*b.hc,15],.19);
+  part(0,[-13,hy-2,-13],[13,hy+15*b.hc,13],.13);part(5,[-15,hy-1,-17],[15,hy+22*b.hc,15],.15);
   if(st!=='anime')part(6,[-5,hy+3,-2],[5,hy+10,8],.14);
   part(1,[-20,b.hem-3,-17],[20,I.beltY+2,14],.34,true);
   if(I.gearParts)for(const[m,lo,hi,h,piece]of I.gearParts)part(m,lo,hi,h*Math.min(1,1.6/k),false,undefined,piece); /* gear.js says where each piece is; thin cloth and studs tear on a coarser mesh */

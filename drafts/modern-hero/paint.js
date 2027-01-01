@@ -36,4 +36,4 @@ return function(src,o={}){const W=src.width,Hh=src.height,c=document.createEleme
 /* him, drawn and then painted. Same options as render() in view.html, plus r (brush size) and paint:0 to leave the brush out */
 async function painted(n,W,H,o={}){const sp=o.span||122,cy=o.cy??57,lose=c=>c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
   const c=await render(n,W,H,{calm:1,span:122,cy:57,iris:[.26,.42,.46],face:2,...o});if(o.paint===0)return c;
-  const u=H/sp,p=Paint(c,{r:o.r||Math.max(4.5,Math.min(13,u*.62)),keep:[.5-(o.cx||0)/sp*H/W,(100-cy)/sp+.5,9/sp]});lose(c);return p}
+  const u=H/sp,yw=(o.yaw||0)*Math.PI/180,hx=-3.4*Math.cos(yw)-.6*Math.sin(yw), /* he stands on one leg, so his head is a little to his right */p=Paint(c,{r:o.r||Math.max(4.5,Math.min(13,u*.62)),keep:[.5+(hx-(o.cx||0))/sp*H/W,(100.5-cy)/sp+.5,9.5/sp]});lose(c);return p}

@@ -1,12 +1,12 @@
 <!doctype html><body style="margin:0"><script src="sculpt.js"></script><script src="frame.js"></script><script src="torso.js"></script><script src="arm.js"></script><script src="leg.js"></script><script src="head.js"></script><script src="rig.js"></script><script src="paint.js"></script><script>
 /* P is the position he was sculpted in, so everything painted by position (face, belt, shoes) stays put when he moves; W is where the point is now */
 const VS=`#version 300 es
-in vec3 a_p,a_n;in vec4 a_x;uniform mat4 M;uniform float out_;uniform vec2 px;out vec3 P,N,W;out vec4 X;
+in vec3 a_p,a_n;in vec4 a_x;uniform mat4 M;uniform float out_;uniform vec2 px;out vec3 P,N,W;out vec4 X;out float Q; /* Q: hair only, 0 in the seam between two locks */
 ${Rig.GLSL}
 uniform mat4 LM;uniform vec3 wkey;uniform float live;uniform highp sampler2DShadow smap;
 /* light shadow for the pose he is in now: is anything nearer to the light? 16 soft looks around the point */
 float shade(vec3 p,vec3 n){vec4 l=LM*vec4(p+n*.75,1.);vec3 s=l.xyz*.5+.5;float a=0.;for(int i=0;i<16;i++)a+=textureLod(smap,vec3(s.xy+(vec2(i%4,i/4)-1.5)*.0042,s.z-.0035),0.);return a/16.*smoothstep(-.12,.12,dot(n,wkey));}
-void main(){vec3 p=a_p,n=a_n;vec4 x=a_x;P=p;rig(p,n,x.y,x.w);W=p;N=n;if(live>.5)x.z=shade(p,n);X=x;vec4 c=M*vec4(p,1.);vec2 d=normalize((M*vec4(n,0.)).xy+1e-6);/* line weight: thick on the shadow side, thin where the light hits */float w=out_*(1.-fold)*mix(.6,1.35,smoothstep(-.8,.8,dot(d,vec2(.6,-.8))));if(x.x>5.5&&x.x<6.5)w=0.;c.xy+=d*w*px*c.w;if(out_>0.)c.z+=.0035*c.w;gl_Position=c;}`;
+void main(){vec3 p=a_p,n=a_n;vec4 x=a_x;P=p;Q=a_x.z;rig(p,n,x.y,x.w);W=p;N=n;if(live>.5)x.z=shade(p,n);X=x;vec4 c=M*vec4(p,1.);vec2 d=normalize((M*vec4(n,0.)).xy+1e-6);/* line weight: thick on the shadow side, thin where the light hits */float w=out_*(1.-fold)*mix(.6,1.35,smoothstep(-.8,.8,dot(d,vec2(.6,-.8))));if(x.x>5.5&&x.x<6.5)w=0.;c.xy+=d*w*px*c.w;if(out_>0.)c.z+=.0035*c.w;gl_Position=c;}`;
 const get=u=>fetch(BASE+u).then(r=>r.text());let FS;const BASE=window.BASE||'';
 const shader=async()=>FS||(FS=(await get('common.glsl'))+(await get('face.glsl'))+(await get('light.glsl'))+' if(st==0){\n'+(await get('light-real.glsl'))+' }else if(st==1){\n'+(await get('light-anime.glsl'))+' }else{\n'+(await get('light-comic.glsl'))+' }\n'+(await get('end.glsl')));
 const mul=(a,b)=>{const o=[];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o.push(a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3]);return o};
@@ -26,7 +26,7 @@ async function render(name,W,H,o={}){await shader();
  g.uniformMatrix4fv(U('M'),false,mul(Pj,V));g.uniform3fv(U('eye'),eye);const li=a=>a.map(v=>v**2.2);
  g.uniform3fv(U('skin'),li(SKIN[o.skin||'tan']));g.uniform3fv(U('hairc'),li(HAIR[o.hair||'brown']));g.uniform3fv(U('rimc'),li(o.rim||[.5,.7,1]));g.uniform3fv(U('kitc'),li(o.kit||[.15,.19,.24]));g.uniform3fv(U('irisc'),li(o.iris||[.3,.5,.75]));
  const kl=[-.55,.75,.62],kn=Math.hypot(...kl);g.uniform3fv(U('key'),kl.map(v=>v/kn));
- g.uniform1i(U('st'),{real:0,anime:1,hero:2,comic:3}[D.j.st]);const LT=['s','c','b','a','q','h','g','f'];g.uniform1i(U('lit'),LT.indexOf(o.lit)+1);g.uniform3fv(U('litc'),li(o.litc||[.25,.6,1]));g.uniform1f(U('lita'),o.lita??1);for(const k of['sho','elb','kne'])g.uniform3fv(U(k),D.j[k]);g.uniform1fv(U('gz'),D.j.gz);g.uniform1i(U('face'),o.face??(o.beard?1:0));g.uniform1f(U('turn'),D.j.turn);g.uniform1i(U('cut'),Math.max(0,['short','buzz','long','curly','bun'].indexOf(D.j.look?.style)));for(const k of['hc','hy','belt','hem'])g.uniform1f(U(k),D.j[k]);g.uniform1f(U('dots'),(o.dots||6)*H/900);g.uniform2f(U('px'),2/W,2/H);
+ g.uniform1i(U('st'),{real:0,anime:1,hero:2,comic:3}[D.j.st]);const LT=['s','c','b','a','q','h','g','f'];g.uniform1i(U('lit'),LT.indexOf(o.lit)+1);g.uniform3fv(U('litc'),li(o.litc||[.25,.6,1]));g.uniform1f(U('lita'),o.lita??1);for(const k of['sho','elb','kne'])g.uniform3fv(U(k),D.j[k]);g.uniform1fv(U('gz'),D.j.gz);g.uniform1i(U('face'),o.face??(o.beard?1:0));g.uniform1f(U('turn'),D.j.turn);g.uniform1i(U('cut'),D.j.look?.hair==='none'?5:Math.max(0,['short','buzz','long','curly','bun','bald'].indexOf(D.j.look?.style)));for(const k of['hc','hy','belt','hem'])g.uniform1f(U(k),D.j[k]);g.uniform1f(U('dots'),(o.dots||6)*H/900);g.uniform2f(U('px'),2/W,2/H);
  let off=0;const draws=[];
  /* skeleton and weights: worked out once per mesh, from the growth it was built with */
  if(!D.rig){const F=Frame(D.j.z||{},D.j.st,D.j.gear||{},D.j.look||{turn:D.j.turn});D.sk=Rig.skeleton(F);let o=0;D.rig=D.j.parts.map(q=>{const w=Rig.weights(F,D.sk,new Float32Array(D.b,o,q.v*3),new Float32Array(D.b,o+q.v*24,q.v*4));o+=q.v*40+q.i*4;return w})}

@@ -16,8 +16,8 @@ return function(F0){
   body.ell([2.6*w,hipY+4.8,-2.4-g*.4],[3.6,6,2.1+g*.3],4.5); /* small of the back, eases onto the glutes */
   /* neck, its two cords, and the pit between the collarbones */
   const nk=A?.9:1;
-  body.cone([0,84,-1.5],[0,96,0],(3.2+all*.6)*nk,(2.95+all*.45)*nk,3);
-  body.cone([3.1*nk,95,-.8],[1.1,87,2.3+c*.1],.45+all*.45,.35+all*.15,3.2-all*1.2);
+  if(A)body.cone([0,84,-1.5],[0,96,0],(3.2+all*.6)*nk,(2.95+all*.45)*nk,3).cone([3.1*nk,95,-.8],[1.1,87,2.3+c*.1],.45+all*.45,.35+all*.15,3.2-all*1.2);
+  else body.cone([0,84,-1.5],[0,90,-.9],3.15+all*.6,2.75+all*.5,3).cone([0,90,-.9],[0,97,-.5],2.75+all*.5,2.55+all*.4,1.2).cone([2.5,96,-1.6],[1.1,87,2.3+c*.1],.5+all*.3,.35+all*.15,2.2-all*.6); /* slim under the jaw, wider towards the shoulders */
   /* collarbones: a long S, forward at the throat and back at the shoulder. Muscle buries them as he grows */
   const cv=.62-all*.14,cr=1.8+all*.9;
   body.cone([1.5,85.5,2.6+c*.1],[5.6,86,2.2+c*.12],cv+.05,cv,cr).cone([5.6,86,2.2+c*.12],[9.4+s*.3+b*.2,86.5+all*.4,.5],cv,cv,cr).cone([9.4+s*.3+b*.2,86.5+all*.4,.5],[12+s*.4+b*.35,85.6-s*.1-slim*.05,-1],cv,cv,cr+.6);
