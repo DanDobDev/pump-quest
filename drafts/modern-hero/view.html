@@ -1,4 +1,4 @@
-<!doctype html><body style="margin:0"><script src="sculpt.js"></script><script src="frame.js"></script><script src="torso.js"></script><script src="arm.js"></script><script src="leg.js"></script><script src="head.js"></script><script src="rig.js"></script><script>
+<!doctype html><body style="margin:0"><script src="sculpt.js"></script><script src="frame.js"></script><script src="torso.js"></script><script src="arm.js"></script><script src="leg.js"></script><script src="head.js"></script><script src="rig.js"></script><script src="paint.js"></script><script>
 /* P is the position he was sculpted in, so everything painted by position (face, belt, shoes) stays put when he moves; W is where the point is now */
 const VS=`#version 300 es
 in vec3 a_p,a_n;in vec4 a_x;uniform mat4 M;uniform float out_;uniform vec2 px;out vec3 P,N,W;out vec4 X;

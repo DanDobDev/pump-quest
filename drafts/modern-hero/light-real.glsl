@@ -12,7 +12,10 @@
   nl=dot(nn,l);nh=max(dot(nn,hv),0.);float nv2=max(dot(nn,v),0.),lit1=1.-shd,occ=mix(1.,ao,.6);
   float fill=max(dot(nn,normalize(rt*.8+fw*.55+vec3(0.,.05,0.))),0.);
   /* key: warm white. fill: dim and cool from the other side. sky and ground: what is left in the shadows */
-  vec3 kc=vec3(1.,.95,.88)*1.7,fc=mix(rimc,vec3(1.),.45)*.34,sky=mix(rimc,vec3(1.),.55)*.5,gnd=vec3(.30,.22,.19);
+  /* painted: dabs of two sizes tilt the surface and shift its colour, so light falls in strokes and planes instead of smooth gradients */
+  float face_w=head?1.:0.;vec3 d1=dab(P*mix(.55,1.05,face_w)),d2=dab(P*mix(1.5,2.6,face_w)+31.);vec3 dj=(d1-.5)*.62+(d2-.5)*.38;
+  if(eyeR<.5){nn=normalize(nn+dj*mix(.42,.26,face_w)*(1.-.6*lipM));nl=dot(nn,l);nh=max(dot(nn,hv),0.);nv2=max(dot(nn,v),0.);}
+  vec3 kc=vec3(1.,.86,.66)*1.75,fc=mix(rimc,vec3(.5,.45,.8),.5)*.3,sky=mix(rimc,vec3(.55,.5,.85),.5)*.42,gnd=vec3(.30,.16,.17);
   vec3 amb=mix(gnd,sky,nn.y*.5+.5);
   vec3 r=reflect(-v,nn);float fz=pow(1.-nv2,5.);
   if(sk){
@@ -22,6 +25,10 @@
     c*=mix(vec3(1.),vec3(.84,.7,.66),crease*.62);}
    /* light spreads inside skin: red reaches furthest round the edge of a shadow */
    vec3 wr=vec3(.22,.08,.05)*(1.-eyeR),df=clamp((nl+wr)/(1.+wr),0.,1.);df=mix(df,df*df*(1.5-.5*df),sk?mix(.35,1.,body):.35); /* the body gets steeper light and shade than the face, so muscles read */
+   {float q=dot(df,vec3(.3333))*lit1,e=.055;vec3 T=vec3(.14,.42,.72);float st4=.03+.27*smoothstep(T.x-e,T.x+e,q)+.34*smoothstep(T.y-e,T.y+e,q)+.3*smoothstep(T.z-e,T.z+e,q);df=mix(df,vec3(st4)/max(lit1,.25),.62*(1.-eyeR));
+    /* a hot red seam where light turns to shadow, cold violet beyond it */
+    c*=mix(vec3(1.),vec3(1.22,.74,.62),bell(q-.17,.13)*.8*(1.-eyeR));c*=mix(vec3(1.),vec3(.8,.78,1.12),smoothstep(.16,.02,q)*.75);
+    c*=1.+(dj.x*vec3(.16,.05,-.04)+dj.y*vec3(-.05,.04,.16)+dj.z*.16)*(1.-eyeR);}
    vec3 sh3=pow(vec3(lit1),vec3(.8,1.,1.08)),aoc=pow(vec3(ao),mix(vec3(1.05,1.4,1.5),vec3(1.35,1.75,1.85),body));
    col=c*(df*sh3*kc*(1.+.12*body)*mix(vec3(1.),aoc,.8)+(fill*fc*mix(.9,.75,body)+amb*mix(.5,.4,body))*aoc);
    if(eyeR>.5){
@@ -58,10 +65,10 @@
    float mt=1.-.8*scalp;col+=kc*face_*lit1*ao*mt*(k1*.022*vec3(1.,.95,.9)*(.4+1.2*s)+k2*.24*(hairc+.015)*(.3+1.4*s));
    col=mix(col,under,scalp);
   }else if(!sk){
-   float df=max(nl,0.),a1=rough*rough,k1=nh*nh*(a1*a1-1.)+1.,D1=a1*a1/(3.14*k1*k1);
+   float df=max(nl,0.);{float q=df;df=mix(q,.05+.3*smoothstep(.1,.2,q)+.35*smoothstep(.4,.52,q)+.3*smoothstep(.72,.84,q),.6);}c*=1.+dj.x*vec3(.2,.08,0.)+dj.z*.28+dj.y*vec3(-.05,.02,.18);float a1=rough*rough,k1=nh*nh*(a1*a1-1.)+1.,D1=a1*a1/(3.14*k1*k1);
    col=c*(kc*.95*df*lit1*occ+(fill*fc+amb*.75)*ao*ao)+kc*min(D1,6.)*spec*.09*df*lit1*occ+sky*fz*.12*spec*occ;
   }
-  float rk=(pow(rim,1.8)*1.25+pow(rim2,2.)*.35)*(eyeR>.5?0.:1.);col+=rk*mix(rimc,vec3(1.),.25)*(c*.75+.07)*(m==5?.55:1.);
+  float rk=(smoothstep(.25,.5,rim+dj.x*.25)*1.5+smoothstep(.35,.6,rim2+dj.y*.25)*.3)*(eyeR>.5?0.:1.);col+=rk*mix(rimc,vec3(1.),.25)*(c*.75+.07)*(m==5?.55:1.);
   if(metal){vec2 q=vec2(dot(r,rt),r.y); /* a made-up studio: dark floor, bright horizon, two soft boxes */
    float env=.17+.5*smoothstep(-.15,.05,q.y)*smoothstep(.5,.1,q.y)+.25*smoothstep(.4,1.,q.y)+2.2*smoothstep(.14,.06,abs(q.x+.45))*smoothstep(-.2,.1,q.y)+1.2*smoothstep(.09,.03,abs(q.x-.62));
    col=c*(env*1.5*mix(vec3(1.),rimc*1.6,.08)+max(nl,0.)*.25*lit1)*mix(1.,ao,.8)+rimc*rk*.5;}

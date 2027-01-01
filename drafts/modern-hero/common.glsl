@@ -9,14 +9,16 @@ float aa(float d){float w=fwidth(d)*.75+1e-5;return smoothstep(w,-w,d);}
 float seg(vec2 p,vec2 a,vec2 b,float r0,float r1){vec2 q=p-a,d=b-a;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(r0,r1,t);}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 /* ---- the real face: curves in head units, x measured from the middle of the eye (or the nose for the mouth) ---- */
-float lidUp(float x){float t=1.-x*x/1.6;return t<0.?0.:.54*pow(t,.6)*(1.-.06*x);}
-float lidDn(float x){float t=1.-x*x/1.6;return t<0.?0.:-.36*pow(t,.8)*(1.+.12*x);}
-float mouthY(float x){float a=abs(x);return 96.47+.03*x+.05*x*x+.012*x*x*x*x-.06*exp(-a*a*7.);}
+float lidUp(float x){float t=1.-x*x/1.6;return t<0.?0.:.43*pow(t,.6)*(1.-.06*x);}
+float lidDn(float x){float t=1.-x*x/1.6;return t<0.?0.:-.27*pow(t,.8)*(1.+.12*x);}
+float mouthY(float x){float a=abs(x);return 96.35+.03*x+.05*x*x+.012*x*x*x*x-.06*exp(-a*a*7.);}
 /* lowest point of the hair going round the head: the same shape as line() in hair.js */
-float hairLine(float ax,float z){return z<-1.6?mix(95.8,101.6,smoothstep(-4.6,-1.6,z)):z<1.6?mix(101.6,99.3,smoothstep(-.3,1.6,z)):mix(99.3,104.15+.5*smoothstep(.5,2.4,ax)-1.2*clamp((ax-3.3)/1.2,0.,1.),smoothstep(1.6,3.,z));}
+float hairLine(float ax,float z){return z<-1.6?mix(95.8,101.6,smoothstep(-4.6,-1.6,z)):z<1.6?mix(101.6,99.3,smoothstep(-.3,1.6,z)):mix(99.3,104.75+.5*smoothstep(.5,2.4,ax)-1.2*clamp((ax-3.3)/1.2,0.,1.),smoothstep(1.6,3.,z));}
+/* brush dabs fixed to his body: every point belongs to the nearest of some scattered dabs, and a whole dab shares one random colour and tilt */
+vec3 dab(vec3 p){vec3 i=floor(p),f=p-i,b=vec3(0.);float d=9.;for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 g=vec3(x,y,z),q=i+g,r=vec3(h1(q),h1(q+7.3),h1(q+3.9));vec3 o=g+r-f;float e=dot(o,o);if(e<d){d=e;b=r;}}return b;}
 float bell(float d,float w){d/=w;return exp(-d*d);}
 /* shallow relief too fine for the mesh: eyelid fold, parting of the lips, groove under the nose, smile lines */
-float relief(vec2 p){float a=abs(p.x),x=a-1.98,y=p.y-100.6-x*.06,o=smoothstep(1.5,1.,abs(x)),d=0.;
+float relief(vec2 p){float a=abs(p.x),x=a-1.85,y=p.y-100.55-x*.09,o=smoothstep(1.5,1.,abs(x)),d=0.;
  d-=.07*bell(y-lidUp(x)-.24-.05*x,.1)*o;d+=.05*bell(y-lidUp(x)-.05,.09)*o;d+=.045*bell(y-lidDn(x)+.07,.08)*o;
  d-=.018*bell(y+.86+.1*x,.2)*smoothstep(1.2,.3,abs(x));
  float m=p.y-mouthY(p.x);d-=.12*bell(m,.09)*smoothstep(2.1,1.75,a);d+=.05*bell(m-.3,.17)*smoothstep(1.2,.5,a);d-=.05*bell(a,.15)*smoothstep(97.,97.2,p.y)*smoothstep(98.,97.7,p.y);

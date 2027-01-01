@@ -67,7 +67,7 @@ return function(F0){
   for(const[p,q,r,w,d,m]of locks)if(m!==2||!hat)for(const s of m===1?[0,1]:[0]){const P=[p,q,r].map(v=>L((cut.knot?v=>v:near)(s?flip(v):v))),k=lock(...P,w*hc,d*hc,A,A?0:.1);laid.push(k);hair.one(k,k.c,k.R,(cut.knot?.45:A?.12:.5)*hc)}
   const ease=(v,a,b)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t)};
   /* lowest point of the hair going round the head: nape, behind the ear, over it, sideburn, temple, forehead */
-  const line=(x,z)=>z<-1.6?mix(95.8,101.6,ease(z,-4.6,-1.6)):z<1.6?mix(101.6,99.3,ease(z,-.3,1.6)):mix(99.3,104.15+.5*ease(x,.5,2.4)-1.2*cl((x-3.3)/1.2),ease(z,1.6,3));
+  const line=(x,z)=>z<-1.6?mix(95.8,101.6,ease(z,-4.6,-1.6)):z<1.6?mix(101.6,99.3,ease(z,-.3,1.6)):mix(99.3,104.75+.5*ease(x,.5,2.4)-1.2*cl((x-3.3)/1.2),ease(z,1.6,3));
   /* the strand at a point of the finished hair, -2.6 to 2.6; 2.7 away from any lock */
   const strandAt=(x,y,z)=>{let best=1.2*hc,s=2.7;laid.forEach((k,i)=>{if(Math.hypot(x-k.c[0],y-k.c[1],z-k.c[2])>k.R+1.3)return;const d=k.d(x,y,z);if(d<best){best=d;s=cl(k.across()/hc+(i*.618%1-.5)*1.8,-2.6,2.6)}});return s};
   /* px is not mirrored; skull is the distance to the bare head there */
