@@ -14,7 +14,7 @@
   /* key: warm white. fill: dim and cool from the other side. sky and ground: what is left in the shadows */
   /* painted: dabs of two sizes tilt the surface and shift its colour, so light falls in strokes and planes instead of smooth gradients */
   float face_w=head?1.:0.;float near_=smoothstep(.2,.07,pxw);vec3 d1=dab(P*vec3(1.,.6,1.)*mix(mix(.34,.55,near_),.95,face_w)),d2=dab(P*mix(1.3,2.6,face_w)+31.);vec3 dj=(d1-.5)*.62+(d2-.5)*.38;
-  if(eyeR<.5){nn=normalize(nn+dj*mix(mix(.2,.34,near_),.2,face_w)*(1.-.6*lipM));nl=dot(nn,l);nh=max(dot(nn,hv),0.);nv2=max(dot(nn,v),0.);}
+  if(eyeR<.5){nn=normalize(nn+dj*mix(mix(.16,.25,near_),.18,face_w)*(1.-.6*lipM));nl=dot(nn,l);nh=max(dot(nn,hv),0.);nv2=max(dot(nn,v),0.);}
   vec3 kc=vec3(1.,.88,.72)*1.7,fc=mix(rimc,vec3(.5,.45,.8),.5)*.3,sky=mix(rimc,vec3(.55,.5,.85),.5)*.42,gnd=vec3(.30,.16,.17);
   vec3 amb=mix(gnd,sky,nn.y*.5+.5);
   vec3 r=reflect(-v,nn);float fz=pow(1.-nv2,5.);

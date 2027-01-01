@@ -31,12 +31,16 @@ void main(){
  vec3 h=vec3(P.x*cs-P.z*sn,(P.y-hy)/hc+94.,0.);h.z=(P.x*sn+P.z*cs-.4)/hc;h.x/=hc;
  int m=int(X.x+.5);float ao=X.y,cv=X.w;bool head=h.y>93.9&&length(P.xz)<11.;
  vec3 c=skin;float rough=.42,spec=.35;
- if(m==1){c=kitc;rough=.75;spec=.1;if(P.y>belt-1.9||(abs(P.z+.9)<.9&&abs(n.x)>.55&&abs(P.x)>4.))c=mix(kitc,rimc,.45);}if(m==2){c=mix(kitc,rimc,.75);rough=.5;spec=.3;}if(m==3){c=mix(kitc,rimc,.12);rough=.7;spec=.15;}if(m==4){c=lin(vec3(.88));if(P.y<.55)c=mix(kitc,rimc,.12);rough=.6;}
+ if(m==1){c=kitc;rough=.75;spec=.1;if(P.y>belt-1.9||(abs(P.z+.9)<.9&&abs(n.x)>.55&&abs(P.x)>4.))c=st==0?lin(vec3(.5,.33,.16)):mix(kitc,rimc,.45);}if(m==2){c=mix(kitc,rimc,.75);rough=.5;spec=.3;}if(m==3){c=mix(kitc,rimc,.12);rough=.7;spec=.15;}if(m==4){c=lin(vec3(.88));if(P.y<.55)c=mix(kitc,rimc,.12);rough=.6;}
  if(m==13){c=lin(vec3(.95));rough=.9;spec=.05;}if(m==5){c=hairc;rough=.45;spec=.4;if(st>1)c=mix(c,mix(skin*.5,hairc,.55),smoothstep(102.8,99.8,h.y));}if(m==7){c=lin(vec3(.62,.66,.74));rough=.28;spec=1.6;}if(m==11){c=lin(vec3(.98,.74,.25));rough=.25;spec=1.6;}if(m==12){c=lin(vec3(.12,.12,.15));rough=.5;}if(m==8){c=lin(vec3(.72,.1,.16));rough=.85;spec=.08;}
  /* loot: 14 on. metal = steel-like shading, glow = lights itself */
- bool metal=m==7||m==11||m==20||m==23;float glow=0.;
- if(m>=14){vec3 t=m==14?vec3(.93,.9,.82):m==15?vec3(.3,.42,.6):m==16?vec3(.95,.5,.16):m==17?vec3(.16,.42,.28):m==18?vec3(.5,.29,.16):m==19?vec3(.5,.2,.66):m==20?vec3(.27,.29,.37):m==21?vec3(.35,.95,.95):m==22?vec3(.93,.16,.4):m==23?vec3(.36,.6,.52):m==24?vec3(.45,.76,.95):m==25?vec3(.82,.63,.38):m==26?vec3(.16,.32,.74):vec3(.16,.22,.37);
-  c=lin(t);rough=m==20||m==23?.32:m==22||m==24?.18:m==19?.35:m==18?.5:.85;spec=m==20||m==23?1.4:m==22||m==24?1.2:m==19?.6:m==18?.3:.08;if(m==21)glow=1.;}
+ bool metal=m==7||m==11||m==20||m==23||m==29;float glow=0.;
+ if(m>=14){vec3 t=m==14?vec3(.93,.9,.82):m==15?vec3(.3,.42,.6):m==16?vec3(.95,.5,.16):m==17?vec3(.16,.42,.28):m==18?vec3(.5,.29,.16):m==19?vec3(.5,.2,.66):m==20?vec3(.27,.29,.37):m==21?vec3(.35,.95,.95):m==22?vec3(.93,.16,.4):m==23?vec3(.36,.6,.52):m==24?vec3(.45,.76,.95):m==25?vec3(.82,.63,.38):m==26?vec3(.16,.32,.74):m==27?vec3(.16,.22,.37):m==28?vec3(.72,.64,.52):m==29?vec3(.78,.55,.27):vec3(.31,.15,.11);
+  c=lin(t);rough=m==20||m==23||m==29?.32:m==22||m==24?.18:m==19?.35:m==18?.5:.85;spec=m==20||m==23||m==29?1.4:m==30?.5:m==22||m==24?1.2:m==19?.6:m==18?.3:.08;if(m==21)glow=1.;}
+
+ /* ink on his right upper arm: two bands and a row of peaks between them */
+ if(m==0&&st==0&&P.x<0.&&P.y>60.&&P.y<86.){vec3 p=vec3(-P.x,P.yz),u=elb-sho;float t=dot(p-sho,u)/dot(u,u);vec3 q=p-sho-u*t;if(length(q)<7.){float a=atan(q.z,q.x)/6.2832,s=(t-.6)*17.,k=abs(fract(a*7.)-.5)*3.4;float w=.03+fwidth(s)*.7;
+  float ik=max(smoothstep(w,-w,abs(s+1.9)-.2),max(smoothstep(w,-w,abs(s-1.5)-.34),smoothstep(w,-w,abs(s-.1-k+.7)-.24)));c=mix(c,c*vec3(.16,.27,.31),ik*.85);}}
  vec3 alb=c;float ax=abs(h.x);
  /* close-cropped hair and every hairline: the cap of hair leaves the skin at a very flat angle and is coloured as skin with more and more hair on it, so there is no edge. scalp: 1 there */
  float scalp=0.;if(m==5&&st==0){if(cut==1)scalp=1.;else{float ed=h.y-hairLine(ax,h.z),top=1.-smoothstep(1.,2.4,ed),on=smoothstep(1.2,1.11,length((h-vec3(0.,102.6,-.65))/vec3(4.7,4.9,5.35)));

@@ -2,7 +2,7 @@
    Everything is measured outward from the skin (core, am, skull), or hung clear of it (drape), so it grows with him and cannot cut in. */
 const Gear=(()=>{
 const S=typeof module!=='undefined'?require('./sculpt.js'):Sculpt,{Group,mix,cl,add,sub,nor,cross,lerp,dot,len,smin,smax}=S;
-const M={steel:7,red:8,gold:11,black:12,sock:13,cream:14,slate:15,orange:16,green:17,leather:18,silk:19,dark:20,glow:21,ruby:22,bronze:23,plastic:24,rope:25,blue:26,navy:27};
+const M={steel:7,red:8,gold:11,black:12,sock:13,cream:14,slate:15,orange:16,green:17,leather:18,silk:19,dark:20,glow:21,ruby:22,bronze:23,plastic:24,rope:25,blue:26,navy:27,wrap:28,brass:29,ox:30};
 /* 2D shapes for badges and prints */
 const rect=(u,v,a,b,r=.3)=>{const x=Math.abs(u)-a+r,y=Math.abs(v)-b+r;return Math.hypot(Math.max(x,0),Math.max(y,0))+Math.min(Math.max(x,y),0)-r};
 const line=(u,v,a,b,c,d,r)=>{const x=c-a,y=d-b,t=cl(((u-a)*x+(v-b)*y)/(x*x+y*y));return Math.hypot(u-a-x*t,v-b-y*t)-r};
@@ -24,6 +24,8 @@ return function(F0){
   const {s,c,b,a,q,h,g,f,all,legs,A,H,R,cut,legCut,hipY,w,gear:raw,look,sh,el,wr,up,lo,wide,hj,kn,an,hc,hy,L,r3,beltY,hem}=F0;
   /* the old test keys still work */
   const W={...raw};if(raw.crown)W.head??='crown';if(raw.belt)W.waist??='belt';if(raw.cape)W.back??='mantle';
+  /* his own kit, worn wherever he has no loot on: forearm wraps, a plain leather belt, one strap across the chest, lifting boots. It leaves every muscle bare */
+  const sig=R&&!look.plain;if(sig){if(!raw.cuffs)W.hands??='wraps';W.waist??='plain';if(!W.body)W.back??='harness';W.feet??='lifters'}
   const top=TORSO[W.body]||0,skinny=W.body==='cuirass'?.75:top,wy=beltY-.7,hs=H?1.5:A?.94:1;
   const /* above 88 body.js has already joined the arms on */
     bodyD=(y,core,am)=>y>88?core:y>66?smin(core,am,1+cl((y-76)/5)*1.3):Math.min(core,am);
@@ -123,13 +125,15 @@ return function(F0){
 
   /* ================= hands ================= */
   const hand=W.hands,HD=(m,t0,t1,r,st,only)=>{const p=add(wr,lo,t0),p2=add(wr,lo,t1);pair(m,p.map((v,i)=>Math.min(v,p2[i])-r),p.map((v,i)=>Math.max(v,p2[i])+r),st,only)},fr=3.2+a*1.1+(W.body==='hoodie'?1.5:0);
-  cur=PIECE.HANDS;({gloves(){HD(M.slate,-2.5,8,3.4,.2,1);HD(M.orange,-5,8,3.4,.2,-1);HD(M.cream,-2.5,5,3.4,.2,1);HD(M.slate,-6,-1,fr+.6,.2,-1)},mitts(){HD(M.cream,-1,8.5,4.6,.24);HD(M.red,-5.5,0,fr,.22)},
+  cur=PIECE.HANDS;({wraps(){HD(M.wrap,-9.5,6.2*hs,fr+.6,.2)},gloves(){HD(M.slate,-2.5,8,3.4,.2,1);HD(M.orange,-5,8,3.4,.2,-1);HD(M.cream,-2.5,5,3.4,.2,1);HD(M.slate,-6,-1,fr+.6,.2,-1)},mitts(){HD(M.cream,-1,8.5,4.6,.24);HD(M.red,-5.5,0,fr,.22)},
     gauntlets(){HD(M.steel,-9,8.5,fr+2,.22);HD(M.gold,-10,5,fr+2.4,.2)},heron(){HD(M.dark,-8,8.5,fr+.8,.22);HD(M.gold,-9,5,fr+1.5,.2);HD(M.steel,-13,1,fr+4.4,.22);HD(M.glow,-2,5,3.6,.18)}})[hand]?.();
   if(raw.cuffs&&!hand){HD(M.steel,-5.5,0,fr,.22);HD(M.gold,-6,.6,fr+.5,.2)}
   function onHands(X,p,am,put){
     const o=sub(p,wr),t=dot(o,lo),u=dot(o,gx),v=dot(o,gz);if(t<-14||t>12*hs||Math.abs(u)>12||Math.abs(v)>12)return;
     if(it==='hoodie')am-=1.45*cl((.9-t)/.8); /* cuffs go over the sleeve */
     const span=(t0,t1)=>Math.max(t0-t,t-t1),wrap=(off,t0,t1,k=.25)=>smax(am-off,span(t0,t1),k);
+    if(hand==='wraps'){ /* boxer's wraps, wound in a spiral from the knuckles to halfway up the forearm */
+      const an=Math.atan2(v,u)/6.2832,q=t+an*1.9*Math.sign(X)+.25*Math.sin(u*1.1+v),off=.26+.24*lam(-q/1.9);put(wrap(off,-8.3+.5*Math.sin(an*6.28+1),4.9*hs,.15),M.wrap)}
     if(hand==='gloves'){
       if(X>0){put(wrap(.42,-1.8,5.6*hs),M.slate);put(Math.min(wrap(.72,-1.6,.3),smax(am-.68,Math.hypot(t-3*hs,v)-.8,.15)),M.cream)} /* fingerless gym glove */
       else{put(wrap(.5+.07*Math.sin(t*5),-3,12*hs),M.orange);put(wrap(.8+.12*Math.cos(Math.atan2(u,v)*12),-4.4,-1.6),M.slate)}} /* somebody's winter glove */
@@ -154,10 +158,13 @@ return function(F0){
   /* ================= waist ================= */
   let bow=null;
   const WB=(m,y0,y1,st,z=12)=>box(m,[-HW,beltY+y0,-z-g*2],[HW,beltY+y1,z],st);
-  cur=PIECE.WAIST;({string(){WB(M.rope,-9.5,2,.2)},belt(){WB(M.black,-4,3,.24);WB(M.gold,-4,3,.2);WB(M.orange,-4,3,.2);WB(M.steel,-4,3,.2)},girdle(){WB(M.leather,-5,5,.24);WB(M.gold,-5,5,.2);WB(M.steel,-4,4,.18);WB(M.ruby,-3,3,.18)},
+  cur=PIECE.WAIST;({plain(){WB(M.ox,-4,4,.24);WB(M.brass,-4,4,.18)},string(){WB(M.rope,-9.5,2,.2)},belt(){WB(M.black,-4,3,.24);WB(M.gold,-4,3,.2);WB(M.orange,-4,3,.2);WB(M.steel,-4,3,.2)},girdle(){WB(M.leather,-5,5,.24);WB(M.gold,-5,5,.2);WB(M.steel,-4,4,.18);WB(M.ruby,-3,3,.18)},
     sash(){box(M.silk,[-HW,beltY-34,-12-g*2],[HW+1,beltY+3,15+q*2],.26);box(M.gold,[-HW,beltY-36,-12],[HW+1,beltY+2,15+q*2],.22)}})[W.waist]?.();
   function onWaist(X,y,Z,x,core,put){const it=W.waist,e=y-wy;if(!it||e>5||e<-36)return;
     const o=skinny,ang=Math.atan2(X,Z),rad=Math.hypot(X,Z),band=(y0,h2,off,k=.25)=>smax(core-o-off,Math.abs(e-y0)-h2,k),on=(d2,off,front=1)=>smax(core-o-off,Math.max(d2,front*-Z+1),.18);
+    if(it==='plain'&&e>-4){ /* one thick strap of old leather and a six-sided brass buckle */
+      const hb=mix(1.55,2.35,cl((-Z+1)/6)),u=X-.3,hex=(r)=>Math.max(Math.abs(u)*.866+Math.abs(e)*.5,Math.abs(e))-r;put(Math.min(smax(core-o-.85,Math.abs(e)-hb,.35),on(Math.max(Math.abs(X-6.2)-.75,Math.abs(e)-1.8),1.25)),M.ox);
+      put(Math.min(on(Math.max(hex(2.5),-hex(1.65)),1.6),on(rect(u,e,1.9,.3,.15),1.7),Z>0?on(Math.max(Math.abs(Math.abs(X-6.2)-.75)-.12,Math.abs(e)-1.85),1.4):60),M.brass)}
     if(it==='string'&&e>-9){ /* three turns of string and a proud bow */
       if(!bow){const z=B.feel([0,wy,24],[0,0,-1],1.15+o,0)[2],Q=(a0,b0,c0)=>[a0,wy+b0,z+c0];bow=new Group();
         for(const m of[-1,1])tube([Q(0,0,.1),Q(m*1.8,1.5,.7),Q(m*3.6,1.7,.5),Q(m*4.1,.2,.4),Q(m*3,-.9,.6),Q(0,0,.5)],.42,.15,bow);
@@ -256,6 +263,7 @@ return function(F0){
   let furY=null,bag=null;const neckR0=5.1+all*1.7;
   if(cape){const m=W.back==='mantle'?M.red:M.green;cur=PIECE.SHEET;box(m,[-CW-6,cb-2,-34-g*2],[CW+6,89,6],.33);box(M.gold,[-CW-6,cb-2,-34-g*2],[CW+6,cb+22,0],.26);cur=PIECE.CLASP;box(M.gold,[-10,72,0],[10,92,14+c*2],.2);cur=PIECE.YOKE;if(W.back==='cloak')box(m,[-TX-5,64,-20-b*2],[TX+5,97,13+c*1.5],.3);else box(M.cream,[-sh[0]-1,74,-15-b*2],[sh[0]+1,97,13+c*1.5],.24)}
   if(W.back==='bag'){const z=-21-b*3;cur=PIECE.STRAP;box(M.green,[-20,56,-12-b*2],[20,96,12+c*1.5],.25);cur=PIECE.BAG;box(M.green,[-9,56,z],[9,96,-5],.27);box(M.cream,[-7,60,z-2],[7,78,-7],.2);box(M.rope,[-7,74,z],[8,96,-6],.24);}
+  if(W.back==='harness'){cur=PIECE.STRAP;box(M.ox,[-14,beltY-1,-13-b*2],[17+s,97,11+c*2],.22);box(M.brass,[-8,60,2],[12,86,12+c*2],.17)}
   if(W.back==='towel'){cur=PIECE.TOWEL;box(M.cream,[-13,56,-10-b*1.5],[13,97,13+c*2],.28);box(M.blue,[-13,56,0],[13,76,13+c*2],.2)}
   function capeSetup(){
     const big=W.back==='mantle',fold=(X,t)=>{const u=X/(1+t*.28);return cl(t*3)*(.35+t*1.9)*(.5+.5*Math.cos(u*.98+.6*Math.sin(u*.31+1)))**1.4+cl(t*4)*.3*(.5+.5*Math.sin(u*2.1+2))};
@@ -297,6 +305,10 @@ return function(F0){
       if(is(PIECE.STRAP))put(Math.min(st,smax(on1-(it==='tabard'?top*cl(8.5-x):top)-(on1===core?.45:.65)-.25*cl(8.5-x),Math.max(Math.abs(y-(70-x*.06))-.9,Z<0?5.3-x:sx-.9-x),.25)),M.green);if(!is(PIECE.BAG))return;put(hollow,M.green);
       put(Z<z?smax(bx-.22,heart(X,y-68.6,5.2),.1):60,M.cream);
       const br=bag.bread.d(X,y,Z,30);put(br+.22*cl(1-Math.abs(saw((y+X*1.2)/2.7)-.5)*7)*(Z<z?1:0),M.rope);put(bag.leek.d(X,y,Z,30),M.green)}
+    if(K==='harness'){if(y<beltY||y>96||!is(PIECE.STRAP))return; /* one strap: over his left shoulder, down to his right hip, the same line front and back */
+      const x0=7.6+s*.35+b*.35,y0=86,x1=-7.2*w,y1=beltY+1,dx=x1-x0,dy=y1-y0,ln=Math.hypot(dx,dy),bow=y>y0?x0-.9:0,sd=y>y0+1.5?X-x0+.35*(y-y0-1.5)*.6:((X-x0)*-dy+(y-y0)*dx)/ln*-1,t=((X-x0)*dx+(y-y0)*dy)/ln,bd=y>70?bodyD(y,core,core):core;
+      const k=smax(bd-.52,Math.max(Math.abs(sd)-1.25,am<.7?.7-am:-9),.2);put(k,M.ox);put(smax(bd-.62,Math.abs(Math.abs(sd)-.95)-.12,.05),M.ox);
+      if(Z>0){const r=Math.hypot(sd,t-11.5);put(Math.min(smax(bd-1.05,Math.abs(r-1.75)-.36,.2),smax(bd-.95,Math.max(Math.abs(t-15.2)-.45,Math.abs(sd)-1.5),.15)),M.brass)}}
     if(K==='towel'&&y>56&&y<96&&is(PIECE.TOWEL)){ /* round the neck, ends hanging clear of the chest */
       const n=neckR(x,Z),bd=bodyD(y,core,am),x0=6.3+all*1.7,wd=2.5+.12*Math.sin(y),fr=cl((Z+1)/3),v=mix((n-.8)*.8,x-x0,fr),yb=X>0?63.5:67; /* one strip: round the neck behind, straight down in front */
       let d=smax(bd-top-.8-(.35+.3*Math.cos(v*2.6))*(1-fr*.7),Math.max(Math.abs(v)-wd-.2*(1-fr),mix(83.9,82,fr)-y,high(y,Z,x+3)-.8*fr),.8);
@@ -306,7 +318,7 @@ return function(F0){
 
   /* ================= feet ================= */
   cur=PIECE.FEET;const feet=W.feet,FB=(m,y0,y1,st,x1=5.5+f*.5,only)=>pair(m,[an[0]-x1,y0,-9.5-f*.6],[an[0]+x1,y1,13.5],st,only),bare=feet==='sock'?-1:0;
-  if(feet!=='greaves'&&feet!=='boots'){FB(M.sock,2.5,16,.25,undefined,bare);FB(4,-.6,10,.26,undefined,bare)}if(!feet||bare){FB(3,-.5,13,.28,undefined,bare);FB(2,1,10,.25,undefined,bare)}
+  if(feet==='lifters'){FB(M.ox,-.6,16,.24);FB(M.black,-.6,16,.22);FB(M.wrap,8,20,.22);FB(M.brass,3,16,.17)}else if(feet!=='greaves'&&feet!=='boots'){FB(M.sock,2.5,16,.25,undefined,bare);FB(4,-.6,10,.26,undefined,bare)}if(!feet||bare){FB(3,-.5,13,.28,undefined,bare);FB(2,1,10,.25,undefined,bare)}
   const sab=new Group();sab.cone([0,2.4,-1.3],[.1,2.3,5.5],2.75,2.55,1).cone([.1,2.2,5.3],[.2,1.5,9.8],2.45,1.35,1.5).cone([.2,1.5,9.6],[.2,1.9,12.2],1.2,.25,.6).cone([0,7,-.4],[.1,3.3,5],2.45,2.1,1.6);
   ({sock(){for(const m of[M.orange,M.blue,M.cream])FB(m,-.6,24,.24,undefined,1)},plimsolls(){FB(M.black,-.6,12,.24);FB(M.cream,-.6,12,.22)},flats(){FB(M.red,-.6,14,.24);FB(M.cream,-.6,14,.2);FB(M.gold,3,14,.2)},
     boots(){FB(M.leather,-.6,24,.26,6+f);FB(M.black,-.6,18,.24,6+f);FB(M.gold,3,24,.2,6+f);FB(M.rope,17,25,.24,6+f)},greaves(){const x1=7+q*.6+f*.4;FB(M.steel,-.6,38,.22,x1);FB(M.dark,-.6,3,.24,x1);FB(M.gold,-.6,38,.2,x1);FB(M.black,8,28,.24,x1);FB(M.glow,26,36,.18,x1)}})[feet]?.();
@@ -316,6 +328,10 @@ return function(F0){
     const upTo=(d,line2,k=.35)=>smax(d,y-line2,k),slope=Z>0?-cl(Z/2)*1.4:0;
     const laces=(m,off,z0,z1)=>{if(Z>z0-1&&Z<z1+1&&y>3)put(smax(sd-off,Math.max(Math.abs(sx-.2)-1.35,Math.abs(saw((Z-z0)/1.15)-.5)*1.15-.3,z0-Z,Z-z1),.12),m)};
     if(!feet||(feet==='sock'&&!odd)){put(sd,3);put(so,4);put(P.trim(x,y,Z),2);put(smax(leg-.34-.1*cl((y-11.2)*3),Math.max(y-12.8,5-y),.3),M.sock)}
+    if(feet==='lifters'){ /* flat lifting boots: old leather, a dark sole, two straps, cloth wound round the ankle above */
+      const h1=13.2+slope*.7,d=smin(sd-.12,smax(leg-.62,Math.max(y-h1,5-y),.25),1.3);put(d,M.ox);const q=y+Math.atan2(sx,Z-an[2])*.3;put(smax(leg-.26-.22*lam(q/1.5),Math.max(y-16.6,11-y),.2),M.wrap);
+      const s1=(y-5.6)*.75+(Z-2.6)*.66,s2=y-10.6-slope*.4;put(Math.min(so-.12,smax(d-.3,Math.abs(s1)-.68,.15),smax(d-.3,Math.abs(s2)-.68,.15)),M.black);
+      const oz=sx>0?1:-1;if(sx>0)put(Math.min(smax(d-.62,Math.max(rect(s1,Z-2.4,.95,.75,.2),-sx+.8),.1),smax(d-.62,Math.max(rect(s2,Z-1,.95,.75,.2),-sx+.8),.1)),M.brass)}
     if(odd){ /* one splendid sock, no shoe */
       const d=smin(smax(B.sock.d(x,y,Z,60),.12-y,.4),smax(leg-.55,Math.max(y-20,5-y),.3),1.6),v=y<9.5?(Z+6.2)*.9+y*.25:y+3.4,st=(Math.abs(saw(v/5.2)-.5)-.25)*5.2,cap=Math.min(5.2-Z,Math.max(Z+2.4,y-5))*.9;
       put(smax(d,Math.max(st,-cap),.06),M.orange);put(smax(d,Math.max(-st,-cap),.06),M.blue);put(Math.min(smax(d,cap,.06),smax(leg-.85,Math.abs(y-19.6)-1.1,.25)),M.cream)}
