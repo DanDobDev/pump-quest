@@ -33,3 +33,7 @@ return function(src,o={}){const W=src.width,Hh=src.height,c=document.createEleme
     g.uniform2f(g.getUniformLocation(p,'px'),1/W,1/Hh);g.uniform1f(g.getUniformLocation(p,'r'),o.r||7);const k=o.keep||[0,0,0];g.uniform3f(g.getUniformLocation(p,'keep'),k[0],k[1],k[2]);
     if(out){g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,out,0)}else g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,W,Hh);g.drawArrays(g.TRIANGLES,0,3)};
   run(T,S,t1);run(B,t1,t2);run(K,S,null,t2);return c}})();
+/* him, drawn and then painted. Same options as render() in view.html, plus r (brush size) and paint:0 to leave the brush out */
+async function painted(n,W,H,o={}){const sp=o.span||122,cy=o.cy??57,lose=c=>c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+  const c=await render(n,W,H,{calm:1,span:122,cy:57,iris:[.26,.42,.46],face:2,...o});if(o.paint===0)return c;
+  const u=H/sp,p=Paint(c,{r:o.r||Math.max(4.5,Math.min(13,u*.62)),keep:[.5-(o.cx||0)/sp*H/W,(100-cy)/sp+.5,9/sp]});lose(c);return p}

@@ -39,8 +39,8 @@ void main(){
   c=lin(t);rough=m==20||m==23||m==29?.32:m==22||m==24?.18:m==19?.35:m==18?.5:.85;spec=m==20||m==23||m==29?1.4:m==30?.5:m==22||m==24?1.2:m==19?.6:m==18?.3:.08;if(m==21)glow=1.;}
 
  /* ink on his right upper arm: two bands and a row of peaks between them */
- if(m==0&&st==0&&P.x<0.&&P.y>60.&&P.y<86.){vec3 p=vec3(-P.x,P.yz),u=elb-sho;float t=dot(p-sho,u)/dot(u,u);vec3 q=p-sho-u*t;if(length(q)<4.3+gz[3]*1.1+gz[0]*.4){float a=atan(q.z,q.x)/6.2832,s=(t-.6)*17.,k=abs(fract(a*7.)-.5)*3.4;float w=.03+fwidth(s)*.7;
-  float ik=max(smoothstep(w,-w,abs(s+1.9)-.2),max(smoothstep(w,-w,abs(s-1.5)-.34),smoothstep(w,-w,abs(s-.1-k+.7)-.24)));c=mix(c,c*vec3(.16,.27,.31),ik*.85);}}
+ if(m==0&&st==0&&P.x<0.&&P.y>60.&&P.y<86.){vec3 p=vec3(-P.x,P.yz),u=elb-sho;float t=dot(p-sho,u)/dot(u,u);vec3 q=p-sho-u*t;if(length(q)<4.3+gz[3]*1.1+gz[0]*.4&&q.x>-2.2-gz[3]*.55){float a=atan(q.z,q.x)/6.2832,s=(t-.6)*15.,k=abs(fract(a*6.)-.5)*3.2;float w=.03+fwidth(s)*.7;
+  float ik=max(smoothstep(w,-w,abs(s+1.9)-.28),max(smoothstep(w,-w,abs(s-1.5)-.34),smoothstep(w,-w,max(abs(s-.1-k+.9)-.34,s-1.3))));c=mix(c,c*vec3(.1,.2,.25),ik*.9);}}
  vec3 alb=c;float ax=abs(h.x);
  /* close-cropped hair and every hairline: the cap of hair leaves the skin at a very flat angle and is coloured as skin with more and more hair on it, so there is no edge. scalp: 1 there */
  float scalp=0.;if(m==5&&st==0){if(cut==1)scalp=1.;else{float ed=h.y-hairLine(ax,h.z),top=1.-smoothstep(1.,2.4,ed),on=smoothstep(1.2,1.11,length((h-vec3(0.,102.6,-.65))/vec3(4.7,4.9,5.35)));

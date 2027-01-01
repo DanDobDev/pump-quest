@@ -306,7 +306,7 @@ return function(F0){
       put(Z<z?smax(bx-.22,heart(X,y-68.6,5.2),.1):60,M.cream);
       const br=bag.bread.d(X,y,Z,30);put(br+.22*cl(1-Math.abs(saw((y+X*1.2)/2.7)-.5)*7)*(Z<z?1:0),M.rope);put(bag.leek.d(X,y,Z,30),M.green)}
     if(K==='harness'){if(y<beltY||y>96||!is(PIECE.STRAP))return; /* one strap: over his left shoulder, down to his right hip, the same line front and back */
-      const x0=7.6+s*.35+b*.35,y0=86,x1=-7.2*w,y1=beltY+1,dx=x1-x0,dy=y1-y0,ln=Math.hypot(dx,dy),bow=y>y0?x0-.9:0,sd=y>y0+1.5?X-x0+.35*(y-y0-1.5)*.6:((X-x0)*-dy+(y-y0)*dx)/ln*-1,t=((X-x0)*dx+(y-y0)*dy)/ln,bd=y>70?bodyD(y,core,core):core;
+      const x0=7.6+s*.35+b*.35,y0=86,x1=-7.2*w,y1=beltY+1,dx=x1-x0,dy=y1-y0,ln=Math.hypot(dx,dy),sd=((X-x0)*dy-(y-y0)*dx)/ln,t=((X-x0)*dx+(y-y0)*dy)/ln,bd=y>70?bodyD(y,core,core):core;
       const k=smax(bd-.52,Math.max(Math.abs(sd)-1.25,am<.7?.7-am:-9),.2);put(k,M.ox);put(smax(bd-.62,Math.abs(Math.abs(sd)-.95)-.12,.05),M.ox);
       if(Z>0){const r=Math.hypot(sd,t-11.5);put(Math.min(smax(bd-1.05,Math.abs(r-1.75)-.36,.2),smax(bd-.95,Math.max(Math.abs(t-15.2)-.45,Math.abs(sd)-1.5),.15)),M.brass)}}
     if(K==='towel'&&y>56&&y<96&&is(PIECE.TOWEL)){ /* round the neck, ends hanging clear of the chest */

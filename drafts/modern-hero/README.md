@@ -37,3 +37,8 @@ Four rounds done in the `real` style; anime and comic still build but are not ke
 `node loot-check.js 2 1` looks for loot that skin pokes through, at one size (about 90 s); run sizes side by side. `loot-look.js` makes contact sheets. Look at the pictures too: the numbers also count places where things only touch.
 Small things left: faint seam marks where t-shirt and hoodie sleeves meet the body; armour armhole edges flare a little when he flexes; the starter's arms are plain; `PACK=1` has not been tried with the rig.
 Before the app: speed on a real iPhone, and entering through `Hero.mount`.
+
+## Painted look (round 5, 1 Jan 2027)
+The `real` style is now hand-painted, and he is a new, original character. `head.js` blocks the face in flat planes, `light-real.glsl` lights him in brush dabs with warm light and cold shadow, and `paint.js` turns the finished picture into brush strokes: call `painted(mesh, w, h, options)`, not `render()`.
+His own kit (strap, belt, wraps, boots) is in `gear.js` and shows wherever no loot is worn; `look.plain` leaves it off. `poster.js` draws him in the old ironworks gym.
+Not in the app yet. Not measured on a real iPhone: the brush is meant for still pictures, drawn once and kept.

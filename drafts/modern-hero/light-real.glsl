@@ -22,7 +22,7 @@
    float lum=dot(c,vec3(.3,.55,.15)),dk=smoothstep(.3,.05,lum);
    if(eyeR<.5){c=mix(vec3(lum),c,mix(.92,.82,dk))*mix(vec3(1.),vec3(1.,.985,1.03),1.-dk); /* real skin is less orange than a swatch */
     c*=mix(vec3(1.),vec3(1.03,.92,.9),(ns(P*.45)-.35)*.7);c*=1.+.07*fd*(ns(P*11.)-.5);
-    c*=mix(vec3(1.),vec3(.84,.7,.66),crease*.62);}
+    c*=mix(vec3(1.),vec3(.74,.55,.5),crease*.8);}
    /* light spreads inside skin: red reaches furthest round the edge of a shadow */
    vec3 wr=vec3(.22,.08,.05)*(1.-eyeR),df=clamp((nl+wr)/(1.+wr),0.,1.);df=mix(df,df*df*(1.5-.5*df),sk?mix(.35,1.,body):.35); /* the body gets steeper light and shade than the face, so muscles read */
    {float q=dot(df,vec3(.3333))*lit1,e=.055;vec3 T=vec3(.14,.42,.72);float st4=.03+.27*smoothstep(T.x-e,T.x+e,q)+.34*smoothstep(T.y-e,T.y+e,q)+.3*smoothstep(T.z-e,T.z+e,q);df=mix(df,vec3(st4)/max(lit1,.25),mix(.62,.45,face_w)*(1.-eyeR));
