@@ -8,22 +8,23 @@ return function(F0){
   const U=(t,o=0,f=0)=>add(lerp(sh,el,t),[o,0,f]),L=(t,o=0,f=0)=>add(lerp(el,wr,t),[o,0,f]);
 
   /* upper arm: one lean core, then each muscle sits on it with its own edge */
-  arm.cone(sh,el,1.9+a*.35,1.5+a*.25,1.5);
+  arm.cone(sh,el,2.05+a*.55,1.55+a*.3,1.5);
   const bi=new Group(),tri=new Group();
-  bi.mus(U(.2,-.2,.5+a*.4),U(1.02,-.1,.9+a*.2),1.5+a*1,1.2+a*1.05,[-.12,0,1],1)          /* whole length */
-    .mus(U(.42,-.25,.9+a*.75),U(.92,-.15,1+a*.7),1.35+a*1.1,1.05+a*1.25,[-.12,0,1],1);           /* the peak, low on the arm */
-  tri.mus(U(.12,-.7-a*.25,-.9-a*.5),U(.8,-.5-a*.1,-1-a*.5),1.3+a*.95,1.2+a*1.1,[-.4,0,-1],1) /* long head, inside */
-     .mus(U(.2,.75+a*.45,-.8-a*.35),U(.72,.75+a*.35,-.9-a*.4),1.2+a*1.02,1.15+a*1.08,[.7,0,-.75],cut*.55) /* side head: the horseshoe */
-     .cone(U(.62,0,-1-a*.35),U(1,0,-1.1),1+a*.4,.75+a*.1,.8);                               /* flat tendon to the elbow */
-  arm.one(tri,U(.5,0,-1),13,cut*.8).one(bi,U(.6,0,1),13,cut*.8);
-  arm.mus(U(.45,.9+a*.45,.15),U(1,.75+a*.15,.3),.75+a*.45,.9+a*.5,[1,0,.1],cut*.6);         /* strip between the two */
+  bi.mus(U(.16,-.2,.5+a*.4),U(1.03,-.05,.8+a*.2),1.55+a*.99,1.2+a*1,[-.12,0,1],1)          /* whole length */
+    .mus(U(.36,-.2,.8+a*.66),U(.96,-.1,.9+a*.58),1.4+a*1,1.05+a*1.18,[-.12,0,1],1.6);           /* the peak, low on the arm */
+  tri.mus(U(.12,-.7-a*.25,-.9-a*.5),U(.84,-.45-a*.1,-1-a*.45),1.3+a*.92,1.2+a*1.02,[-.4,0,-1],1) /* long head, inside */
+     .mus(U(.12,.5+a*.24,-.8-a*.4),U(.82,.6+a*.16,-.85-a*.42),1.25+a*.9,1.15+a*.94,[.6,0,-.8],cut*.8) /* side head: the horseshoe */
+     .cone(U(.62,0,-1-a*.35),U(1,0,-1.1),1+a*.4,.75+a*.1,1);                               /* flat tendon to the elbow */
+  arm.one(tri,U(.5,0,-1),13,cut).one(bi,U(.6,0,1),13,cut);
+  arm.mus(U(.4,.5+a*.3,.1),U(1.06,.7+a*.18,.3),.9+a*.5,.9+a*.45,[1,0,.1],cut);         /* strip between the two */
 
-  /* shoulder: three heads that fan from the collarbone and blade down to one point on the outer arm */
-  const dl=new Group(),ins=U(.5+s*.015+cl(s-a)*.09,1.05+s*.3+a*.4,.05);
-  dl.mus(add(sh,[-.6+D*.1,1.2-D*.35,1+D*.5]),lerp(U(.5,.3,1+D*.2),ins,.55),1.8+D*.8,1.6+D*.76,[.25,.1,1],1)
-    .mus(add(sh,[-.5+D*.1,1.1-D*.35,-1.1-D*.45]),lerp(U(.5,.3,-1-D*.2),ins,.55),1.75+D*.76,1.55+D*.72,[.25,.1,-1],1)
-    .mus(add(sh,[.6+D*.45,1.2-D*.4,0]),ins,1.75+D*.72,1.7+D*.84,[1,.2,0],cut*.8+.15);
-  arm.one(dl,U(.25),12,mix(.8,.28,cl(s/1.2)*cl(.2+a/1.2)));
+  /* shoulder: one cap, widest a hand below the collarbone, whose three heads run down to one point on the outer arm with shallow valleys between them */
+  const dl=new Group(),ins=U(.6,.7+s*.1+a*.4,.05);
+  dl.mus(add(sh,[-.3+D*.18,1-D*.02+s*.12,0]),U(.38,.75+D*.46,0),2.3+D*.93,2.2+D*.68,[0,0,1],1)                       /* the round of the cap */
+    .mus(add(sh,[-1+D*.1,.7-D*.02+s*.08,1.05+D*.62]),lerp(U(.56,.2,.9+D*.1),ins,.5),1.6+D*.6,1.35+D*.6,[.2,0,1],mix(1.5,.6,cl(s/1.6)))   /* front head */
+    .mus(add(sh,[-.9+D*.1,.7-D*.02+s*.08,-1.15-D*.6]),lerp(U(.56,.2,-.9-D*.1),ins,.5),1.6+D*.58,1.35+D*.58,[.2,0,-1],mix(1.5,.6,cl(s/1.6))) /* rear head */
+    .mus(add(sh,[.5+D*.5,.5-D*.1+s*.08,0]),ins,1.6+D*.66,1.55+D*.72,[1,.15,0],mix(1.2,.6,cl(s/1.6)));                                    /* side head */
+  arm.one(dl,U(.25),13,mix(1.6,.42,cl(s/1.6)));
 
   /* hand directions: d to the fingertips, n out of the back of the hand, t to the thumb.
      The back of the hand turns a little to the front, as relaxed arms do. */
@@ -35,8 +36,8 @@ return function(F0){
   /* forearm: full just under the elbow, then tendons to a flat wrist */
   const hs=H?1.35:1,F=H?1.2:1;
   arm.cone(el,wr,1.45+a*.2,1*F,1.3).cone(L(.45),wr,1.2+a*.2,.95*F,1);
-  arm.mus(U(.76,.85+a*.35,.55),add(L(.62),t,.75),(1+a*.62)*F,(1.05+a*.68)*F,[.6,0,.8],cut*.9);      /* top ridge, from above the elbow to the thumb side */
-  arm.mus(L(-.05,-.75-a*.3,.35),L(.72,-.35,.1),(1.15+a*.7)*F,(1.15+a*.72)*F,[-.8,0,.5],cut*.7);     /* inside */
+  arm.mus(U(.72,.8+a*.32,.5),add(L(.62),t,.75),(1.1+a*.62)*F,(1.1+a*.68)*F,[.6,0,.8],cut*1.2);      /* top ridge, from above the elbow to the thumb side */
+  arm.mus(L(-.05,-.75-a*.3,.35),L(.72,-.35,.1),(1.15+a*.7)*F,(1.15+a*.72)*F,[-.8,0,.5],cut*1.1);     /* inside */
   arm.mus(L(0,.6+a*.2,-.75-a*.2),L(.74,.4,-.45),(1.05+a*.6)*F,(1.05+a*.62)*F,[.6,0,-.8],cut*1.1+.3);    /* outside and back */
   arm.cone(L(.06,-.05,-1-a*.12),add(L(.97),t,-.75),.7+a*.1,.62*F,.8).cone(L(.6),at(wr,0,.65,0),.9,.68*F,.9);
 

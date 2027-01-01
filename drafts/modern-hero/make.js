@@ -16,7 +16,8 @@ function hero(z,st,gear={},look={},k=2.2,{only,hide=.4,refine=1}={}){
     /* reuse what growth cannot have changed: hair and headgear never depend on it, shoes only on the legs */
     const grown=lo[1]>hy-3&&m!==0?[]:hi[1]<30?['q','h','g','f']:['s','c','b','a','q','h','g','f'],key=JSON.stringify([m,out.length,lo,hi,h,k,hide,refine,st,gear,look,grown.map(q=>z[q]||0)]),old=keep.get(key);
     if(old){next.set(key,old);if(old.I.length)out.push(old);return}
-    const f=(x,y,z)=>{b.only(m);return b.d(x,y,z)},M=S.mesh({f,far,light,lo,hi,h:h*k,e:h*.05,mirror,hide,refine,within,crease:m===0});p={m,...M};tick(m);next.set(key,p);if(M.I.length)out.push(p)},next=new Map();
+    const f=(x,y,z)=>{b.only(m);return b.d(x,y,z)},M=S.mesh({f,far,light,lo,hi,h:h*k,e:h*.05,mirror,hide,refine,within,crease:m===0});if(m===5&&b.strand)for(let i=0;i<M.P.length;i+=3)M.X[i+2]=b.strand(M.P[i],M.P[i+1],M.P[i+2]); /* hair: which strand this is, for the shine */
+    p={m,...M};tick(m);next.set(key,p);if(M.I.length)out.push(p)},next=new Map();
   /* material, box low and high corner (roomy, empty space is almost free), cell size, same left and right */
   /* hands are small and close to the eye, so they get a finer mesh; the two overlap a little at the wrist */
   const w=I.wr,hand=o=>(x,y,z)=>y<w[1]+1+o&&Math.abs(x)>w[0]-8&&b.arms(x,y,z)>-o,arm=hand(0),fist=hand(2);

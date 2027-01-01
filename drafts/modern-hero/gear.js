@@ -7,7 +7,8 @@ const M={steel:7,red:8,gold:11,black:12,sock:13,cream:14,slate:15,orange:16,gree
 const rect=(u,v,a,b,r=.3)=>{const x=Math.abs(u)-a+r,y=Math.abs(v)-b+r;return Math.hypot(Math.max(x,0),Math.max(y,0))+Math.min(Math.max(x,y),0)-r};
 const line=(u,v,a,b,c,d,r)=>{const x=c-a,y=d-b,t=cl(((u-a)*x+(v-b)*y)/(x*x+y*y));return Math.hypot(u-a-x*t,v-b-y*t)-r};
 const heart=(u,v,k)=>{u=Math.abs(u)/k;v=v/k+.45;return(u+v>1?Math.hypot(u-.25,v-.75)-.354:Math.min(Math.hypot(u,v-1),Math.hypot(u-Math.max(u+v,0)/2,v-Math.max(u+v,0)/2))*Math.sign(u-v))*k};
-const saw=v=>v-Math.floor(v),tri=v=>Math.abs(saw(v)*2-1);
+const saw=v=>v-Math.floor(v),lam=v=>{const f=saw(v);return f*cl((1-f)/.16)}, /* overlapping plates: a slow rise and a short soft step, which a mesh can follow */
+  tri=v=>Math.abs(saw(v)*2-1);
 /* a round plate at c facing ax */
 const disc=(x,y,z,c,ax,R,t,k=.25)=>{const a=x-c[0],b=y-c[1],d=z-c[2],n=a*ax[0]+b*ax[1]+d*ax[2];return smax(Math.sqrt(Math.max(0,a*a+b*b+d*d-n*n))-R,Math.abs(n)-t,k)};
 /* a flat tape through points; side is the way its width runs */
@@ -50,12 +51,14 @@ return function(F0){
     const hang=(D,X,y,Z,t)=>{const[z,k]=D(X,y);return(Math.abs(Z-z)-t)*k};
     /* the point where a line from o towards v first comes within gap of him */
     const feel=(o,v,gap,arms=1)=>{let t=0;for(let k=0;k<40;k++){const p=add(o,v,t),d=all3(p[0],p[1],p[2],arms)-gap;if(d<.05)return p;t+=Math.max(.1,d*.9)}return add(o,v,t)};
-    B={drape,hang,feel,leg,nape:feel([0,83,-30],[0,0,1],1.1,0)[2]};
+    B={drape,hang,feel,leg,torso,nape:feel([0,83,-30],[0,0,1],1.1,0)[2]};
     if(W.back==='cloak'||W.back==='mantle')capeSetup();
     if(W.back==='bag')bagSetup();
-    if(W.back==='towel')B.towel=drape(1,-9.5,9.5,84,60,.45+top,.0,(X,t,y)=>.12*Math.sin(X*2.2)*t);
+    if(W.back==='towel')B.towel=drape(1,-12.5,12.5,84,60,.45+top,.0,(X,t,y)=>.12*Math.sin(X*2.2)*t);
     if(W.body==='tabard'){const fl=(X,t)=>(.5+.5*Math.sin(X*1.05+.4))*(.15+t*1.1);B.tf=drape(1,-8,8,beltY+1,31,.85,.05,fl);B.tb=drape(-1,-8,8,beltY+1,31,.85,.05,fl)}
     if(W.waist==='sash')B.sash=drape(1,1.5,13,beltY,24,1.5+top,.05,(X,t)=>(.5+.5*Math.sin(X*1.9))*(.2+t*.9));
+    if(W.feet==='sock'){const at=(a0,y,l)=>[an[0]+a0*.98+l*.199,y,an[2]-a0*.199+l*.98];B.sock=new Group(); /* a bare foot, turned out like the shoe beside it */
+      B.sock.cone([an[0],an[1]+2.5,an[2]],at(0,2.2,-1.5),1.75,2.15,1.5).cone(at(0,3.8,.5),at(.2,1.5,5.6),1.9,1.5,2).cone(at(0,2.2,-1.5),at(.9,1.35,5.4),1.9,1.35,1.5).cone(at(-.6,1.4,5.2),at(-.5,1.2,7.6),1.45,1.15,1).cone(at(1,1.3,5.2),at(.8,1.1,7),1.25,1.05,1)}
     if(W.held)heldSetup();
   }
 
@@ -73,7 +76,7 @@ return function(F0){
   function onHair(px,y,pz,skull,d){if(!W.head||d>8)return d;const ly=(y-hy)/hc+94,lz=(pz-.4)/hc;
     const press=(k,t)=>k<=0?d:mix(d,Math.max(d,skull-t*hc),k);
     if(W.head==='helm')return Math.max(d,skull-.85*hc);
-    if(W.head==='crown')return press(nearBand(ly,104.6,1.6,1.2),.7);
+    if(W.head==='crown'){const e=ly-104.6,lx=px/hc,room=5.75+Math.max(e,-1)*.09-.55-Math.hypot(lx,lz*.9+.45)+Math.max(0,-1.1-e)*2.2;return smax(press(nearBand(ly,104.6,1.2,1.2),.7),-room*hc,.5)} /* gathered inside the ring all the way up */
     if(W.head==='sweatband')return press(nearBand(ly,104,1.2,1),.45);
     if(W.head==='headphones')return press(ly>99?cl(1-(Math.abs(lz+.4)-1.3)/1):0,.9);
     if(W.head==='bobble')return smin(press(cl((ly-103)/2),1),topknot.d(px,y,pz,20),.4);
@@ -113,12 +116,13 @@ return function(F0){
   }
 
   /* ================= hands ================= */
-  const hand=W.hands,HD=(m,t0,t1,r,st,only)=>{const p=add(wr,lo,t0),p2=add(wr,lo,t1);pair(m,p.map((v,i)=>Math.min(v,p2[i])-r),p.map((v,i)=>Math.max(v,p2[i])+r),st,only)},fr=3.2+a*1.1;
+  const hand=W.hands,HD=(m,t0,t1,r,st,only)=>{const p=add(wr,lo,t0),p2=add(wr,lo,t1);pair(m,p.map((v,i)=>Math.min(v,p2[i])-r),p.map((v,i)=>Math.max(v,p2[i])+r),st,only)},fr=3.2+a*1.1+(W.body==='hoodie'?1.5:0);
   ({gloves(){HD(M.slate,-2.5,8,3.4,.2,1);HD(M.orange,-5,8,3.4,.2,-1);HD(M.cream,-2.5,5,3.4,.2,1);HD(M.slate,-6,-1,fr+.6,.2,-1)},mitts(){HD(M.cream,-1,8.5,4.6,.24);HD(M.red,-5.5,0,fr,.22)},
     gauntlets(){HD(M.steel,-9,8.5,fr+2,.22);HD(M.gold,-10,5,fr+2.4,.2)},heron(){HD(M.dark,-8,8.5,fr+.8,.22);HD(M.gold,-9,5,fr+1.5,.2);HD(M.steel,-13,1,fr+4.4,.22);HD(M.glow,-2,5,3.6,.18)}})[hand]?.();
   if(raw.cuffs&&!hand){HD(M.steel,-5.5,0,fr,.22);HD(M.gold,-6,.6,fr+.5,.2)}
   function onHands(X,p,am,put){
     const o=sub(p,wr),t=dot(o,lo),u=dot(o,gx),v=dot(o,gz);if(t<-14||t>12*hs||Math.abs(u)>12||Math.abs(v)>12)return;
+    if(it==='hoodie')am-=1.45*cl((.9-t)/.8); /* cuffs go over the sleeve */
     const span=(t0,t1)=>Math.max(t0-t,t-t1),wrap=(off,t0,t1,k=.25)=>smax(am-off,span(t0,t1),k);
     if(hand==='gloves'){
       if(X>0){put(wrap(.42,-1.8,5.6*hs),M.slate);put(Math.min(wrap(.72,-1.6,.3),smax(am-.68,Math.hypot(t-3*hs,v)-.8,.15)),M.cream)} /* fingerless gym glove */
@@ -127,12 +131,12 @@ return function(F0){
       const th=Math.hypot(u+.7*hs,v-3.2*hs,(t-2.6*hs)*.6)-1.35*hs;put(smin(smin((e-1)*2.8*hs,smax(am-.55,-.9-t,.3),.8),th,.7)-dust,M.cream);
       put(Math.min(wrap(.75,-4.2,-.6,.3),smax(am-1.05,Math.max(rect(t+2.4,v,1.1,1.5,.3),-u),.15)),M.red)}
     if(hand==='gauntlets'){
-      const fl=.55+Math.max(0,-t-1.5)*.2,cuff=smax(wrap(fl,-7.6,-.8,.2),t<-4.6?-(am-fl+.55):-9,.15),lame=t>5.2*hs?.5:.5+.34*saw(-t/1.9+.2),glove=wrap(t<.4?.75:lame,-1.3,12*hs,.2);
+      const fl=.55+Math.max(0,-t-1.5)*.2,cuff=smax(wrap(fl,-7.6,-.8,.2),t<-4.6?-(am-fl+.55):-9,.15),lame=t>5.2*hs?.5:.5+.34*lam(-t/1.9+.2),glove=wrap(t<.4?.75:lame,-1.3,12*hs,.2);
       const kn2=Math.min(...[1.45,.5,-.45,-1.35].map(z=>Math.hypot(u-1.35*hs,t-(4.9+(Math.abs(z)<.6?.3:0))*hs,v-z*hs*1.05)))-.82*hs;
       put(Math.min(cuff,glove,smax(am-(fl+.45),Math.max(Math.abs(v)-.45,span(-7.3,-1),-u),.2)),M.steel);
       put(Math.min(smax(smax(am-fl-.28,-(am-fl+.6),.1),span(-8.2,-7.2),.2),wrap(1,-1.4,-.4,.2),kn2),M.gold)}
     if(hand==='heron'){
-      put(Math.min(wrap(.45,-1,7*hs),wrap(.6+.22*saw(-t/2.2),-7.2,-.5,.2)),M.dark);
+      put(Math.min(wrap(.45,-1,7*hs),wrap(.6+.22*lam(-t/2.2),-7.2,-.5,.2)),M.dark);
       /* three feather blades swept back up the outside of the forearm */
       let bl=60;for(let i=-1;i<2;i++){const v0=i*1.5*(1+a*.25),l=cl((-t-1)/(9.5-Math.abs(i)*2.2)),out=u-(1.6+a*.45+l*(2.9+a*.9)-.55*Math.abs(i)),wd=(1.05+a*.12)*Math.sin(Math.PI*cl(l*.86+.14)**.8)+.08;bl=Math.min(bl,smax(smax(Math.abs(out)-.36,Math.abs(v-v0-i*l*1.6)-wd,.2),Math.max(t+1,-t-1-(9.5-Math.abs(i)*2.2)),.15)*.8)}put(bl,M.steel);
       /* the bird itself: a beak along the back of the hand, with an eye each side */
@@ -144,7 +148,7 @@ return function(F0){
   /* ================= waist ================= */
   let bow=null;
   const WB=(m,y0,y1,st,z=12)=>box(m,[-HW,beltY+y0,-z-g*2],[HW,beltY+y1,z],st);
-  ({string(){WB(M.rope,-9.5,2,.2)},belt(){WB(M.black,-4,3,.24);WB(M.gold,-4,3,.2);WB(M.red,-4,3,.2);WB(M.steel,-4,3,.2)},girdle(){WB(M.leather,-5,5,.24);WB(M.gold,-5,5,.2);WB(M.steel,-4,4,.18);WB(M.ruby,-3,3,.18)},
+  ({string(){WB(M.rope,-9.5,2,.2)},belt(){WB(M.black,-4,3,.24);WB(M.gold,-4,3,.2);WB(M.orange,-4,3,.2);WB(M.steel,-4,3,.2)},girdle(){WB(M.leather,-5,5,.24);WB(M.gold,-5,5,.2);WB(M.steel,-4,4,.18);WB(M.ruby,-3,3,.18)},
     sash(){box(M.silk,[-HW,beltY-34,-12-g*2],[HW+1,beltY+3,15+q*2],.26);box(M.gold,[-HW,beltY-36,-12],[HW+1,beltY+2,15+q*2],.22)}})[W.waist]?.();
   function onWaist(X,y,Z,x,core,put){const it=W.waist,e=y-wy;if(!it||e>5||e<-36)return;
     const o=skinny,ang=Math.atan2(X,Z),rad=Math.hypot(X,Z),band=(y0,h2,off,k=.25)=>smax(core-o-off,Math.abs(e-y0)-h2,k),on=(d2,off,front=1)=>smax(core-o-off,Math.max(d2,front*-Z+1),.18);
@@ -154,9 +158,9 @@ return function(F0){
         const low=(X0,y0)=>{const p=B.feel([X0,y0,24],[0,0,-1],1.1,0);return[X0,y0,Math.max(p[2],z-.6)]};tube([Q(0,0,.5),Q(-1,-1.6,.8),low(-1.7,wy-4.6),low(-1.4,wy-7.6)],.4,.15,bow);tube([Q(0,0,.5),Q(1.1,-1.5,.8),low(1.5,wy-3.6),low(2.4,wy-5.6)],.4,.15,bow);
         for(const k of[[-1.4,-7.7],[2.5,-5.7]]){const p=low(k[0],wy+k[1]);bow.ell(p,[.62,.75,.6],.2)}bow.ell(Q(0,0,.45),[.95,.85,.8],.2)}
       const tw=.07*Math.sin(ang*46+e*4);let d=60;for(const k of[-1.05,0,1.05])d=Math.min(d,Math.hypot(core-o-.65,e-k-.12*Math.sin(ang*3+k*2))-.52-tw);put(Math.min(d,bow.d(X,y,Z,30)),M.rope)}
-    if(it==='belt'&&e>-5){ /* a proper lifting belt: tall at the back, two prongs, red stitching */
+    if(it==='belt'&&e>-5){ /* a proper lifting belt: tall at the back, two prongs, orange stitching (orange because rig.js tells loot apart by colour, and red is the cape) */
       const hb=mix(1.75,3,cl((-Z+1)/5)),d=smax(core-o-1.05,Math.abs(e)-hb,.4);put(Math.min(d,on(Math.max(Math.abs(X-5)-.8,Math.abs(e)-2.05),1.5)),M.black);
-      put(smax(core-o-1.16,Math.abs(Math.abs(e)-hb+.62)-.17,.05),M.red);
+      put(smax(core-o-1.16,Math.abs(Math.abs(e)-hb+.62)-.17,.05),M.orange);
       const u=X+.2,fr2=Math.max(-rect(u,e,1.75,1.2,.35),rect(u,e,2.9,2.35,.6));put(Math.min(on(fr2,1.85),on(rect(u-.9,Math.abs(e)-.62,1.8,.26,.2),2)),M.gold);
       put(Z>0?on(Math.hypot(saw((X+8)/1.7)*1.7-.85,Math.abs(e)-.62)-.27+(x<3.6||X>4||X<-9?9:0),1.4):60,M.steel)}
     if(it==='girdle'&&e>-5.5){ /* a champion's belt: big middle plate, two side plates */
@@ -177,50 +181,60 @@ return function(F0){
 
   /* ================= body ================= */
   const it=W.body,TB=(m,y0,y1,x1,st,z0=-13-b*1.5,z1=11+c*1.5)=>box(m,[-x1,y0,z0],[x1,y1,z1],st),AX=wr[0]+4+a;
-  ({tshirt(){TB(M.cream,beltY-2,96,TX+2,.32);TB(M.slate,68,96,TX+3,.24);TB(M.red,66,82,8,.2,0)},hoodie(){TB(M.slate,50,97,AX,.32,-16-b*2);TB(M.cream,beltY,86,AX,.22);TB(M.navy,54,95,AX,.26,-16-b*2)},
+  ({tshirt(){TB(M.cream,beltY-4,96,TX+2,.32);TB(M.slate,68,96,TX+3,.24);TB(M.red,66,82,8,.2,0)},hoodie(){TB(M.slate,50,97,AX,.32,-16-b*2);TB(M.cream,beltY,86,AX,.22);TB(M.navy,50,95,AX,.26,-16-b*2)},
     tabard(){TB(M.blue,29,96,10,.3,-20);TB(M.gold,29,96,10,.22,-20,14)},cuirass(){TB(M.steel,beltY-1,96,sh[0]+3,.28);TB(M.gold,beltY-1,96,sh[0]+3,.22);TB(M.leather,beltY-6,96,sh[0]+3,.24)},
-    aegis(){TB(M.dark,beltY-1,96,TX+4,.28);TB(M.gold,beltY-1,96,TX+4,.22);TB(M.glow,beltY,86,TX+2,.18)}})[it]?.();
+    aegis(){TB(M.dark,beltY-4,96,TX+4,.28);TB(M.gold,beltY-4,96,TX+4,.22);TB(M.glow,beltY,86,TX+2,.18)}})[it]?.();
   const five=[[1.5,2.2,-.9,2.2],[-.9,2.2,-1.1,.3],[-1.1,.3,.6,.4],[.6,.4,1.4,-.6],[1.4,-.6,.7,-1.9],[.7,-1.9,-1.2,-2]],kay=[[0,2.2,0,-2],[2.2,2.2,.1,-.1],[.7,.5,2.3,-2]];
+  /* a rail between the shoulders; mantles and hoods are laid out by how steeply you look out from it: 1.5 = straight up, 0 = level. Positive = below the edge */
+  const RX=sh[0]*.62,RY=81.5,steep=(x,y,Z)=>Math.atan2(y-RY,Math.hypot(Math.max(0,x-RX),Z+1)),below=(x,y,Z,side,front,rear)=>{const f2=cl((Z+3)/6),o2=cl((x-RX-Math.max(0,1-f2*2)*2.5+1)/5),lim=mix(mix(rear,front,f2),side,o2*(1-.3*Math.abs(f2*2-1)));return(lim-steep(x,y,Z))*Math.hypot(y-RY,Math.max(0,x-RX),Z+1)};
+  /* nothing round the neck may climb past here: high behind, low in front. Positive = too high */
+  const high=(y,Z)=>y-(90.6+b*.8-3.8*cl((Z+4)/7));
+  /* a soft roll lying round the neck on whatever is under it: n0 = how far out, r = how fat */
+  const roll=(x,Z,bd,o,n0,r)=>Math.hypot(neckR(x,Z)-n0,bd-o-r*.35)-r;
+  /* a hood that is down: the roll, and the pouch hanging behind */
+  const hoodDown=(x,y,Z,bd,o)=>{if(y<70)return 60;const bk=cl((1-Z)/7),n=neckR(x,Z),r1=y>80?smax(roll(x,Z,bd,o,.8+bk*.8,1.1+bk*.5),Math.max(83-y,high(y,Z)-.8-bk*1.6),1.2):60,zb=B.nape-o,v=y-87,k=Math.hypot(x/(7.4+b*.7),v/(v>0?4.6:10.5),(Z-zb+.2)/(2.7+b*.1)); /* creased in U shapes round the neck, open at the top */
+    const po=(k-1)*2.6+.24*Math.sin(Math.hypot(x*.85,y-92.5)*2.1)*cl(-v/2),mouth=(Math.hypot(x/(4.9+all),(y-91.8)/4.4,(Z-zb-.6)/2.3)-1)*2.2;return smin(r1,smax(smax(po,Z+1,.5),-mouth,.7),.8)};
   const neckR=(x,Z)=>Math.hypot(x,Z+.9)-(5.1+all*1.7); /* how far outside the neck */
   function onTop(X,y,Z,x,p,am,core,put){
     if(!it||y<28||y>98)return;const bd=bodyD(y,core,am),ua=dot(sub(p,sh),up),o=top;
-    const neck=dip=>{const f2=cl((Z+2)/5),n=Math.hypot(x,(Z-.9)*(Z<.9?1.22:1))-(5+all*1.6)-dip*.35*f2;return Math.max(-smax(n,82.5-dip*f2-y,1.5),y-95+f2*5*cl((6-x)/2))}; /* open round the neck, and never up on to the chin */
-    const armS=x>sh[0]-1&&am<core+1;
+    const neck=(dip,x1=x,y=p[1],Z=p[2])=>{const x=Math.abs(x1),f2=cl((Z+2)/5),n=Math.hypot(x,(Z-.9)*(Z<.9?1.5:1))-mix(4.7+all*1.2,5.4+all*2.2,f2)-dip*.35*f2;return smax(-smax(n,82.5-dip*f2-y,1.5),high(y,Z)+.1,1)}; /* open round the neck, and never up on to the chin */
+    /* the distance to an opening's edge measured along the skin, so a trim is equally wide where the opening runs along a slope */
+    const neckBand=dip=>{const v=neck(dip);if(Math.abs(v)>4||bd>4)return v;const Y=y,z0=Z,h=.6,g=[0,0,0],m=[0,0,0];for(let i=0;i<3;i++){const q=[x,Y,z0];q[i]+=h;m[i]=B.torso.d(Math.abs(q[0]),q[1],q[2],60)-B.torso.d(x,Y,z0,60);g[i]=neck(dip,...q)-v}const k=nor(m),a=dot(g,k);return v/Math.max(.5,Math.hypot(g[0]-k[0]*a,g[1]-k[1]*a,g[2]-k[2]*a)/h)};
+    const armS=x>sh[0]-1&&am<core+1; /* where the sleeve rests against his side it stays joined to the shirt, like a loose armpit */
     if(it==='tshirt'||it==='hoodie'){
       const hood=it==='hoodie',folds=(hood?.16:.11)*Math.sin(y*1.15+x*.8+Math.sin(Z*.8)*1.4)*cl((72-y)/8)+.1*Math.sin(ua*1.9+Z)*cl((core+1.5-am)/2)*cl((ua+1)/2);
       let sk=bd;if(y<84&&y>50)sk=smin(bd,Math.hypot(x/(7.5+b*1.2+c*.3),(y-70)/14,(Z-.3)/(5.2+c*.75))*5-4.9,3.2);
-      const sleeve=hood?(armS?dot(sub(p,wr),lo)+.8:-9):(armS?ua-(7.6+s*.6):-9),bot=beltY-.6-y,cut2=Math.max(sleeve,bot,neck(hood?-3.4:1.8));
-      put(smax(Math.min(sk,bd)-o-folds,cut2,.35),hood?M.slate:M.cream);
+      const sleeve=hood?(armS?dot(sub(p,wr),lo)+.8:-9):(armS?ua-(7.6+s*.6)-9*cl((1.9-core)/1.2):-9),bot=beltY-2.5-y;
+      hemUp=.22*cl(beltY+.5-y);
+      const main=smax(smax(Math.min(sk,bd)-o-folds-hemUp,Math.max(sleeve,neck(hood?-3.4:1.8)),.35),bot,.12);if(!hood||cape)put(main,hood?M.slate:M.cream);
       if(hood){
         const pk=smax(sk-o-.45-folds,Math.max(rect(X,y-(beltY+5.6),5.6-Math.max(0,y-beltY-4)*.4,3.7,.6),-Z),.25);put(pk,M.slate);
-        put(Math.min(smax(bd-o-.25-.1*Math.cos(Math.atan2(Z,x)*22),Math.max(Math.abs(y-beltY-.5)-1.3,armS?9:-9),.2),armS?smax(am-o-.2,Math.abs(sleeve+1)-1.1,.2):60),M.navy);
-        if(!cape){ /* the hood, down: a fat roll round the neck that opens at the back, with a darker lining */
-          const zb=B.nape,bk2=cl((-Z+1)/7),h1=neckR(x,Z)-.9-bk2*(1.6+b*.4),hy1=86.2+bk2*2.4+b*.5+1.6*cl(x/7),fk=.14*Math.sin(x*1.5+y*.9)*bk2;
-          const pouch=(Math.hypot(x/(7+b*.8),(y-83.4)/7.8,(Z-zb+.6)/3.9)-1)*3.5,mouth=(Math.hypot(x/(4.6+b*.4),(y-91.6)/4.2,(Z-zb-.2)/2.6)-1)*2.5;
-          put(smax(smin(Math.hypot(h1,y-hy1)-1.25-bk2*.7,Math.max(pouch,Z+2),1.8)-fk,-mouth,.4),M.slate);put(smax(pouch+.7,mouth-.5,.1),M.navy)}
+        put(Math.min(smax(Math.min(sk,bd)-o-folds-.28-.08*Math.cos(Math.atan2(Z,x)*26),Math.max(Math.abs(y-beltY+1.3)-1.35,armS?9:-9),.25),armS?smax(am-o-.2,Math.abs(sleeve+1)-1.1,.2):60),M.navy);
+        if(!cape){ /* the hood, down */
+          put(smin(main,hoodDown(x,y,Z,bd,o),.6),M.slate)}
         const sx=1.9+c*.15;put(Z>0?Math.min(Math.max(Math.hypot(x-sx,sk-o-.35)-.34,Math.abs(y-79.5-(X>0?0:-1))-4.8),Math.hypot(x-sx,y-(X>0?74.4:73.4),sk-o-.4)-.62):60,M.cream)}
       else{
-        put(Math.min(armS?smax(am-o-.22-.1*Math.sin(ua*1.9+Z),Math.abs(sleeve+.8)-.8,.2):60,smax(bd-o-.25,Math.abs(neck(1.8)+.2)-.55,.2)),M.slate);
+        put(Math.min(armS?smax(am-o-.22-.1*Math.sin(ua*1.9+Z),Math.max(Math.abs(sleeve+.8)-.8,1.5-core),.2):60,smax(bd-o-.25,Math.abs(neckBand(1.8)+.4)-.55,.2)),M.slate);
         if(Z>0&&y<82){const k=1.12+c*.1,u=X/k,v=(y-75.6)/k;let d=60;for(const l of five)d=Math.min(d,line(u+2.6,v,...l,.45));for(const l of kay)d=Math.min(d,line(u-.8,v,...l,.45));d=Math.min(d,rect(u-.1,v+3.6,4,.32,.2));put(smax(sk-o-folds-.2,d*k,.08),M.red)}}}
     if(it==='tabard'){ /* a knight's tabard with a stripe for each set */
-      const wd=5.7+c*.4+b*.2,bk=Math.abs(x-wd+.55)-.55,out=Math.max(neck(2.2),beltY-1-y);let main=smax(core-o,Math.max(x-wd,out),.3),trim=Math.min(smax(core-o-.22,Math.max(bk,out),.12),smax(core-o-.22,Math.max(Math.abs(neck(2.2)+.35)-.45,x-wd),.12));
+      const wd=5.7+c*.4+b*.2,bk=Math.abs(x-wd+.55)-.55,out=Math.max(neck(2.2),beltY-1-y);let main=smax(core-o,Math.max(x-wd,out),.3),trim=Math.min(smax(core-o-.22,Math.max(bk,out),.12),smax(core-o-.22,Math.max(Math.abs(neckBand(2.2)+.35)-.45,x-wd),.12));
       if(y<beltY+1&&y>28){const D=Z>0?B.tf:B.tb,wf=wd+(beltY-y)*.035,tail=33-y+x*.55-(Z>0?0:-1),h2=B.hang(D,X,y,Z,.45);main=smin(main,smax(h2,Math.max(x-wf,tail)*.85,.3),.5);trim=Math.min(trim,smax(h2-.18,Math.max(Math.abs(Math.max(x-wf,tail*.85)+.6)-.5,y-beltY),.12));if(Z>0)trim=Math.min(trim,smax(h2-.22,Math.max(...[Math.min(rect(X,y-43,.5,2.6,.1),rect(x-1.7,y-43,.5,2.6,.1),rect(X,y-45.8,2.7,.42,.1),rect(X,y-40.2,2.7,.42,.1))]),.1))}
       put(main,M.blue);if(Z>0&&y>66)for(let i=0;i<3;i++)trim=Math.min(trim,smax(core-o-.28,Math.max(Math.abs(y-(77.8-i*3)+x*.45)-.62,x-3.4),.1));put(trim,M.gold)}
     if(it==='cuirass'){ /* polished breastplate shaped by the muscle under it */
-      const hole=1.5-am,hole2=hole-6*cl((sh[1]-9-y)/3),nk=neck(3),bot=beltY+1.6-x*.12+(Z>0?-1.1*cl(1-x/3):0)-y,ridge=.45*cl(1-x/.9)*(Z>0?1:0),e=Math.max(hole,nk,bot,x-sh[0]+2);
+      const hole=1.5-am,hole2=hole-6*cl((sh[1]-9-y)/3),nk=neck(.6),bot=beltY+1.6-x*.12+(Z>0?-1.1*cl(1-x/3):0)-y,ridge=.45*cl(1-x/.9)*(Z>0?1:0),e=Math.max(hole,nk,bot,x-sh[0]+2);
       put(smax(core-o-ridge,e,.3),M.steel);
-      const e2=Math.max(hole2,nk,bot);let gold=smax(core-o-.35,Math.max(Math.abs(e2+.35)-.5,e-.15),.2);if(Z>0&&y<84){const v=y-76.8,th=Math.atan2(X,v),ar=Math.max(Math.abs(Math.hypot(X,v)-3.4)-.42,(Math.abs(th)-2.1)*3.4),hx=X-2.75,hv=v+1.95,hd=Math.max(Math.abs(hx*.8-hv*.6)*.9-(hx*.8+hv*.6)*.55-.75,(hx*.8+hv*.6)-.9);gold=Math.min(gold,smax(core-o-.55,Math.min(ar,hd),.12))} /* full range of motion: an arrow that goes all the way round */
+      const e2=Math.max(hole2,neckBand(.6),bot);let gold=smax(core-o-.35,Math.max(Math.abs(e2+.35)-.5,e-.15),.2);if(Z>0&&y<84){const v=y-76.8,th=Math.atan2(X,v),ar=Math.max(Math.abs(Math.hypot(X,v)-3.4)-.42,(Math.abs(th)-2.1)*3.4),hx=X-2.75,hv=v+1.95,hd=Math.max(Math.abs(hx*.8-hv*.6)*.9-(hx*.8+hv*.6)*.55-.75,(hx*.8+hv*.6)-.9);gold=Math.min(gold,smax(core-o-.55,Math.min(ar,hd),.12))} /* full range of motion: an arrow that goes all the way round */
       put(gold,M.gold);
       /* leather strips under the plate */
       const an4=Math.atan2(X,Z)*7/Math.PI*1.5,st=Math.abs(saw(an4)-.5);put(smax(core-.95,Math.max((st-.4)*3,beltY-4.6-y+st*st*4,y-beltY-2.6),.2),M.leather)}
     if(it==='aegis'){ /* dark plate with a pause button for a heart */
-      const hole=1.2-am,hole2=hole-6*cl((sh[1]-9-y)/3),nk=neck(1.6),bot=beltY+1.4-x*.1-y,e=Math.max(hole,nk,bot,x-sh[0]+1.5),step=.22*cl((Math.abs(y-(72.4+x*.35))-.2)*6)+.18*(y>72.4+x*.35?1:0);
-      let dk=smax(core-o+.2-step,e,.3),gold=smax(core-o-.38,Math.max(Math.abs(Math.max(hole2,nk,bot)+.35)-.5,e-.15),.2),glow=60;
+      const hole=1.2-am,hole2=hole-6*cl((sh[1]-9-y)/3),nk=neck(.4),bot=beltY-1.7-x*.06-y,e=Math.max(hole,nk,bot,x-sh[0]+1.5),step=.22*cl((Math.abs(y-(72.4+x*.35))-.2)*6)+.18*(y>72.4+x*.35?1:0);
+      let dk=smax(core-o+.2-step,e,.3),gold=smax(core-o-.38,Math.max(Math.abs(Math.max(hole2,neckBand(.4),bot)+.35)-.5,e-.15),.2),glow=60;
       if(Z>0){const v=y-77.6,dia=x*.9+Math.abs(v)*.78-3.9-(v<0?v*-.12:0);gold=Math.min(gold,smax(core-o-1.1,Math.max(dia,-dia-1.05),.2));dk=Math.min(dk,smax(core-o-.75,dia+.6,.2));glow=smax(core-o-1.15,rect(x-.85,v,.5,1.6,.15),.15);
         gold=Math.min(gold,smax(core-o-.45,Math.max(Math.abs(y-(72.4+x*.35))-.32,x-9-c),.12));glow=Math.min(glow,smax(core-o-.2,Math.max(Math.abs(x-3.4+(y-66)*.12)-.24,Math.abs(y-66.2)-3),.1))}
       else{glow=Math.min(glow,smax(core-o-.35,Math.max(x-.35,Math.abs(y-72)-7),.1))}
       /* layered shoulder plates, flicked up at the edge */
-      const L0=9+s*1.6,k=ua/L0,ps=ua/3.1,r2=1.15+.7*saw(ps)+(ua<2?.25:0),reg=Math.max(ua-L0+Math.abs(Z+.6)*.28,sh[0]-2.6-x+Math.max(0,ua)*.2);
+      const L0=9+s*1.6,k=ua/L0,ps=ua/3.1,r2=1.15+.7*lam(ps)+(ua<2?.25:0),reg=Math.max(ua-L0+Math.abs(Z+.6)*.28,sh[0]-2.6-x+Math.max(0,ua)*.2,sh[0]+up[0]*ua-x-.4-s*.3,cape?1.6-ua:-9); /* a guard over the outside of the arm, open towards his ribs */
       dk=Math.min(dk,smax(am-r2,reg,.25));gold=Math.min(gold,smax(am-r2-.28,Math.max(Math.abs(reg+.35)-.5),.15));glow=Math.min(glow,smax(am-1.75,Math.max(Math.abs(ua-3.1)-.26,reg+.8),.1));
       put(dk,M.dark);put(gold,M.gold);put(glow,M.glow)}
   }
@@ -230,31 +244,34 @@ return function(F0){
   let tufts=null,bag=null;
   if(cape){const m=W.back==='mantle'?M.red:M.green;box(m,[-CW-6,cb-2,-34-g*2],[CW+6,96,12+c*1.5],.33);box(M.gold,[-CW-6,cb-2,-34-g*2],[CW+6,cb+22,0],.26);box(M.gold,[-10,72,0],[10,92,14+c*2],.2);if(W.back==='mantle')box(M.cream,[-TX-6,72,-17-b*2],[TX+6,97,13+c*1.5],.27)}
   if(W.back==='bag'){const z=-21-b*3;box(M.green,[-15,56,z],[15,96,12+c*1.5],.27);box(M.cream,[-7,60,z-2],[7,78,-7],.2);box(M.rope,[-7,74,z],[8,96,-6],.24);}
-  if(W.back==='towel'){box(M.cream,[-11,56,-10-b*1.5],[11,96,13+c*2],.28);box(M.blue,[-11,56,0],[11,76,13+c*2],.2)}
+  if(W.back==='towel'){box(M.cream,[-13,56,-10-b*1.5],[13,97,13+c*2],.28);box(M.blue,[-13,56,0],[13,76,13+c*2],.2)}
   function capeSetup(){
     const big=W.back==='mantle',fold=(X,t)=>{const u=X/(1+t*.28);return cl(t*3)*(.35+t*1.9)*(.5+.5*Math.cos(u*.98+.6*Math.sin(u*.31+1)))**1.4+cl(t*4)*.3*(.5+.5*Math.sin(u*2.1+2))};
-    B.cape=B.drape(-1,-CW-6,CW+6,85,cb-2,1+top+(it==='aegis'?1:0),big?.13:.1,fold,1);
-    if(big){tufts=new Group(); /* fur: rows of fat pointed tufts laid over the shoulders like tiles */
-      const rows=4;for(let r=0;r<rows;r++){const k=(r+.4)/rows,n=9+r*3;for(let i=0;i<n;i++){const th=Math.PI*((i+(r%2?.5:.1))/n),ex=(5.4+all*1.2)+(sh[0]+1.6+s*.9-5.4-all)*k,ez=5+all*1.2+k*(2.2+b*1.3),X0=Math.sin(th)*ex,Z0=-Math.cos(th)*ez-1.2;if(Z0>2.6+k*4&&k>.9)continue;
-        const p=B.feel([X0,Z0>-1?90.5:100,Z0],[0,-1,0],.5+top+(it==='aegis'?.9:0)),q2=nor([Math.sin(th)*1.1,-.55,-Math.cos(th)*.95]),l=3.1+k*1.5+.7*Math.sin(i*5.3+r);
-        const m=add(p,q2,l*.45);m[1]+=.55;tufts.cone(add(p,q2,-1.6),m,1.7,1.45,.8).cone(m,add(add(p,q2,l),[0,-.7,0]),1.45,.16,.25)}}}
+    B.cape=B.drape(-1,-CW-6,CW+6,85,cb-2,1+top+(it==='aegis'?1:0)+(W.waist?.7:0),big?.13:.1,fold,1);
+    if(big){tufts=new Group(); /* fur: rows of fat pointed tufts running down from the neck, laid over each other like tiles */
+      const o=.5+top+(it==='aegis'?1.6:0),run=RX*2+Math.PI*6,N0=22,rows=4;
+      /* walk round the rail: along the back, round the shoulder, along the front */
+      for(let i=0;i<N0;i++){for(let r=0;r<rows;r++){const u=(i+(r%2?.5:0))/N0*run,th=cl((u-RX)/6,0,Math.PI),X0=Math.min(RX,u,Math.max(0,run-u)),dir=[Math.sin(th),-Math.cos(th)],front=th>2.2;if(front&&run-u<2.6)continue;
+        const lim=mix(mix(-.3,-.22,th/Math.PI),.12,Math.sin(th)**2),back=1.9*cl(1.6-th),at=k=>{const f=mix(1.15,lim,k),v=[dir[0]*Math.cos(f),Math.sin(f),dir[1]*Math.cos(f)];return B.feel(add([X0,RY,-1],v,34),v.map(q=>-q),o+back*cl(k*1.6))};
+        const p=at((r-.1)/rows),e0=at((r+1.45+.25*Math.sin(i*3.7+r))/rows),e=add(e0,nor(sub(e0,[X0*.8,RY-3,-1])),.7),m=lerp(p,e,.45),w0=1.5+.2*Math.sin(i*5.3+r);
+        if(high(p[1],p[2])>-.6)continue;m[1]+=.4;tufts.cone(p,m,w0*.9,w0,.5).cone(m,e,w0,.14,.25)}}}
   }
   function bagSetup(){const p=B.feel([0,70,-30],[0,0,1],.5+top,0)[2],p2=B.feel([3,76,-30],[0,0,1],.5+top,0)[2],z=Math.min(p,p2)-2.9;bag={z,bread:new Group().cone([-2.4,72,z],[-4.4,91,z-.6],1.75,1.45,.3),leek:new Group().cone([3,72,z],[3.6,84,z-.4],1.1,1.1,.4).cone([3.6,84,z-.4],[6.4,91.5,z-2],1,.3,.4).cone([3.6,84,z-.4],[3.6,93,z+.4],1,.25,.4).cone([3.6,84,z-.4],[1.6,90,z-2],.9,.25,.4)}}
   function onBack(X,y,Z,x,am,core,put){const K=W.back;if(!K||y<5)return;
     if(cape){if(y>97)return;const big=K==='mantle',m=big?M.red:M.green;const bd=y>70?bodyD(y,core,am):60;let d=60,e=9;
-      if(Z<2&&y<87){const t=cl((85-y)/(85-cb)),wd=mix(sh[0]-1.5,CW+(big?2.5:1.2),Math.sqrt(t))+.35*Math.sin(y*.35);e=Math.max(x-wd,cb+.5*Math.sin(X*.8)-y,y-85.4);d=smax(B.hang(B.cape,X,y,Z,.7),e,.35)}
+      if(Z<2&&y<87){const t=cl((85-y)/(85-cb)),wd=mix(sh[0]-1.5,CW+(big?2.5:1.2),Math.sqrt(t))+.35*Math.sin(y*.35);e=Math.max(x-wd,cb+.5*Math.sin(X*.8)-y,y-85.4);d=smax(B.hang(B.cape,X,y,Z-1.3*cl((y-79)/6),.7),e,.35)}
       if(y>76){ /* the yoke over the shoulders, open at the throat */
-        const n=neckR(x,Z),o=top+(it==='aegis'?1:0),yo=smax(bd-o-(big?.45:.85),Math.max(-n-.2,x-(sh[0]+.5),Z>0?83.2-y+cl(3-x)*1.2:79-y,Z-3.6-c*.6,y-95+cl((Z+2)/5)*6.5*cl((7-x)/2)),.35);d=smin(d,yo,1);
-        const col=smax(smax(Math.abs(n-.8-(y-87)*.18)-.5,Math.max(y-91-cl(-Z/4)*1.6,85-y),.3),Z-.8,.3);d=smin(d,col,.7);
-        if(!big){const back=cl((-Z+1)/6);d=smin(d,Math.max(Math.hypot(n-1-back*.6,y-88.2-back*1.2)-(1+back*1.35),Z-3),1);d=smin(d,(Math.hypot(x/(6.8+b*.5),(y-82.5)/6.6,(Z+8+b*1.8)/(3+b*.4))-1)*2.8,1.2)}}
+        const n=neckR(x,Z),o=top+(it==='aegis'?1.6:0),yo=smax(bd-o-(big?.45:.85),Math.max(-n-.2,below(x,y,Z,.12,-.32,-.95),Z>0?3+all*.6-x+cl((y-80)/4)*1.2:-9,high(y,Z)),.4);d=smin(d,yo,1);
+        if(big){const col=smax(smax(Math.abs(n-.8-(y-87)*.18)-.5,Math.max(y-90-cl(-Z/4)*3,85-y),.4),Z+1.2,.5);d=smin(d,col,.7)}
+        else d=smin(d,smax(hoodDown(x,y,Z,bd,o+.3),Z>0?3.2+all*.6-x:-9,.5),.6)}
       put(d,m);
       if(Z<0&&y<cb+22){const h2=B.hang(B.cape,X,y,Z,.7);let t=Math.abs(e+1.1)-.55+(y>cb+4?9:0);if(big)t=Math.abs(e+1)-.6+(y>cb+4?9:0);
         else{const v=y-cb-2.6,r=Math.hypot(X,v),a8=Math.atan2(X,v)/Math.PI*8;t=Math.min(t,Math.max(r-4.1,-v),Math.max(Math.abs(saw(a8+.5)-.5)*r*.39-.6*cl((10.4-r)/5),5.2-r,r-(Math.round(a8)%2?8.6:10.6),-v))} /* a sun coming up over the hem */
         put(smax(h2-.2,t,.12),M.gold)}
-      if(big&&y>70)put(tufts.d(x,y,Z,30),M.cream);
-      if(Z>0&&y>70){const cy=big?79.6:82.6,cx=big?5.6+c*.3:4.4+all; /* clasps and a chain */
-        const o=top+(it==='aegis'?.6:0),sg=big?1.9:.8,yc=cy+.6-sg*(1-(x/cx)**2);let k=smax(core-o-1.35,Math.hypot(x-cx,y-cy-.6)-1.75,.25);k=Math.min(k,smax(core-o-1.7,Math.abs(Math.hypot(x-cx,y-cy-.6)-1.2)-.3,.15));
-        if(x<cx)k=Math.min(k,Math.hypot(core-o-.65,(y-yc)*.85)-.46-.16*Math.cos(X*5));put(k,M.gold)}}
+      if(big&&y>70)put(smin(tufts.d(x,y,Z,30),smax(Math.min(bd-top-(it==='aegis'?1.6:0)-.95,Z<0&&y<87?d-.45:60),Math.max(.4-neckR(x,Z),below(x,y,Z,.2,-.14,-.22),Z>0?2.6-x:-9,high(y,Z)-.4-cl(-Z/3)*1.6),.5),.5),M.cream);
+      if(Z>0&&y>70){const cy=big?79.4:80.4,cx=4.4+all*.8; /* clasps and a chain */
+        const o=top+(it==='aegis'?1:0),lift=big?.9:.5,sg=big?1.9:.8,yc=cy+.6-sg*(1-(x/cx)**2);let k=smax(core-o-1.35-lift,Math.hypot(x-cx,y-cy-.6)-1.75,.25);k=Math.min(k,smax(core-o-1.7-lift,Math.abs(Math.hypot(x-cx,y-cy-.6)-1.2)-.3,.15));
+        if(x<cx)k=Math.min(k,Math.hypot(core-o-.65-lift*(x/cx)**2,(y-yc)*.85)-.46-.16*Math.cos(X*5));put(k,M.gold)}}
     if(K==='bag'&&y>54&&y<96){ /* a supermarket bag with ambitions: bread, a leek and a heart */
       const z=bag.z,v=y-68.5,wd=6.6+.5*Math.sin(v*.5)-cl(-v/9)*.4,q3=[x-wd+1,Math.abs(v)-8,Math.abs(Z-z)-2.7-.5*Math.cos(X*.4)],bx=Math.hypot(...q3.map(k=>Math.max(k+.6,0)))+Math.min(Math.max(...q3)+.6,0)-1+.09*Math.sin(X*1.3+v*.8);
       const hollow=smax(bx,-(Math.max(x-wd+1.2,Math.abs(Z-z)-1.6,74-y)),.3),sx=6.6+s*.4+b*.5+Math.max(0,79-y)**2*.03,st=smax(core-top-.75,Math.max(Math.abs(x-sx)-1.05,(Z>0?70:73)-y,y-92.5,am<.9?.9-am:-9),.25);
@@ -262,39 +279,39 @@ return function(F0){
       put(Z<z?smax(bx-.22,heart(X,y-68.6,5.2),.1):60,M.cream);
       const br=bag.bread.d(X,y,Z,30);put(br+.22*cl(1-Math.abs(saw((y+X*1.2)/2.7)-.5)*7)*(Z<z?1:0),M.rope);put(bag.leek.d(X,y,Z,30),M.green)}
     if(K==='towel'&&y>56&&y<96){ /* round the neck, ends hanging clear of the chest */
-      const n=neckR(x,Z),bd=bodyD(y,core,am);
-      const roll=smax(Math.min(smax(bd-top-1.25,Math.max(n-3.4,-n-.4),.4),Math.hypot(n-1.1,y-88-b*.3)-1.6),Math.max(84-y,y-90+cl(Z/4)*1.5-cl(-Z/5)*1.5,Z-4.5),.5),yb=X>0?63.5:67,x0=5.4+all*.6,wd=2.5+.15*Math.sin(y);let e=Math.max(x-x0-wd,x0-wd-x,yb-y);
-      let d=roll;if(Z>0&&y<87){const h2=B.hang(B.towel,X,cl(y,60,84),Z,.62);const over=smax(core-top-1.15,Math.max(Math.abs(x-x0)-wd,83-y),.3);d=smin(smin(d,over,.8),smax(h2,Math.max(e,y-85),.35),.6);put(smax(h2-.18,Math.max(e+.1,Math.min(Math.abs(y-yb-2.4)-.7,Math.abs(y-yb-4.3)-.35)),.1),M.blue)}
+      const n=neckR(x,Z),bd=bodyD(y,core,am),x0=6.3+all*1.7,wd=2.5+.12*Math.sin(y),fr=cl(Z/4),v=mix((n-.8)*.8,x-x0,fr),yb=X>0?63.5:67; /* one strip: round the neck behind, straight down in front */
+      let d=smax(bd-top-.8-(.35+.3*Math.cos(v*2.6))*(1-fr*.7),Math.max(Math.abs(v)-wd-.2*(1-fr),mix(83.9,82,fr)-y,high(y,Z)-.8*fr),.8);
+      if(Z>0&&y<87){const h2=B.hang(B.towel,X,cl(y,60,84),Z,.62),e=Math.max(Math.abs(x-x0)-wd,yb-y);d=smin(d,smax(h2,Math.max(e,y-84.5),.35),1);put(smax(h2-.18,Math.max(e+.1,Math.min(Math.abs(y-yb-2.4)-.7,Math.abs(y-yb-4.3)-.35)),.1),M.blue)}
       put(d,M.cream)}
   }
 
   /* ================= feet ================= */
   const feet=W.feet,FB=(m,y0,y1,st,x1=5.5+f*.5,only)=>pair(m,[an[0]-x1,y0,-9.5-f*.6],[an[0]+x1,y1,11.5],st,only),bare=feet==='sock'?-1:0;
-  if(feet!=='greaves'&&feet!=='boots'){FB(M.sock,4.5,16,.25,undefined,bare);FB(4,-.6,10,.26,undefined,bare)}if(!feet||bare){FB(3,-.5,13,.28,undefined,bare);FB(2,1,10,.25,undefined,bare)}
+  if(feet!=='greaves'&&feet!=='boots'){FB(M.sock,2.5,16,.25,undefined,bare);FB(4,-.6,10,.26,undefined,bare)}if(!feet||bare){FB(3,-.5,13,.28,undefined,bare);FB(2,1,10,.25,undefined,bare)}
   ({sock(){for(const m of[M.orange,M.blue,M.cream])FB(m,-.6,24,.24,undefined,1)},plimsolls(){FB(M.black,-.6,12,.24);FB(M.cream,-.6,12,.22)},flats(){FB(M.red,-.6,14,.24);FB(M.cream,-.6,14,.2);FB(M.gold,3,14,.2)},
     boots(){FB(M.leather,-.6,24,.26,6+f);FB(M.black,-.6,18,.24,6+f);FB(M.gold,3,24,.2,6+f);FB(M.rope,17,25,.24,6+f)},greaves(){const x1=7+q*.6+f*.4;FB(M.steel,-.6,38,.24,x1);FB(M.dark,-.6,14,.26,x1);FB(M.gold,-.6,38,.2,x1);FB(M.black,8,28,.24,x1);FB(M.glow,26,36,.18,x1)}})[feet]?.();
   function onFeet(X,y,Z,x,core,P,put){if(y>40||(y>18&&!feet))return;
     const sd=P.shoe.d(x,y,Z,60),so=P.sole(x,y,Z),sx=x-an[0],leg=core,odd=feet==='sock'&&X>0;
-    const sock=(y1=13.4)=>put(smax(leg-.34,Math.max(y-y1,7-y),.2),M.sock);
+    const sock=(y1=13.4)=>put(smax(leg-.34,Math.max(y-y1,3.5-y),.2),M.sock);
     const upTo=(d,line2,k=.35)=>smax(d,y-line2,k),slope=Z>0?-cl(Z/2)*1.4:0;
     const laces=(m,off,z0,z1)=>{if(Z>z0-1&&Z<z1+1&&y>3)put(smax(sd-off,Math.max(Math.abs(sx-.2)-1.35,Math.abs(saw((Z-z0)/1.15)-.5)*1.15-.3,z0-Z,Z-z1),.12),m)};
     if(!feet||(feet==='sock'&&!odd)){put(sd,3);put(so,4);put(P.trim(x,y,Z),2);put(smax(leg-.34-.1*cl((y-11.2)*3),Math.max(y-12.8,5-y),.3),M.sock)}
     if(odd){ /* one splendid sock, no shoe */
-      const foot=smax(sd+.42,-y+.15,.3),d=smin(foot,smax(leg-.55,Math.max(y-20,6-y),.25),1.2),v=y<9.5?(Z+6.2)*.9+y*.25:y+3.4,st=(Math.abs(saw(v/5.2)-.5)-.25)*5.2,cap=Math.min(5.2-Z,Math.max(Z+2.4,y-5))*.9;
+      const d=smin(smax(B.sock.d(x,y,Z,60),.12-y,.4),smax(leg-.55,Math.max(y-20,5-y),.3),1.6),v=y<9.5?(Z+6.2)*.9+y*.25:y+3.4,st=(Math.abs(saw(v/5.2)-.5)-.25)*5.2,cap=Math.min(5.2-Z,Math.max(Z+2.4,y-5))*.9;
       put(smax(d,Math.max(st,-cap),.06),M.orange);put(smax(d,Math.max(-st,-cap),.06),M.blue);put(Math.min(smax(d,cap,.06),smax(leg-.85,Math.abs(y-19.6)-1.1,.25)),M.cream)}
     if(feet==='plimsolls'){ /* school hall classics */
       sock(12);put(upTo(sd-.05,7+slope),M.black);put(Math.min(smax(sd-.22,Math.max(6.5-Z-Math.abs(sx)*.3,y-4.4),.2),smax(sd-.25,Math.abs(y-1.9)-.5,.12)),M.cream);put(so,4);
       put(smax(sd-.25,Math.max(Math.abs(Z-2.4)-.9,Math.abs(sx)-2.6,3-y),.12),M.sock)}
     if(feet==='flats'){ /* low, wide and red, with one wide strap */
-      sock(14.5);put(upTo(sd-.12,9.6+slope),M.red);put(smax(so+.1,y-1.1,.2),M.cream);laces(M.cream,.42,4.1,6.6);
-      const st=(y-6.4)*.55+(Z-1.2)*.62;put(Math.min(smax(sd-.5,Math.abs(st)-.62,.2),smax(sd-.3,Math.abs(y-8.9-slope)-.4,.12)),M.cream);put(smax(sd-.85,Math.max(Math.abs(st)-.8,Math.abs((Z-1.2)*.66-(y-6.4)*.75+1.6)-.55,.6-sx),.15),M.gold)}
+      sock(14.5);put(smax(upTo(sd-.12,9.6+slope),1.2-y,.2),M.red);put(so,M.cream);laces(M.cream,.42,4.1,6.6);
+      const st=(Z-2.1+(y-5)*.45)*.91;put(Math.min(smax(sd-.5,Math.max(Math.abs(st)-.75,2-y),.2),smax(sd-.3,Math.abs(y-8.9-slope)-.4,.12)),M.cream);put(smax(sd-.85,Math.max(Math.abs(st)-1,Math.abs(y-4.6)-.75,1-sx),.15),M.gold)}
     if(feet==='boots'){ /* tall, buckled, on a heavy sole */
-      const h1=20.5+(Z>0?1:0),d=smin(sd-.35,smax(leg-1+.12*Math.sin(y*1.6+Z*.4)*cl((15-y)/5),Math.max(y-h1,5-y),.3),1.6);put(d,M.leather);
+      const h1=20.5+cl(Z/4+.5),d=smin(sd-.35,smax(leg-1+.12*Math.sin(y*1.6+Z*.4)*cl((15-y)/5),Math.max(y-h1,5-y),.3),1.6);put(d,M.leather);
       put(Math.min(smax(leg-1.75-(y-h1+2.5)*.12,Math.abs(y-h1+1)-1.35,.4)),M.rope);
       put(Math.min(so-.25,smax(d-.35,Math.max(Math.abs(y-14.6)-.7),.15),smax(d-.35,Math.max(Math.abs((y-6.4)*.8+(Z-1)*.6)-.75),.15),smax(d-.25,Math.max(5.9-Z,y-3.8),.15)),M.black);
       const o=sx>0?1:-1,buck=(v,z0)=>{const r=rect(v,Z-z0,1.05,1.15,.25);return smax(d-.75,Math.max(r,-r-.42,-sx),.12)};put(Math.min(buck(y-14.6,.2),buck((y-6.4)*.9,1)),M.gold)}
     if(feet==='greaves'){ /* dragon-scaled shins and a winged knee, for legs that turn up */
-      const v=(27.6-y)+Math.abs(sx-(kn[0]-an[0])*cl((y-6)/23))*.75,off=.75+.62*saw(v/4.3),fr3=-(Z+.2-(kn[2]-an[2])*cl((y-6)/23)*.4)+(y<12?-1.5:0);
+      const v=(27.6-y)+Math.abs(sx-(kn[0]-an[0])*cl((y-6)/23))*.75,off=.75+.62*lam(v/4.3),fr3=-(Z+.2-(kn[2]-an[2])*cl((y-6)/23)*.4)+(y<12?-1.5:0);
       const shin=smax(leg-off,Math.max(fr3,y-26.6,6.5-y),.25);put(shin,M.steel);put(Math.min(smin(sd-.25,smax(leg-.8,Math.max(y-11.5,5-y),.2),1.2),so-.15),M.dark);
       put(smax(leg-.75,Math.max(Math.min(Math.abs(y-22)-.8,Math.abs(y-14.5)-.7),fr3>0?-9:3),.2),M.black);
       const kd=[x-kn[0],y-kn[1]-.2,Z-kn[2]],kz=2.4+q*.5,sp=Math.abs(kd[0]),cop=smax(leg-1.35,Math.max(rect(kd[0]*(1+.05*kd[1]),kd[1],3.1+q*.35,3,1.4),-kd[2]+.4),.35);
@@ -362,8 +379,10 @@ return function(F0){
       put(shorts(x,y,Z,core),1);
     }
     const p=[x,y,Z];
-    onWaist(X,y,Z,x,core,put);if((hand||raw.cuffs)&&x>8)onHands(X,p,am,put);if(held&&x>6)onHeld(X,y,Z,x,put);
-    onTop(X,y,Z,x,p,am,core,put);onBack(X,y,Z,x,am,core,put);onFeet(X,y,Z,x,core,P,put);
+    /* at the waist everything is measured from the shorts as well, so the waistband can never peep out (its little step is taken off again, or it would show through) */
+    const cw=y<beltY+4&&y>beltY-9?smin(core,shorts(x,y,Z,core)+.16*cl((y-beltY+2.1)*4),.5):core;
+    onWaist(X,y,Z,x,cw,put);if((hand||raw.cuffs)&&x>8)onHands(X,p,am,put);if(held&&x>6)onHeld(X,y,Z,x,put);
+    onTop(X,y,Z,x,p,am,cw,put);onBack(X,y,Z,x,am,core,put);onFeet(X,y,Z,x,core,P,put);
   }
   return{onHead,onHair,onBody}};
 })();

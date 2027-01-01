@@ -2,12 +2,23 @@
 precision highp float;in vec3 P,N,W;in vec4 X;out vec4 O;
 uniform vec3 eye,skin,hairc,rimc,kitc,irisc;uniform int st,face;uniform float out_,turn,hc,hy,belt,hem;uniform vec3 key;uniform float dots;
 /* one muscle group lit up: lit 1-8 = shoulders chest back arms quads hamstrings glutes calves, 0 none */
-uniform int lit;uniform vec3 litc,sho,elb,kne;uniform float lita,gz[8];
+uniform int lit;uniform vec3 litc,sho,elb,kne;uniform float lita,gz[8];uniform vec3 wkey;/* where the shadow light really is, in the world */uniform int cut; /* haircut: 0 short 1 buzz 2 long 3 curly 4 bun */
 float h1(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float aa(float d){float w=fwidth(d)*.75+1e-5;return smoothstep(w,-w,d);}
 float seg(vec2 p,vec2 a,vec2 b,float r0,float r1){vec2 q=p-a,d=b-a;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(r0,r1,t);}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+/* ---- the real face: curves in head units, x measured from the middle of the eye (or the nose for the mouth) ---- */
+float lidUp(float x){float t=1.-x*x/1.6;return t<0.?0.:.49*pow(t,.62)*(1.-.10*x);}
+float lidDn(float x){float t=1.-x*x/1.6;return t<0.?0.:-.35*pow(t,.8)*(1.+.12*x);}
+float mouthY(float x){float a=abs(x);return 96.5+.035*x+.125*x*x-.07*exp(-a*a*9.);}
+float bell(float d,float w){d/=w;return exp(-d*d);}
+/* shallow relief too fine for the mesh: eyelid fold, parting of the lips, groove under the nose, smile lines */
+float relief(vec2 p){float a=abs(p.x),x=a-1.98,y=p.y-100.6-x*.09,o=smoothstep(1.5,1.,abs(x)),d=0.;
+ d-=.07*bell(y-lidUp(x)-.24-.05*x,.1)*o;d+=.05*bell(y-lidUp(x)-.05,.09)*o;d+=.045*bell(y-lidDn(x)+.07,.08)*o;
+ d-=.035*bell(y+.86+.1*x,.2)*smoothstep(1.2,.3,abs(x));
+ float m=p.y-mouthY(p.x);d-=.12*bell(m,.09)*smoothstep(1.75,1.4,a);d+=.05*bell(m-.3,.17)*smoothstep(1.2,.5,a);d-=.05*bell(a,.15)*smoothstep(97.,97.2,p.y)*smoothstep(98.,97.7,p.y);
+ return d;}
 void main(){
  vec3 n=normalize(N),v=normalize(eye-W);
  /* stage lights stay put while he turns, so key is written as seen from the camera: right, up, towards us */
@@ -17,7 +28,7 @@ void main(){
  int m=int(X.x+.5);float ao=X.y,cv=X.w;bool head=h.y>93.9&&length(P.xz)<11.;
  vec3 c=skin;float rough=.42,spec=.35;
  if(m==1){c=kitc;rough=.75;spec=.1;if(P.y>belt-1.9||(abs(P.z+.9)<.9&&abs(n.x)>.55&&abs(P.x)>4.))c=mix(kitc,rimc,.45);}if(m==2){c=mix(kitc,rimc,.75);rough=.5;spec=.3;}if(m==3){c=mix(kitc,rimc,.12);rough=.7;spec=.15;}if(m==4){c=lin(vec3(.88));if(P.y<.55)c=mix(kitc,rimc,.12);rough=.6;}
- if(m==13){c=lin(vec3(.95));rough=.9;spec=.05;}if(m==5){c=hairc;rough=.45;spec=.4;if(st!=1)c=mix(c,mix(skin*.5,hairc,.55),smoothstep(102.8,99.8,h.y));}if(m==7){c=lin(vec3(.62,.66,.74));rough=.28;spec=1.6;}if(m==11){c=lin(vec3(.98,.74,.25));rough=.25;spec=1.6;}if(m==12){c=lin(vec3(.12,.12,.15));rough=.5;}if(m==8){c=lin(vec3(.72,.1,.16));rough=.85;spec=.08;}
+ if(m==13){c=lin(vec3(.95));rough=.9;spec=.05;}if(m==5){c=hairc;rough=.45;spec=.4;if(st>1)c=mix(c,mix(skin*.5,hairc,.55),smoothstep(102.8,99.8,h.y));}if(m==7){c=lin(vec3(.62,.66,.74));rough=.28;spec=1.6;}if(m==11){c=lin(vec3(.98,.74,.25));rough=.25;spec=1.6;}if(m==12){c=lin(vec3(.12,.12,.15));rough=.5;}if(m==8){c=lin(vec3(.72,.1,.16));rough=.85;spec=.08;}
  /* loot: 14 on. metal = steel-like shading, glow = lights itself */
  bool metal=m==7||m==11||m==20||m==23;float glow=0.;
  if(m>=14){vec3 t=m==14?vec3(.93,.9,.82):m==15?vec3(.3,.42,.6):m==16?vec3(.95,.5,.16):m==17?vec3(.16,.42,.28):m==18?vec3(.5,.29,.16):m==19?vec3(.5,.2,.66):m==20?vec3(.27,.29,.37):m==21?vec3(.35,.95,.95):m==22?vec3(.93,.16,.4):m==23?vec3(.36,.6,.52):m==24?vec3(.45,.76,.95):m==25?vec3(.82,.63,.38):m==26?vec3(.16,.32,.74):vec3(.16,.22,.37);
@@ -25,3 +36,10 @@ void main(){
  vec3 alb=c;float ax=abs(h.x);
  if(out_>0.){vec3 k=st==3?c*.02+vec3(.003,.003,.01):c*c*.16+vec3(.004,.002,.01);O=vec4(pow(k,vec3(1./2.2)),1.);return;}
  float skinM=m==0?1.:0.;
+
+ /* turns a direction from head space to the world and back, whatever pose he is in: found from how the drawn triangle moved */
+ mat3 HW=mat3(1.);if(st==0&&(head||m==5)){vec3 a=dFdx(P),b=dFdy(P),A=dFdx(W),B=dFdy(W),p2=cross(a,b),w2=cross(A,B);float k=length(p2)*length(a);
+  mat3 T=mat3(cs,0.,-sn,0.,1.,0.,sn,0.,cs);
+  if(k>1e-14){a=normalize(a);p2=normalize(p2);A=normalize(A);w2=normalize(w2);HW=mat3(A,cross(w2,A),w2)*transpose(mat3(a,cross(p2,a),p2));}
+  HW=HW*T;}
+ float eyeR=0.,lipM=0.,stub=0.; /* real style: 1 on the wet eye, the lips, whiskers */

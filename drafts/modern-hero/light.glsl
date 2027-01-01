@@ -1,4 +1,4 @@
-/* What every style's lighting can use. Everything here is worked out per pixel, so edges stay clean on a coarse mesh; the baked light shadow (X.z) is not used. */
+/* What every style's lighting can use. Everything here is worked out per pixel, so edges stay clean on a coarse mesh; only the real style uses the light shadow worked out per point (X.z), because it is soft there. */
  float nl=dot(n,l),nv=max(dot(n,v),0.),fr=pow(1.-nv,4.);vec3 hv=normalize(l+v);float nh=max(dot(n,hv),0.);
  /* rim: a band down the side away from the key light, and a fainter one on the near side */
  float edge=smoothstep(.3,.95,1.-max(vn.z,0.)),open=smoothstep(.62,.9,ao),rim=edge*smoothstep(.1,.75,vn.x+vn.y*.25)*open,rim2=edge*smoothstep(.3,.9,-vn.x+vn.y*.25)*open;

@@ -17,7 +17,7 @@ function make(z,st,gear,look){
     const x=Math.abs(X);ed[0]=60;em=0;let d,am=60,core;
     if(layer===5||layer===6){if(y>88)headAt(X,y,Z);return ed[0]}
     if(y>88){d=smin(headAt(X,y,Z),torso.d(x,y,Z,60),.9);am=arm.d(x,y,Z,d+5);d=smin(d,am,2.3);core=d}
-    else{const to=y>hipY-14?torso.d(x,y,Z,60):60,lg=y<hipY+13?leg.d(x,y,Z,60):60;core=smin(to,lg,1.6);am=y>42?arm.d(x,y,Z,60):60;d=y>66?smin(core,am,1+cl((y-76)/5)*1.3):Math.min(core,am)}
+    else{const to=y>hipY-14?torso.d(x,y,Z,60):60,lg=y<hipY+13?leg.d(x,y,Z,60):60;core=smin(to,lg,1.6);am=y>42?arm.d(x,y,Z,60):60;d=y>66?smin(core,am,1+cl((y-76)/5)*1.3):Math.min(core,am);const g=Math.min(.5,(80.8-F.s*.65-y)*.35);if(g>-1.5)d=-smin(-d,Math.abs(core-am)*.5-g,2)}
     if(layer===0)return d;
     P.onBody(X,y,Z,x,am,core,P,put);
     if(layer<0&&d<=ed[0]){em=0;return d}
@@ -26,7 +26,7 @@ function make(z,st,gear,look){
   const f=(X,y,Z)=>{const v=d(X,y,Z);return[v,layer>0?layer:em]};
   /* how much nearer the arm is than the rest of him: tells a hand from the thigh beside it */
   const arms=(X,y,Z)=>{const x=Math.abs(X);return Math.min(torso.d(x,y,Z,60),leg.d(x,y,Z,60))-arm.d(x,y,Z,60)};
-  return{f,d,arms,only:l=>{layer=l},hem:F.hem,hc:F.hc,hy,info:F}}
+  return{f,d,arms,only:l=>{layer=l},strand:P.strandAt&&((X,y,Z)=>P.strandAt(X*cs-Z*sn,y,X*sn+Z*cs)),hem:F.hem,hc:F.hc,hy,info:F}}
 return{make};
 })();
 if(typeof module!=='undefined')module.exports=Body;
