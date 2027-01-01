@@ -49,52 +49,62 @@
    /* ear: the fold inside the rim */
    if(ax>4.3){vec2 r=vec2(h.z+.75,h.y-99.9);float d=length(r*vec2(1.25,.85))-.72;c=mix(c,shade,min(aa(d),1.-aa(length((r-vec2(-.05,-.3))*vec2(1.5,1.))-.5)));}
   }else{
-   /* ---- real: colour on sculpted features, and an eye worked out per pixel so its edge is clean on any mesh ---- */
+   /* ---- real: painted. Every edge here is worked out per pixel, so it is as crisp as the picture allows. Light and shadow come in light-real.glsl ---- */
+   if(ax>3.9&&h.z<1.){vec2 r=vec2((h.z+.85)*1.25,(h.y-100.05)*.95);float w=.06,o1=length(r*vec2(1.,.72))-.78,o2=length((r-vec2(.05,.05))*vec2(1.,.72))-.56,bowl=length((r-vec2(.16,-.38))*vec2(1.15,.85))-.4;
+    c*=mix(vec3(1.),vec3(.62,.42,.4),.75*smoothstep(w,-w,max(o1,-o2))*smoothstep(-1.1,-.3,r.y));c*=mix(vec3(1.),vec3(.4,.22,.21),.85*smoothstep(.1,-.1,bowl));c*=vec3(1.02,.93,.91);}
    if(h.z>0.){
-   float fine=smoothstep(.16,.03,px),hairy=mix(.5,ns(vec3(h.x*11.,h.y*4.,h.z*11.)),fine);
-   vec2 e=vec2(ax-1.85,h.y-100.55)*1.1;e.y-=e.x*.09;float up=lidUp(e.x),dn=lidDn(e.x),inW=smoothstep(1.32,1.2,abs(e.x));
-   /* skin zones: rosier cheeks, nose and lids, a cooler jaw */
-   float rosy=smoothstep(1.9,.2,length(vec2(ax-3.,h.y-98.9)))*.55+smoothstep(1.1,.2,length(vec3(h.x,h.y-98.6,h.z-5.6)))*.5;
-   c*=mix(vec3(1.),vec3(1.05,.87,.84),rosy*.5);
-   c*=mix(vec3(1.),vec3(.86,.74,.72),smoothstep(1.05,.3,length(e*vec2(.62,1.)-vec2(0.,.12)))*mix(.2,.55,smoothstep(.13,.05,px))); /* lids */
-   /* relief as a tilt of the surface */
-   float E=max(.03,px*.6),r0=relief(f);vec2 gr=vec2(relief(f+vec2(E,0))-r0,relief(f+vec2(0,E))-r0)/E;gr=clamp(gr,-1.2,1.2)*mix(.0,1.,smoothstep(.085,.04,px)); /* softer when he is small, or lids read as spectacles */n=normalize(n-HW*vec3(gr,0.)*smoothstep(1.,2.6,h.z)*.8);
-   /* nostrils and the crease round the wings */
-   c*=1.-mix(.5,1.,smoothstep(.13,.05,px))*vec3(.5,.6,.62)*smoothstep(.3,.08,length(vec2((ax-.42)*.95,(h.z-5.3)*.6)))*smoothstep(98.6,98.3,h.y)*smoothstep(97.6,97.9,h.y);
+   float big=smoothstep(.13,.05,px),fine=smoothstep(.09,.03,px); /* big: 1 close up, 0 when he is small */
+   #define ED(d,s) smoothstep(max(s,px*.6),-max(s,px*.6),d)
+   vec2 e=vec2(ax-EYE.x,h.y-EYE.y);e.y-=e.x*.115;float up=lidUp(e.x),dn=lidDn(e.x);
+   /* skin: three soft zones, light and golden above, rosy across the middle, cooler round the jaw */
+   c*=mix(vec3(1.),vec3(1.02,.91,.89),.45*smoothstep(1.7,.1,length(vec2(ax-2.9,(h.y-98.8)*1.15)))+.5*smoothstep(1.,.1,length(vec2(h.x,(h.y-98.7)*.9))));
+   c*=mix(vec3(1.),vec3(1.03,1.02,.98),smoothstep(102.,104.,h.y));
+   /* eye socket: one soft warm pool, darkest under the inner end of the brow */
+   c*=mix(vec3(1.),vec3(.66,.46,.43),.8*smoothstep(1.,.2,length(vec2((e.x+.1)/1.7,(e.y-.42)/.72))));
+   /* lid fold */
+   {float fy=up+.2+.05*e.x,w=LW(.045)*(1.-.5*abs(e.x));c*=mix(vec3(1.),vec3(.4,.24,.23),ED(abs(e.y-fy)-w,.08)*smoothstep(1.15,.75,abs(e.x-.05))*mix(.35,1.,big));
+    c*=mix(vec3(1.),vec3(1.16,1.1,1.08),ED(max(up-e.y,e.y-fy+.04),.04)*big*.6);}
    /* lips */
-   float my=mouthY(h.x),lx=ax/1.72,uT=.44*(1.-pow(min(lx,1.),1.7))+.045*bell(ax-.34,.22),lT=.58*(1.-pow(min(ax/1.5,1.),2.2)),dy=h.y-my;
-   lipM=dy>0.?smoothstep(.09,-.09,dy-uT):smoothstep(.12,-.1,-dy-lT);lipM*=smoothstep(1.72,1.4,ax);
-   c=mix(c,c*(dy>0.?vec3(.78,.55,.54):vec3(.9,.6,.59)),lipM);
-   c*=1.-smoothstep(1.3,.15,abs(dy)/LW(.075))*smoothstep(1.82,1.5,ax)*vec3(.6,.72,.72);
-   c*=1.-.16*bell(h.y-my+.86,.16)*smoothstep(.9,.2,ax);
-   /* brow: hairs that fan up at the nose end and lie flat toward the temple */
-   vec2 b=q;b.y-=h.x>0.?.07*smoothstep(1.2,2.6,ax):0.;float bt=clamp((b.x-.82)/2.95,0.,1.),by=101.52+.95*bt-.85*bt*bt*bt*(.55+.35*bt),bh=mix(.36,.13,smoothstep(.35,1.,bt))*smoothstep(-.02,.14,bt);
-   float hx=b.x*7.-(b.y-by)*mix(2.,9.,bt),strand=mix(.55,ns(vec3(hx*1.3,b.y*1.6,side*3.)),fine),bd=abs(b.y-by)-max(bh,px*.7);
-   float bm=smoothstep(.13,-.13,bd+.2*(.55-strand))*smoothstep(.72,.98,b.x)*smoothstep(3.86,3.6,b.x);
-   c=mix(c,mix(hairc,skin*.18,.35)*(.45+.5*strand),bm*.92);stub=bm;
-   /* an old nick through his left brow */
-   {float d=abs(h.x-2.55-(h.y-101.9)*.35);float k=smoothstep(.13,.05,d)*smoothstep(1.05,.75,abs(h.y-101.85));c=mix(c,skin*vec3(1.12,.88,.84),k*.85);stub*=1.-k;}
-   /* whiskers; clean shaven keeps a faint cool shadow */
-   float soft=smoothstep(.5,-.5,whisk+.35*(hairy-.5)),full=smoothstep(.3,-.25,whisk+.4*(hairy-.5)),ln=mix(.5,ns(vec3(h.x*9.+h.y,h.y*2.4,h.z*7.)),fine);
-   if(face!=3&&face!=1)full=0.;if(face==0)c=mix(c,c*vec3(.86,.87,.92),soft*.4*(1.-lipM));
-   else if(face==2)c=mix(c,mix(skin*.42,hairc*.8,.55),soft*(1.-lipM)*(.42+.3*fine*(ns(P*15.)-.5)));
+   float my=mouthY(h.x),lx=ax/1.62,dy=h.y-my,uT=.3*(1.-pow(min(lx,1.),1.8))+.07*bell(ax-.3,.24)-.02*bell(ax,.14),lT=.43*(1.-pow(min(ax/1.45,1.),2.3));
+   lipM=dy>0.?ED(dy-uT,.05):ED(-dy-lT,.07);lipM*=smoothstep(1.64,1.42,ax);
+   c=mix(c,skin*(dy>0.?vec3(.55,.3,.29):vec3(.86,.5,.47)),lipM*mix(.75,.9,big));
+   c=mix(c,skin*vec3(.16,.06,.06),ED(abs(dy)-LW(.032+.03*bell(ax,.5)),.03)*smoothstep(1.74,1.45,ax)*.9);
+   /* nostrils */
+   c=mix(c,skin*vec3(.13,.055,.055),ED(length(vec2((ax-.4)/.17,(h.z-4.85)/.26))-1.,.3)*smoothstep(98.55,98.4,h.y)*smoothstep(97.8,98.,h.y)*.65);
+   /* a breath of the fold from nose to mouth corner */
+   {float u=clamp((98.35-h.y)/1.5,0.,1.);c*=mix(vec3(1.),vec3(.8,.62,.6),.55*bell(ax-1.08-.62*u-.1*u*u,.13)*smoothstep(0.,.25,u)*smoothstep(1.,.55,u));}
+   /* the soft pocket of shade under the lower lip */
+   {float u=ax/.95;c*=mix(vec3(1.),vec3(.5,.34,.35),.72*smoothstep(.16,-.1,abs(h.y-96.+.1*u*u)-.15*(1.-u*u)));}
+   /* ear: the fold inside the rim, then the bowl */
+   /* whiskers: one even cool tone with a soft edge; a beard is hair */
+   float ln=mix(.5,ns(vec3(h.x*9.+h.y,h.y*2.4,h.z*7.)),fine),hairy=mix(.5,ns(vec3(h.x*11.,h.y*4.,h.z*11.)),fine);
+   float soft=smoothstep(.75,-.9,whisk),full=face==1||face==3?smoothstep(.25,-.2,whisk+.4*(hairy-.5)):0.;
+   if(face==0)c=mix(c,c*vec3(.88,.9,.95),soft*.4*(1.-lipM));
+   else if(face==2)c=mix(c,c*vec3(.38,.41,.48),soft*(1.-lipM)*(.9+.22*fine*(ns(P*13.)-.5)));
    else c=mix(c,mix(hairc,skin*.15,.2)*(.4+.75*ln),full*(1.-lipM*.9));
-   stub=max(stub,face==1||face==3?full*(1.-lipM):face==2?soft*.5:0.);
+   stub=face==1||face==3?full*(1.-lipM):soft*.5;
+   /* brow: one tapered shape on the bone, its edge cut by a few hairs */
+   {float t=(ax-.86)/2.75,by=101.5+.85*t-.78*t*t*t,bh=mix(.24,.31,smoothstep(0.,.3,t))*(1.-.85*smoothstep(.4,1.,t)),sl=ax*5.-(h.y-by)*mix(1.5,7.,clamp(t,0.,1.)),st_=mix(.5,ns(vec3(sl*1.5,h.y*1.3,side*3.)),fine);
+    float bd=max(abs(h.y-by)-max(bh,px*.9),(t-1.)*2.75);bd=max(bd,(.1+.6*(h.y-by)-t*2.75)*.85);float bm=ED(bd+.09*(.5-st_)*fine,.05);
+    c=mix(c,mix(hairc*.55,skin*.1,.3)*(.75+.5*st_),bm*.95);stub=max(stub,bm);}
    /* the eye: follow the line of sight to the ball behind the lids */
-   vec3 vl=normalize(transpose(HW)*v),o=vec3(h.x-1.85*side,h.y-100.55,h.z-2.86);float od=dot(o,vl),q2=1.4*1.4-dot(o,o)+od*od;
-   float open_=min(up-e.y,e.y-dn),em=smoothstep(-px*.5,px*.5,open_)*step(abs(e.x),1.265);
+   vec3 vl=normalize(transpose(HW)*v),o=vec3(h.x-EYE.x*side,h.y-EYE.y,h.z-EYE.z);float od=dot(o,vl),q2=EYER*EYER-dot(o,o)+od*od;
+   float open_=min(up-e.y,e.y-dn),em=smoothstep(-px*.5,px*.5,open_)*step(abs(e.x),EYEW);
    if(em>0.&&q2>0.){
-    vec3 s=(o-vl*(od-sqrt(q2)))/1.4;vec2 ga=clamp(vec2(vl.x*.75,vl.y*.4),-.3,.3);vec2 g2=s.xy*1.4-ga-vec2(.035*side,.02);float r=length(g2)/.56;
-    vec3 wc=vec3(.52,.49,.47)*mix(.72,1.,smoothstep(.13,.05,px))*mix(.6,1.,smoothstep(.02,.3,skin.g))*mix(vec3(1.),vec3(.9,.66,.62),smoothstep(.75,1.25,abs(e.x)));
-    float an=atan(g2.y,g2.x),fib=mix(.5,ns(vec3(an*7.,r*2.,side)),smoothstep(.06,.015,px));
-    vec3 ic=irisc*(.55+.9*fib*smoothstep(.3,.7,r)+1.2*smoothstep(.2,-.6,g2.y)*smoothstep(1.,.6,r));ic*=mix(1.,.22,smoothstep(.72,1.,r));ic=mix(ic,vec3(.006),smoothstep(.45,.38,r));
-    vec3 ec=mix(wc,ic,smoothstep(1.04+px,.93-px,r));
-    ec*=mix(.32,1.,smoothstep(0.,.32,up-e.y))*mix(.7,1.,smoothstep(0.,.12,e.y-dn)); /* shade from the lid and lashes */
-    c=mix(c,ec,em);eyeR=em;eyeM=1.;n=normalize(mix(n,HW*s,em));
+    vec3 s=(o-vl*(od-sqrt(q2)))/EYER;vec2 ga=vec2(clamp(vl.x*.3,-.16,.16),0.),g2=s.xy*EYER-ga-vec2(-.02*side,.06);float r=length(g2)/.53;
+    vec3 wc=vec3(.50,.44,.40)*mix(.34,1.,smoothstep(.02,.22,skin.g))*mix(vec3(1.),vec3(.8,.58,.55),smoothstep(.5,1.1,abs(e.x)));
+    float an=atan(g2.y,g2.x),fib=mix(.5,ns(vec3(an*6.,r*2.,side)),fine);
+    vec3 ic=irisc*vec3(1.05,.66,.56)*(.3+.4*fib*smoothstep(.35,.7,r)+1.*smoothstep(.25,-.7,g2.y/.5)*smoothstep(1.,.55,r)*smoothstep(.3,.6,r));ic*=mix(1.,.18,smoothstep(.7,.98,r));ic=mix(ic,vec3(.004),smoothstep(.47,.4,r));
+    vec3 ec=mix(wc,ic,smoothstep(1.03+px,.95-px,r));
+    ec*=mix(.28,1.,smoothstep(.02,.24,up-e.y)); /* shade from lid and lashes */
+    float cl_=smoothstep(.14+px*.3,.09-px*.3,length(g2-vec2(-.17,.15)));ec=mix(ec,vec3(1.1),cl_);ec+=vec3(.2,.26,.3)*smoothstep(.1,.04,length(g2-vec2(.2,-.2)))*big*.5;
+    c=mix(c,ec,em);eyeR=em;eyeM=1.;stub*=1.-em;
    }
-   /* lash line, heavier to the outside, and the pink wet edge below */
-   float lw=LW(.055+.03*e.x);c=mix(c,vec3(.012,.007,.006),smoothstep(1.,-.2,(abs(e.y-up-lw*.5)-lw*.6)/max(px,.05))*smoothstep(1.36,1.22,abs(e.x+.02))*.93);
-   c=mix(c,skin*vec3(.45,.27,.25),bell(e.y-dn+.015,max(.045,px*.4))*smoothstep(1.3,1.,abs(e.x-.05))*mix(.15,.55,smoothstep(.13,.05,px)));
+   /* lashes: a strong dark line, thin at the nose, thick and lifted at the outer corner. Below: only a soft edge */
+   float tk=mix(.045,.125,smoothstep(-.9,.75,e.x)),ly=abs(e.x)<EYEW?up:0.;ly+=.16*max(e.x-1.,0.);
+   c=mix(c,vec3(.014,.007,.006),ED(max(abs(e.y-ly-LW(tk)*.45)-LW(tk)*smoothstep(1.4,1.,e.x),max(-e.x-1.17,e.x-1.4)),.025)*.96);
+   c*=mix(vec3(1.),vec3(.42,.24,.22),ED(abs(e.y-dn+.01)-LW(.022),.04)*smoothstep(-1.1,-.2,e.x)*smoothstep(1.2,1.,e.x)*mix(.3,.8,big));
+   c*=mix(vec3(1.),vec3(.8,.62,.6),.5*bell(e.y-dn+.3+.05*e.x,.1)*smoothstep(1.1,.2,abs(e.x+.15))*big);
    }}
  }
  if(m==0&&!head&&P.y>70.&&P.y<82.&&n.z>.2){float nd=length(vec2((abs(P.x)-7.9),(P.y-76.6)));c=mix(c,c*vec3(.62,.42,.4),smoothstep(.78,.4,nd)*(st==1?0.:.8));if(st==1)c=mix(c,skin*vec3(.7,.45,.42),aa(nd-.6));}

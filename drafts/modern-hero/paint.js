@@ -13,13 +13,13 @@ K=H+`float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 void main(){vec4 c0=texture(s,t);vec3 g=texture(q,t).xyz;g=vec3(g.xy*g.xy,g.z*2.-1.)+vec3(.0026,.0004,-.00095)*.55; /* where nothing runs any way, strokes lean gently one way */
  float d=sqrt((g.x-g.y)*(g.x-g.y)+4.*g.z*g.z),l1=.5*(g.x+g.y+d),A=d/(g.x+g.y+1e-4);vec2 tv=l1-g.x+abs(g.z)>1e-5?normalize(vec2(l1-g.x,-g.z)):vec2(.35,.94);
- vec2 asp=vec2(t.x/px.x,t.y/px.y);float fine=1.-smoothstep(.75,1.25,length((t-keep.xy)/vec2(px.x,px.y)*px.y)/max(keep.z,1e-4));float R=r*mix(1.,.42,fine);
+ vec2 asp=vec2(t.x/px.x,t.y/px.y);float fine=1.-smoothstep(.75,1.25,length((t-keep.xy)/vec2(px.x,px.y)*px.y)/max(keep.z,1e-4));float R=r*mix(1.,.3,fine);
  float a=R*clamp(1.+A*1.1,1.,2.),b=R/clamp(1.+A*1.1,1.,2.);
  vec4 m[8];vec3 v2[8];for(int i=0;i<8;i++){m[i]=vec4(0.);v2[i]=vec3(0.);}
- for(int j=-7;j<=7;j++)for(int i=-7;i<=7;i++){vec2 e=vec2(i,j)/7.;float l=dot(e,e);if(l>1.)continue;vec2 o=tv*e.y*a+vec2(tv.y,-tv.x)*e.x*b;vec4 c=texture(s,t+o*px);float an=atan(e.y,e.x)*1.27324+8.,w0=exp(-l*2.2);
-  for(int k=0;k<2;k++){int z=int(mod(floor(an)+float(k),8.));float f=l<.002?1.:(k==0?1.-fract(an):fract(an));float w=w0*f*(c.a+.02);m[z]+=vec4(c.rgb,1.)*w;v2[z]+=c.rgb*c.rgb*w;}}
- vec4 o=vec4(0.);for(int k=0;k<8;k++){vec3 mu=m[k].rgb/max(m[k].w,1e-4),s2=abs(v2[k]/max(m[k].w,1e-4)-mu*mu);float w=1./(1.+pow(900.*(s2.r+s2.g+s2.b),4.));o+=vec4(mu,1.)*w;}
- vec3 c=o.rgb/o.w;
+ for(int j=-7;j<=7;j++)for(int i=-7;i<=7;i++){vec2 e=vec2(i,j)/7.;float l=dot(e,e);if(l>1.)continue;vec2 o=tv*e.y*a+vec2(tv.y,-tv.x)*e.x*b;vec4 c=texture(s,t+o*px);c.rgb/=max(c.a,.02);float an=atan(e.y,e.x)*1.27324+8.,w0=exp(-l*2.2);
+  for(int k=0;k<2;k++){int z=int(mod(floor(an)+float(k),8.));float f=l<.002?1.:(k==0?1.-fract(an):fract(an));float w=w0*f*(c.a+1e-4);m[z]+=vec4(c.rgb,1.)*w;v2[z]+=c.rgb*c.rgb*w;}}
+ vec4 o=vec4(0.);for(int k=0;k<8;k++){vec3 mu=m[k].rgb/max(m[k].w,1e-4),s2=abs(v2[k]/max(m[k].w,1e-4)-mu*mu);float w=1./(1.+pow(900.*(s2.r+s2.g+s2.b),4.));w*=min(m[k].w*.5,1.)+1e-5;o+=vec4(mu,1.)*w; /* a wedge that looks past his outline has no say, or the edge goes dirty */}
+ vec3 c=mix(o.rgb/o.w,c0.rgb/max(c0.a,.02),.6*fine); /* on the face the drawing shows through the paint, so eyes and lips keep their fine edge */
  /* bristles: thin streaks along the stroke, stronger in the lights, as thick paint would be */
  vec2 st=vec2(dot(asp,vec2(tv.y,-tv.x)),dot(asp,tv));float br=n(st*vec2(1.1,.07)*8./r)*.6+n(st*vec2(2.3,.13)*8./r+9.)*.4,lu=dot(c,vec3(.3,.55,.15));
  c*=1.+(br-.5)*mix(.07,.15,lu)*mix(1.,.35,fine);c+=(n(asp*.9)-.5)*.012;

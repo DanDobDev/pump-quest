@@ -27,7 +27,7 @@ function hero(z,st,gear={},look={},k=2.2,{only,hide=.4,refine=1}={}){
   /* hands are small and close to the eye, so they get a finer mesh; the two overlap a little at the wrist */
   const w=I.wr,hand=o=>(x,y,z)=>y<w[1]+1+o&&Math.abs(x)>w[0]-8&&b.arms(x,y,z)>-o,arm=hand(0),fist=hand(2);
   part(0,[-38,2,-17],[38,hy-.6,15],.42,true,(x,y,z)=>!arm(x,y,z));part(0,[-w[0]-8,w[1]-15,w[2]-9],[w[0]+8,w[1]+4,w[2]+10],.24,true,fist);
-  part(0,[-13,hy-2,-13],[13,hy+15*b.hc,13],.17);part(5,[-15,hy-1,-17],[15,hy+22*b.hc,15],.19);
+  part(0,[-13,hy-2,-13],[13,hy+15*b.hc,13],.13);part(5,[-15,hy-1,-17],[15,hy+22*b.hc,15],.19);
   if(st!=='anime')part(6,[-5,hy+3,-2],[5,hy+10,8],.14);
   part(1,[-20,b.hem-3,-17],[20,I.beltY+2,14],.34,true);
   if(I.gearParts)for(const[m,lo,hi,h,piece]of I.gearParts)part(m,lo,hi,h*Math.min(1,1.6/k),false,undefined,piece); /* gear.js says where each piece is; thin cloth and studs tear on a coarser mesh */

@@ -9,20 +9,20 @@ float aa(float d){float w=fwidth(d)*.75+1e-5;return smoothstep(w,-w,d);}
 float seg(vec2 p,vec2 a,vec2 b,float r0,float r1){vec2 q=p-a,d=b-a;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(r0,r1,t);}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 /* ---- the real face: curves in head units, x measured from the middle of the eye (or the nose for the mouth) ---- */
-float lidUp(float x){float t=1.-x*x/1.6;return t<0.?0.:.43*pow(t,.6)*(1.-.06*x);}
-float lidDn(float x){float t=1.-x*x/1.6;return t<0.?0.:-.27*pow(t,.8)*(1.+.12*x);}
-float mouthY(float x){float a=abs(x);return 96.35+.03*x+.05*x*x+.012*x*x*x*x-.06*exp(-a*a*7.);}
+const vec3 EYE=vec3(2.,100.5,2.62);const float EYER=1.36,EYEW=1.16;
+float lidUp(float x){float t=x/EYEW;t=1.-t*t;return t<0.?0.:.385*pow(t,.58)*(1.-.1*x);}
+float lidDn(float x){float t=x/EYEW;t=1.-t*t;return t<0.?0.:-.285*pow(t,.8)*(1.+.2*x);}
+float mouthY(float x){float a=abs(x);return 96.62+.02*x+.064*x*x+.013*x*x*x*x-.05*exp(-a*a*9.);}
 /* lowest point of the hair going round the head: the same shape as line() in hair.js */
-float hairLine(float ax,float z){return z<-1.6?mix(95.8,101.6,smoothstep(-4.6,-1.6,z)):z<1.6?mix(101.6,99.3,smoothstep(-.3,1.6,z)):mix(99.3,104.75+.5*smoothstep(.5,2.4,ax)-1.2*clamp((ax-3.3)/1.2,0.,1.),smoothstep(1.6,3.,z));}
+float hairLine(float ax,float z){return z<-1.6?mix(95.8,101.25,smoothstep(-4.6,-1.6,z)):z<1.1?mix(101.25,99.5,smoothstep(-.5,.3,z)):mix(mix(99.5,102.6,smoothstep(1.1,1.75,z)),104.9+.2*smoothstep(.3,1.9,ax)-1.5*smoothstep(1.9,4.1,ax),smoothstep(1.6,2.9,z));}
 /* brush dabs fixed to his body: every point belongs to the nearest of some scattered dabs, and a whole dab shares one random colour and tilt */
 vec3 dab(vec3 p){vec3 i=floor(p),f=p-i,b=vec3(0.);float d=9.;for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 g=vec3(x,y,z),q=i+g,r=vec3(h1(q),h1(q+7.3),h1(q+3.9));vec3 o=g+r-f;float e=dot(o,o);if(e<d){d=e;b=r;}}return b;}
 float bell(float d,float w){d/=w;return exp(-d*d);}
-/* shallow relief too fine for the mesh: eyelid fold, parting of the lips, groove under the nose, smile lines */
-float relief(vec2 p){float a=abs(p.x),x=a-1.85,y=p.y-100.55-x*.09,o=smoothstep(1.5,1.,abs(x)),d=0.;
- d-=.07*bell(y-lidUp(x)-.24-.05*x,.1)*o;d+=.05*bell(y-lidUp(x)-.05,.09)*o;d+=.045*bell(y-lidDn(x)+.07,.08)*o;
- d-=.018*bell(y+.86+.1*x,.2)*smoothstep(1.2,.3,abs(x));
- float m=p.y-mouthY(p.x);d-=.12*bell(m,.09)*smoothstep(2.1,1.75,a);d+=.05*bell(m-.3,.17)*smoothstep(1.2,.5,a);d-=.05*bell(a,.15)*smoothstep(97.,97.2,p.y)*smoothstep(98.,97.7,p.y);
- return d;}
+/* the shadows his features throw on his own face: a few simple solids stand in for brow, nose, lips, so the shapes stay clean and still follow the light. p, l in head space; 0 shadow to 1 light */
+float cap(vec3 p,vec3 a,vec3 b,float r0,float r1){vec3 q=p-a,d=b-a;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(r0,r1,t);}
+float solids(vec3 p,float t,float y,float near){p.x=abs(p.x);float d=cap(p,vec3(0.,101.7,4.05),vec3(0.,98.95,5.2),.24,.38);d=min(d,length((p-vec3(.5,98.55,4.75))/vec3(.42,.36,.6))*.38-.38)+near;
+ d=min(d,cap(p,vec3(.6,101.9,4.0),vec3(2.9,102.,3.1),.44,.36)+max(t-1.,0.)+2.*max(100.6-y,0.));return d;}
+float thrown(vec3 p,vec3 l){float t=.3,s=1.,nr=2.*smoothstep(.02,.2,p.x*sign(l.x))*smoothstep(.02,.15,abs(l.x));for(int i=0;i<14;i++){float d=solids(p+l*t,t,p.y,nr);s=min(s,.5+7.*d/t*.5);if(s<.0||t>4.)break;t+=clamp(d,.1,.6);}return smoothstep(0.,1.,clamp(s,0.,1.));}
 void main(){
  vec3 n=normalize(N),v=normalize(eye-W);
  /* stage lights stay put while he turns, so key is written as seen from the camera: right, up, towards us */

@@ -21,28 +21,27 @@ return function(F0){
     e([0,96.85,5],[.95,.24,.42],.45);e([0,96.15,4.85],[.8,.27,.42],.4);                              /* lips, for the side view */
     ear(4.75,99.75,-.75,1);
   }else{
-    /* planes of the head, as a painter blocks them in: brow, cheek and jaw are flat facets that meet in soft edges.
-       Each curve is [height, how far out], read at the height of the point. */
-    const curve=p=>y=>{if(y<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(y<p[i][0]){const t=(y-p[i-1][0])/(p[i][0]-p[i-1][0]),u=t*t*(3-2*t);return p[i-1][1]+(p[i][1]-p[i-1][1])*(u*.6+t*.4)}return p[p.length-1][1]};
-    const J=H?1.1:1,front=curve([[93.6,3],[95,3.5],[97.4,3.55],[99,3.95],[99.9,4.02],[101,3.8],[101.7,4.25],[103.2,4.12],[105.4,3.3]]),
-      cheek=curve([[93.6,2.65*J],[95,3.2*J],[97.2,3.45],[98.4,4.12],[99.5,4.42],[100.2,4.4],[101,4.1],[101.8,4.28],[103.2,4.15],[105.4,3.5]]),
-      side=curve([[93.6,2.2*J],[95.2,3.05*J],[96.7,3.72*J],[98.1,3.85],[99.9,4.38],[101.6,4.32],[103.4,4.3],[105.6,3.8]]);
-    const mask={d(px,py,pz){const x=Math.abs(px)/hc,y=(py-F0.hy)/hc+94,z=(pz-.4)/hc,k=.5;
-      let d=smax(z-front(y),x*.6+z*.8-cheek(y),k);d=smax(d,x*.975+z*.222-side(y),.7);
-      d=smax(d,(94.05+(4.1-z)*.56-y)*.872,.55);d=smax(d,-1.9-z,1);d=smax(d,y-105,1);return d*hc*.86}};
-    e([0,102.75,-.95],[4.55,4.85,5.35],1);e([0,99.4,-2.2],[3.5,3.4,3.3],1.2);
-    head.one(mask,L([0,99.5,1]),8*hc,.8*hc);
-    co([2.5,97,-1.9],[2.7,94,-1.9],1,1.2,1.6);                                                             /* muscle from behind the ear into the neck */
-    e([0,97.2,2.6],[2.15,2,1.8],1.9);                                                                   /* mouth area */
-    e([.35,95,3.6],[1.1*J,.9,.9],1.5);                                                              /* a square chin, with a faint cleft */
-    co([.75,101.72,4.28],[3.15,102.02,2.95],.4,.34,.7);                                                    /* brow ridge */
-    cut([1.75,101,5.5],[1.3,.5,1.5],.7);                                                              /* socket */
-    co([0,101.8,4.0],[0,98.9,4.7],.42,.62,.7);co([0,101.4,4.45],[0,99.05,5.4],.17,.27,.5);                  /* bridge: long and straight, a little broken at the top */
-    e([0,100.7,4.72],[.36,.5,.3],.4);
-    e([0,98.72,5.42],[.44,.42,.5],.45);e([.58,98.5,4.8],[.33,.34,.56],.4);e([0,98.22,5],[.34,.26,.55],.4); /* tip, wings, and the bit between the nostrils */
-    co([.3,96.82,4.55],[1.4,96.78,3.95],.22,.08,.35);co([0,95.98,4.52],[.85,96.2,4.15],.33,.16,.3);        /* lips */
-    ear(4.4,99.9,-.9,.92);
-    eyes.push(L([1.85,100.55,2.86]),1.4*hc);
+    /* One smooth mask, drawn as a sculptor draws it: a profile line, an outline seen from the front, and round sections between them.
+       The gentle swells (brow, cheekbone, chin) are added to its surface, so nothing looks stuck on. Crisp things are painted in face.glsl. */
+    const line=p=>{const n=p.length,m=p.map((q,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(n-1,i+1)];return(b[1]-a[1])/(b[0]-a[0])});m[0]=m[n-1]=0;
+      return y=>{if(y<=p[0][0])return p[0][1];if(y>=p[n-1][0])return p[n-1][1];let i=1;while(y>p[i][0])i++;const[a,f]=p[i-1],[b,g]=p[i],h=b-a,t=(y-a)/h,t2=t*t,t3=t2*t;
+        return f*(2*t3-3*t2+1)+m[i-1]*h*(t3-2*t2+t)+g*(3*t2-2*t3)+m[i]*h*(t3-t2)}};
+    const J=H?1.08:1,
+      front=line([[93.4,3.4],[94.2,4.15],[94.9,4.46],[95.7,4.3],[96.6,4.38],[97.6,4.44],[98.6,4.24],[99.8,3.98],[100.8,4.05],[102,4.42],[103.2,4.5],[104.6,4.32],[106,3.6]]),
+      wide=line([[93.4,1.6*J],[94.2,2.1*J],[95.2,2.72*J],[96.4,3.32*J],[97.6,3.68],[98.8,3.97],[99.8,4.16],[101,4.1],[102.4,4.16],[104,4.05],[106,3.5]]);
+    const g=(a,b)=>Math.exp(-a*a-b*b);
+    const mask={d(px,py,pz){const x=Math.abs(px)/hc,y=(py-F0.hy)/hc+94,z=(pz-.4)/hc,W=wide(y),D=z>0?front(y):3.2,q=2.3;
+      const k=Math.pow(Math.pow(x/W,q)+Math.pow(Math.abs(z)/D,q),1/q);let d=(k-1)*Math.min(W,D);
+      if(z>.5){const f=Math.min(1,(z-.5)/1.5);d-=f*(.3*g((x-1.75)/1.35,(y-101.95-.1*x)/.5)-.34*g((x-1.95)/1,(y-100.85)/.62)-.3*g((x-.95)/.42,(y-100.9)/.6)+.26*g((x-3.15)/1,(y-99.35)/.75)-.16*g((x-3.1)/1,(y-97.3)/.95)+.2*g(x/1.45,(y-96.75)/1)+.14*g(x/1.15,(y-94.85)/.6))}
+      d=smax(d,(94+(4.2-z)*.54-y)*.88,.6);d=smax(d,y-105,1.2);return d*hc*.84}};
+    e([0,102.75,-.95],[4.32,4.85,5.35],1);e([0,99.4,-2.2],[3.5,3.4,3.3],1.2);
+    head.one(mask,L([0,99.5,1]),8*hc,.7*hc);
+    co([2.5,97,-1.9],[2.7,94,-1.9],1,1.2,1.6);                                                        /* muscle from behind the ear into the neck */
+    co([0,101.5,3.85],[0,98.95,4.45],.38,.62,.45);co([0,101.75,4.2],[0,99.1,5.06],.28,.35,.45);                                                    /* nose: bridge, tip, wings, and the bit between the nostrils */
+    e([0,98.84,5.22],[.47,.44,.47],.55);e([.53,98.57,4.62],[.32,.32,.6],.4);e([0,98.28,4.75],[.3,.3,.5],.6);
+    co([.28,96.98,4.5],[1.25,96.72,3.9],.2,.08,.5);co([0,96.3,4.43],[.8,96.42,4.06],.28,.14,.5);     /* lips */
+    ear(4.2,99.95,-.9,.84);
+    eyes.push(L([2,100.5,2.62]),1.36*hc);
   }
   if(beard)co([3.3,97.2,.7],[.9,95,4],1.1,1.1,1.2);
   /* eyeball and eyelids at head-local x (already mirrored), y, z: returns [face distance, eyeball distance] */

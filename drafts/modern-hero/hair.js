@@ -32,7 +32,6 @@ const CUTS={
 short:{cap:.4,mass:[[[.2,105.7,.2],[3.9,2.5,4.1]],[[0,104.7,-1.9],[4.1,2.6,3.5]]],locks:[
  /* front: a few big pieces off a side parting, swept up and across to his right, one fallen forward */
  [[3,104.9,2.6],[4.2,108.3,3.4],[2.6,107.8,-.6],1.3,.55],[[2.2,105,3.2],[2.4,109.4,5.2],[-1.6,109,1.2],1.6,.7],[[.7,105.1,3.7],[.2,109.6,6],[-3.4,108.2,2.2],1.6,.75],[[-.9,105,3.7],[-2.2,108.6,5.9],[-4.7,106.2,2.2],1.45,.7],[[-2.3,104.8,3.1],[-3.9,106.9,4.4],[-4.9,104.2,1.2],1.15,.6],
- [[.9,105.3,3.9],[1.1,107,5.9],[.3,103.6,4.9],.5,.3,2],
  [[3.5,105,1.2],[4.8,106.9,-.6],[3.9,103.9,-4],1.3,.5],[[2.6,106.3,1.2],[3.3,109.1,-.6],[2.2,105,-4.4],1.6,.65],[[.8,107,1.6],[.6,109.8,-.4],[.2,105.6,-4.8],1.7,.7],[[-1.2,107,1.4],[-2,109.4,-.6],[-1.9,105,-4.6],1.7,.7],[[-3,106,1],[-4.7,107.6,-.8],[-3.7,103.9,-3.8],1.4,.6],
  [[2.6,105.8,-2.4],[3.7,105.4,-5.2],[2.6,101.6,-4.2],1.5,.5],[[.9,106.5,-2.8],[1.3,106.8,-6.4],[.9,101.2,-5],1.6,.55],[[-.9,106.5,-2.8],[-1.2,106.8,-6.4],[-1,101.4,-5],1.6,.55],[[-2.6,105.8,-2.4],[-3.8,105.3,-5.2],[-2.8,101.7,-4.1],1.5,.5]]},
 /* very short all over, squared off at the front */
@@ -69,7 +68,7 @@ return function(F0){
   for(const[p,q,r,w,d,m]of locks)if(m!==2||!hat)for(const s of m===1?[0,1]:[0]){const P=[p,q,r].map(v=>L((cut.knot?v=>v:near)(s?flip(v):v))),k=lock(...P,w*hc,d*hc,A,A?0:.1);laid.push(k);hair.one(k,k.c,k.R,(cut.knot?.45:A?.12:.5)*hc)}
   const ease=(v,a,b)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t)};
   /* lowest point of the hair going round the head: nape, behind the ear, over it, sideburn, temple, forehead */
-  const line=(x,z)=>z<-1.6?mix(95.8,101.6,ease(z,-4.6,-1.6)):z<1.6?mix(101.6,99.3,ease(z,-.3,1.6)):mix(99.3,104.75+.5*ease(x,.5,2.4)-1.2*cl((x-3.3)/1.2),ease(z,1.6,3));
+  const line=(x,z)=>z<-1.6?mix(95.8,101.25,ease(z,-4.6,-1.6)):z<1.1?mix(101.25,99.5,ease(z,-.5,.3)):mix(mix(99.5,102.6,ease(z,1.1,1.75)),104.9+.2*ease(x,.3,1.9)-1.5*ease(x,1.9,4.1),ease(z,1.6,2.9));
   /* the strand at a point of the finished hair, -2.6 to 2.6; 2.7 away from any lock */
   const strandAt=(x,y,z)=>{let best=1.2*hc,s=2.7;laid.forEach((k,i)=>{if(Math.hypot(x-k.c[0],y-k.c[1],z-k.c[2])>k.R+1.3)return;const d=k.d(x,y,z);if(d<best){best=d;s=cl(k.across()/hc+(i*.618%1-.5)*1.8,-2.6,2.6)}});return s};
   /* px is not mirrored; skull is the distance to the bare head there */
@@ -79,6 +78,7 @@ return function(F0){
     const ed=(ly-line(lx,z)),grow=cl(ed/(A?.8:3.5)),thick=A?cut.cap*hc*(.35+.65*Math.sqrt(grow)):(-.12+(cut.cap+.12)*Math.min(1,grow*mix(1,2.2,ease(z,1.4,2.6))))*hc; /* real: starts just under the skin, so there is no step */
     let d=A?smax(skull-thick,-ed*.6*hc,.1):Math.max(skull-thick,(-.5+.45*ease(z,1.6,2.6)-ed)*.6*hc);
     if(hair.p.length)d=hair.d(px,y,pz,Math.min(d,30));
+    if(!A&&z>.8&&cut===CUTS.short)d=smax(d,(line(lx,z)-.02-ly)*.5*hc*ease(z,.8,1.5)-(1-ease(z,.8,1.5))*2,.12); /* locks never hang below the drawn hairline */
     if(hat&&ly>101){ /* tight under the band, loose below it, spilling over the top of a crown */
       const room=5.1+Math.max(0,104.2-ly)*2+Math.max(0,ly-107.3)*.8;d=smax(d,(Math.hypot(px/hc,z*.86+.6)-room)*hc,.4);
       if(gear.hat)d=smax(d,skull-(.5+Math.max(0,104.2-ly)*1.3)*hc,.3)}
