@@ -72,7 +72,7 @@
    /* lips */
    float my=mouthY(h.x),lx=ax/1.62,dy=h.y-my,uT=.34*(1.-pow(min(lx,1.),1.7))+.07*bell(ax-.3,.24)-.02*bell(ax,.14),lT=.48*(1.-pow(min(ax/1.47,1.),2.3));
    lipM=dy>0.?ED(dy-uT,.05):ED(-dy-lT,.07);lipM*=smoothstep(1.64,1.42,ax);
-   c=mix(c,skin*(dy>0.?vec3(.55,.3,.29):vec3(.86,.5,.47)),lipM*mix(.75,.9,big));
+   c=mix(c,skin*mix(dy>0.?vec3(.4,.19,.18):vec3(.8,.42,.4),dy>0.?vec3(.55,.3,.29):vec3(.86,.5,.47),big),lipM*.9);
    c=mix(c,skin*vec3(.16,.06,.06),ED(abs(dy)-LW(.045*(1.-.75*lx*lx)+.02*bell(ax,.35)),.03)*smoothstep(1.7,1.2,ax)*.88);
    /* nostrils */
    c=mix(c,skin*vec3(.13,.055,.055),ED(length(vec2((ax-.33)/.15,(h.z-4.84)/.25))-1.,.35)*smoothstep(98.8,98.64,h.y)*smoothstep(98.,98.2,h.y)*.6);
@@ -85,7 +85,7 @@
    float ln=mix(.5,ns(vec3(h.x*9.+h.y,h.y*2.4,h.z*7.)),fine),hairy=mix(.5,ns(vec3(h.x*11.,h.y*4.,h.z*11.)),fine);
    float soft=smoothstep(.75,-.9,whisk),full=face==1||face==3?smoothstep(.25,-.2,whisk+.2*(hairy-.5)):0.;
    if(face==0)c=mix(c,c*vec3(.88,.9,.95),soft*.4*(1.-lipM));
-   else if(face==2)c=mix(c,c*vec3(.38,.41,.48),soft*(1.-lipM)*(.9+.22*fine*(ns(P*13.)-.5)));
+   else if(face==2)c=mix(c,c*mix(vec3(.25,.25,.28),vec3(.38,.41,.48),big),soft*(1.-lipM)*(.9+.22*fine*(ns(P*13.)-.5)));
    else c=mix(c,mix(hairc,skin*.15,.2)*(.4+.75*ln),full*(1.-lipM*.9));
    stub=face==1||face==3?full*(1.-lipM):soft*.5;
    /* brow: one tapered shape on the bone, its edge cut by a few hairs */
