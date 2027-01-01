@@ -2,7 +2,7 @@
   /* hairline: from skin to hair over a short way at the front, a long fade up the sides of the short cut */
   if(scalp>0.){float pu=max(fwidth(h.y)+fwidth(h.z),1e-4),z=h.z,ed=9.;vec2 a=vec2(-1.5,hairLine(ax,z-1.5)-h.y);for(int i=1;i<=6;i++){float q=float(i)*.5-1.5;vec2 b=vec2(q,hairLine(ax,z+q)-h.y);ed=min(ed,seg(vec2(0.),a,b,0.,0.));a=b;}
    if(h.y<hairLine(ax,z))ed=-ed; /* ed: how far inside the line, straight across it */
-   float front=smoothstep(1.4,2.6,z),hr=mix(.5,ns(vec3(h.x*14.,h.y*3.5,h.z*14.)),smoothstep(.16,.04,pu)),up=smoothstep(.0,cut==0?.5:.8,ed),fy=mix(mix(95.7,100.2,smoothstep(-5.5,-1.8,z)),99.3,smoothstep(.2,1.8,z)),fade=mix(.12+.88*smoothstep(0.,3.6,h.y-fy),1.,front);
+   float front=smoothstep(1.4,2.6,z),hr=mix(.5,ns(vec3(h.x*14.,h.y*3.5,h.z*14.)),smoothstep(.16,.04,pu)),up=smoothstep(.0,cut==0?.5:.8,ed),fy=mix(mix(95.5,101.2,smoothstep(-5.,-1.4,z)),99.1,smoothstep(-.3,1.8,z)),fade=mix(.12+.88*smoothstep(0.,3.6,h.y-fy),1.,front);
    float d=cut==1?.74*smoothstep(.0,1.3,ed):up*(cut==0?fade:1.);d=clamp(d+(hr-.5)*.55*smoothstep(0.,.25,d)*(1.05-d),0.,.97);
    c=mix(skin,mix(hairc,skin*.35,.18)*(.46+.3*hr),d);stub=d;}
   float pxw=length(fwidth(P)),fd=smoothstep(.35,.08,pxw); /* fine detail fades out when he is small, or it would sparkle */

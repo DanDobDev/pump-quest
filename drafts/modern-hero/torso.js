@@ -8,7 +8,7 @@ const ss=(a,b,v)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t)}, /* 0 at a, 1 at 
   line=(t,w)=>bump(t,w)*.6+bump(t,w*2.2)*.4; /* a groove with pillowy sides */
 return function(F0){
   const {A,H,hipY,w,all}=F0,[s,c,b,q,h,g]=['s','c','b','q','h','g'].map(k=>grow(F0[k])),top=ss(.72,1,all); /* top: the last fifth, when he gets really lean */
-  const body=new Group(),hipW=7.5*w+Math.max(q,h)*.44;
+  const slim=1-cl((s+b)/1.6),body=new Group(),hipW=7.5*w+Math.max(q,h)*.44;
   /* ribcage, waist and hips: one hourglass */
   body.cone([0,72,-.4],[0,81,-.7],6.2+b*.4,5.8+b*.35,3).ell([0,77.5+b*.55,-.5],[9.2+b*.68+c*.35,11.5-b*.5,5.3+c*.3],4)
     .ell([0,65,-.2],[(7+all*.4)*w,12,4.7+all*.25],4).ell([0,hipY+2,-.4],[hipW,7.4,5.2],5)
@@ -20,9 +20,9 @@ return function(F0){
   body.cone([3.1*nk,95,-.8],[1.1,87,2.3+c*.1],.45+all*.45,.35+all*.15,3.2-all*1.2);
   /* collarbones: a long S, forward at the throat and back at the shoulder. Muscle buries them as he grows */
   const cv=.62-all*.14,cr=1.8+all*.9;
-  body.cone([1.5,85.5,2.6+c*.1],[5.6,86,2.2+c*.12],cv+.05,cv,cr).cone([5.6,86,2.2+c*.12],[9.4+s*.3+b*.2,86.5+all*.4,.5],cv,cv,cr).cone([9.4+s*.3+b*.2,86.5+all*.4,.5],[12+s*.4+b*.35,85.6-s*.1,-1],cv,cv,cr+.6);
+  body.cone([1.5,85.5,2.6+c*.1],[5.6,86,2.2+c*.12],cv+.05,cv,cr).cone([5.6,86,2.2+c*.12],[9.4+s*.3+b*.2,86.5+all*.4,.5],cv,cv,cr).cone([9.4+s*.3+b*.2,86.5+all*.4,.5],[12+s*.4+b*.35,85.6-s*.1-slim*.05,-1],cv,cv,cr+.6);
   /* upper traps: leave the neck low, fill the corner in a soft curve and tuck in behind the end of the collarbone */
-  body.cone([1.6,90.8+b*.3,-2.2],[5.4,87.3+b*.55,-2.2],1.25+b*.33,1.45+b*.48,3.5).cone([5.4,87.3+b*.55,-2.2],[11.6+s*.55+b*.35,85.5+b*.05,-1.5],1.45+b*.5,1.25+s*.34+b*.14,4);
+  body.cone([1.6,90.8+b*.3,-2.2],[5.4,87.3+b*.55,-2.2],1.25+b*.33,1.45+b*.48,3.5).cone([5.4,87.3+b*.55,-2.2],[11.6+s*.55+b*.35,85.5+b*.05-slim*.5,-1.5],1.45+b*.5,1.25+s*.34+b*.14,4);
   /* chest: a fan from breastbone and collarbone to the arm, fullest low and outside */
   const ax=[[.97,.16,-.26],[-.17,.985,.03],[.26,.02,.965]],pec=new Group();
   pec.ell([5.3+c*.5,79.2-c*.2,3.1+c*.4],[4.9+c*.75,3.6+c*.4,1.6+c*1.12],2.6,ax).ell([5.4+c*.4,82.6,2.6+c*.3],[5.2+c*.6,3.2+c*.2,1.3+c*.82],3.5,ax).ell([4.6+c*.35,77.7-c*.3,3.4+c*.35],[3.8+c*.65,2.3+c*.35,1+c*1.08],2.6,ax)
@@ -39,11 +39,11 @@ return function(F0){
   trap.cone([1.4,90,-2.6],[2.5,82.5,-3.9-b*.34],1.5+b*.3,2+b*.5,3).cone([2.5,82.5,-3.9-b*.34],[1.1,71,-3.7-b*.15],2+b*.5,1.5+b*.1,4).cone([1.8,86,-3],[9.8+s*.6+b*.3,85.2+b*.1,-2.4],1.5+b*.4,1.1+b*.25,3.5);body.one(trap,[4,80,-4],14,mix(3.4,2.6,cl(b/1.4)));
 
   /* relief, in units pushed out (+) or pressed in (-). tone: how lean he looks; bk: the back's own detail */
-  const tone=mix(.08,1,all**.85)+top*.35,bk=mix(.1,1,cl(b/1.95*.8+all*.2))+.3*cl(b-1.5)*(.4+.6*all),cc=cl(c/1.7)+.25*cl((c-1.6)/.7),R0=[72.2,68.7,65.1]; /* the lowest crease runs through the navel, which face.glsl paints at 65.1 */
+  const tone=mix(.08,1,all**.85)+top*.12,bk=mix(.1,1,cl(b/1.95*.8+all*.2))+.3*cl(b-1.5)*(.4+.6*all),cc=cl(c/1.7)+.25*cl((c-1.6)/.7),R0=[72.2,68.7,65.1]; /* the lowest crease runs through the navel, which face.glsl paints at 65.1 */
   function front(x,y){
     /* six-pack: pads that swell between soft creases and sink gently into the flank, with no outline */
     let r=0;const half=(y>66?4.3:mix(3,4.3,ss(53,66,y)))*mix(1,w,.6)+all*.45,X=x/half,Y=y+.05*x*x-.12*x,V=ss(77.5,74.6,Y)*ss(50.5,58,y);
-    let flat=1-(.6+.16*top)*line(x,mix(.9,.7,all))*ss(52,64,y);R0.forEach(c0=>{flat*=1-(.7+.12*top)*line(Y-c0,mix(.75,.58,all))*ss(1.25,.7,X)});
+    let flat=1-(.58+.06*top)*line(x,mix(.9,.8,all))*ss(52,64,y);R0.forEach(c0=>{flat*=1-(.64+.04*top)*line(Y-c0,mix(.78,.68,all))*ss(1.25,.7,X)});
     r+=tone*V*(.8*ss(1.4,.45,X)*flat-.12);
     r-=tone*.2*bump(X-1.42,.3)*ss(52,57,y)*ss(76,72,y); /* the soft edge between stomach and side muscles */
     r-=.5*bump(x,.55)*bump(y-64.9,.75); /* navel */
@@ -58,7 +58,7 @@ return function(F0){
   function side(x,y,z){ /* ribs muscles: soft fingers between chest and lat, each lower one further forward */
     if(x<5.5||y<62||y>79)return 0;let r=0;
     for(let i=0;i<3;i++){const yy=y-(75-i*3)+.62*(z-1.5);r+=bump(yy,1.2)*ss(-1.8,.8,z)*ss(4.6-i*.6,2.2-i*.6,z)*(1-i*.2)}
-    return r*tone*.34}
+    return r*tone*.17}
   /* collarbones: a ridge with a hollow above and below it, which the chest and shoulders press against */
   function collar(x,y){const X=cl(x,0,13),e=y-(85.7+.16*X-.011*X*X+all*.15),k=ss(1,2.6,x)*ss(12.5,9,x);return k*(.2*bump(e,.85)-mix(.08,.24,cl(c/2))*bump(e+1.5,1.25)*ss(2,6,x)-.16*bump(e-1.3,.8)*ss(8.5,5,x))}
   function rear(x,y){

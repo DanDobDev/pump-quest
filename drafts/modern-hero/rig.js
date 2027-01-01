@@ -39,6 +39,30 @@ function skeleton(F){
    Only stiff or hanging things have a way of their own --- */
 const PHEAD=1,HANDS=2,WAIST=3,TOP=4,SLEEVE=5,SHEET=6,YOKE=7,SHOES=8,HELD=9,CLASP=10,STRAP=11,BAG=12,TOWEL=13;
 
+/* --- the shoulder of a lifted arm. Turning the bones alone leaves a flat shelf with a small knob on it, so the raised shoulder is modelled as it should look (one round cap that runs from the trap to the middle of the upper arm, chest in front and lat behind reaching into the arm),
+   and every point of skin or cloth that the flex pose leaves inside that shape is given the push that brings it out. Gives u: the push, 1 = SWELL units, g: how the normal of skin leans, which is also the way it is pushed, and to: that way as a plain direction, for loot, whose edges and insides have normals of their own (marked by a 1 in the last number) --- */
+const SWELL=5,LEAN=5,grow=x=>x*.86+.624*(x/1.95)**4;
+function swell(F,sk){
+  const po=pose(sk,at(0,{flex:1,calm:1})),Q=po.q,o=po.joints,ul=len(sub(F.el,F.sh)),s=grow(F.s),a=grow(F.a),c=grow(F.c),b=grow(F.b),K=1.3;
+  const cone=(a,b,r0,r1)=>{const d=sub(b,a),l=dot(d,d);return p=>{const e=sub(p,a),t=cl(dot(e,d)/l);return len(add(e,d,-t))-mix(r0,r1,t)}};
+  const side=[[L0,1],[R0,-1]].map(([B,m])=>{
+    const J=o[B+UA],dir=nor(sub(o[B+FA],J)),qc=po.rot[CHE],fr=qr(qc,[0,0,1]),e3=nor(add(fr,dir,-dot(fr,dir))),e2=cross(e3,dir).map(v=>v*m),on=(t,u,f)=>add(add(add(J,dir,t*ul),e2,u),e3,f),ch=p=>add(o[CHE],qr(qc,sub([p[0]*m,p[1],p[2]],sk.j[CHE])));
+    const D=s*1.1,sh=[cone(on(.26,.3+D*.74,-.1),on(.66,.5+a*.1,0),2.5+D*1.12,1.4+a*.62),
+      cone(ch([5.2,86.9+b*.55,-2]),on(.04,.3+D*.68,-.3),1.7+b*.5,1.7+D*.9),
+      cone(ch([7+c*.5,81.4,1.9+c*.45]),on(.36,-.3,.7+D*.34),2+c*.7,1.6+D*.5),
+      cone(ch([8.3+b*1.1,76.5,-2.1]),on(.36,-1.2-a*.3,-.9-a*.2),1.9+b*.7,1.4+a*.5)];
+    return{f:p=>sh.reduce((v,f)=>S.smin(v,f(p),3),60),dir}});
+  return(i,p,n,h,v)=>{
+    /* where the flex pose puts the point: the same sums as the shader */
+    let r=[0,0,0,0],d=[0,0,0,0],b0=-1,w=0;for(let k=1;k<COUNT;k++)if(v[k]>w){w=v[k];b0=k*8}
+    if(b0<0)return null;
+    for(let k=1;k<COUNT;k++)if(v[k]>0){const b=k*8,t=v[k]*(Q[b]*Q[b0]+Q[b+1]*Q[b0+1]+Q[b+2]*Q[b0+2]+Q[b+3]*Q[b0+3]<0?-1:1);for(let c=0;c<4;c++){r[c]+=Q[b+c]*t;d[c]+=Q[b+4+c]*t}}
+    const l=Math.hypot(...r);r=r.map(v=>v/l);d=d.map(v=>v/l);const x=add(qr(r,p),[0,1,2].map(k=>2*(r[3]*d[k]-d[3]*r[k]+cross(r,d)[k]))),{f,dir}=side[i],D=f(x),q=h-D;
+    if(q<-K)return null;
+    /* straight out from the arm rather than along it, or the skin would pile up in a fold where trap and shoulder meet */
+    const e=.1,g0=nor([0,1,2].map(k=>{const y=[...x];y[k]+=e;return f(y)-D})),gr=nor(add(g0,dir,-.8*dot(g0,dir))),back=qr([-r[0],-r[1],-r[2],r[3]],gr),cs=dot(back,n),on=ss(-1,-.3,cs),far=q>K?q:(q+K)**2/(4*K);let u=far;for(let k=0;k<3;k++)u+=(h-q+far-f(add(x,gr,u)))/Math.max(.6,dot(g0,gr));u*=on;const lean=(q>K?1:(q+K)/(2*K))*on/Math.max(cs,.12);
+    return{q,u:Math.min(1,u/SWELL),to:back,g:back.map(v=>-v*lean)}}}
+
 /* --- who follows whom. Uses the same muscle shapes the body is made of, so "is this arm or lat?" is right at every size --- */
 function weights(F,sk,P,X){
   const {torso}=part('torso')(F),{arm}=part('arm')(F),{leg}=part('leg')(F),{head}=part('head')(F),{sh,el,wr,up,lo,hj,kn,an,hy,hipY}=F;
@@ -47,8 +71,9 @@ function weights(F,sk,P,X){
   const big=F.s/1.95,HD=sk.hd,plate=!['tshirt','hoodie'].includes(F.gear?.body);
   /* the biceps when he flexes: a short, high ball on the front of the upper arm. 0 to 1 */
   const peak=(x,y,z)=>{const dx=x-sh[0],dy=y-sh[1],dz=z-sh[2],ta=dx*up[0]+dy*up[1]+dz*up[2],u=ta/ul,q=(u-.59)/(u<.59?.36:.3),f=dz-up[2]*ta,o=dx-up[0]*ta,l=Math.hypot(f,o)+.6;return q*q>=1?0:((1-q*q)**2*.55+(1-Math.sqrt(q*q+.03)/1.015)**1.4*.55)*ss(-.3,1,f/l)**1.5};
+  const SW=swell(F,sk);
   for(let i=0;i<n;i++){
-    const px=P[i*3],y=P[i*3+1],z=P[i*3+2],m=Math.round(X[i*4]),x=Math.abs(px),p=[x,y,z],B=px<0?R0:L0;v.fill(0);let bi=0,open=0,rib=0,de=0;
+    const px=P[i*3],y=P[i*3+1],z=P[i*3+2],m=Math.round(X[i*4]),x=Math.abs(px),p=[x,y,z],B=px<0?R0:L0;v.fill(0);let bi=0,open=0,rib=0,de=0,hug=null;
     const own=m>1&&m!==5&&m!==6?Math.round(X[i*4+3]*4):0,hangs=own===WAIST&&y<F.beltY-1||own===TOP&&F.gear?.body==='tabard'&&y<F.beltY-1;
     if(m===5||m===6||own===PHEAD)v[HEA]=1;
     else if(m===2||m===3||m===4||own===SHOES&&y<12&&(F.gear?.feet==='plimsolls'||F.gear?.feet==='flats')&&m!==13)v[B+FOO]=1;
@@ -57,7 +82,7 @@ function weights(F,sk,P,X){
       const dT=y>hipY-16?torso.d(x,y,z,14):14,dL=y<hipY+14?leg.d(x,y,z,14):14,core=Math.min(dT,dL),dA=y>42?arm.d(x,y,z,14):14;
       const chest=own===YOKE?ss(86,81,y)*ss(0,-3,z)*ss(sh[0]-2,sh[0]-6,x):own===TOWEL?ss(83,77,y):own===SHEET||own===BAG||own===WAIST||hangs?1:0;
       /* arm: below the armpit a point is either arm or ribs, never both; over the shoulder the skin turns gradually, across a slanted line from the top of the shoulder to the armpit */
-      const ta=dot(sub(p,sh),up),top=ss(77.5,84.5,y),jo=ss(77.9,80.4,y+F.s*.65),cloth=own===TOP||own===SLEEVE,any=ss(-mix(own===YOKE?3:cloth?1.6:.5,2.6,top),mix(own===YOKE?3:cloth?1.6:.5,cloth?1.6:1.2,top),core-dA),near=m===1||own===SHOES||own===CLASP||own===TOWEL?0:own===HANDS?1:own===SLEEVE?mix(1,any,jo):own===TOP||own===STRAP?any*(plate?ss(81.5,86,y):ss(79.4,81.4,y+F.s*.65)):any,cr=(x-sh[0])*.72-(y-sh[1])*.69,wd=mix(3.4,5.6,big)+ss(sh[1]-1,sh[1]+4,y)*1.6,aw=near*(1-chest)*(own===HANDS?1:ss(-wd,wd,cr-.2));let r=1-aw;
+      const ta=dot(sub(p,sh),up),top=ss(77.5,84.5,y),jo=ss(77.9,80.4,y+F.s*.65),cloth=own===TOP||own===SLEEVE,any=ss(-mix(own===YOKE?3:cloth?1.6:.5,2.6,top),mix(own===YOKE?3:cloth?1.6:.5,cloth?1.6:1.2,top),core-dA),near=m===1||own===SHOES||own===CLASP||own===TOWEL?0:own===HANDS?1:own===SLEEVE?mix(1,any,jo):own===TOP||own===STRAP?any*(plate?ss(81.5,86,y):ss(79.4,81.4,y+F.s*.65)):any,cr=(x-sh[0])*.72-(y-sh[1])*.69,wd=mix(3.8,6.6,big)+ss(sh[1]-2,sh[1]+3.5,y)*mix(1.6,2.6,big),aw=near*(1-chest)*(own===HANDS?1:ss(-wd,wd,cr-.2-ss(sh[1]-3,sh[1]+3,y)*mix(.4,1.4,big)));let r=1-aw;
       if(own===SHEET||own===YOKE){const t=ss(84,60,y),u=ss(62,20,y);v[CHE]=chest*(1-t);v[CA]=chest*t*(1-u);v[CB]=chest*t*u;r=1-chest-aw}
       if(own===BAG||own===TOWEL){v[CHE]=chest;r=1-chest}
       if(aw>0){
@@ -72,9 +97,9 @@ function weights(F,sk,P,X){
         const o=sub(p,add(sh,up,ta)),ol=Math.hypot(...o)+.01;bi=aw*(1-f)*peak(x,y,z);
         if(bi>0){const e=.12,k=aw*(1-f)/e;G[i*4]=cl((peak(x+e,y,z)*k-bi/e)*(px<0?-1:1)*.5+.5)*255;G[i*4+1]=cl((peak(x,y+e,z)*k-bi/e)*.5+.5)*255;G[i*4+2]=cl((peak(x,y,z+e)*k-bi/e)*.5+.5)*255}
         }
-      de=Math.min(1,(Math.exp(-((x-sh[0]-2.9)**2/10+(y-sh[1]-2.6)**2/14))+.5*Math.exp(-((x-sh[0]+.8)**2/8+(y-sh[1]-4.2)**2/12)))*Math.exp(-((z+.5)**2/26)))*ss(-1,2,y-sh[1])*ss(-6,-2,x-sh[0]);
+      if(y>64&&x>2.5&&core>-3&&dA>-3){const g=(f,o)=>{const e=.15,c=f(...p);return o.map((_,k)=>{const q=[...p];q[k]+=e;return(f(...q)-c)/e})},near2=(a,b,c)=>S.smin(torso.d(a,b,c,14),arm.d(a,b,c,14),1.5),nn=g(near2,p);hug=[m?Math.max(0,S.smin(core,dA,2)):0,nor([px<0?-nn[0]:nn[0],nn[1],nn[2]]),m?ss(-1.4,-.2,Math.min(core,dA))*(1-ss(4,1.5,Math.max(core,dA))*ss(84,82,y+F.s*.65)):1-ss(3,.6,Math.abs(core-dA))*ss(82.6,80.4,y+F.s*.65)]} /* the vault of the armpit opens by itself */
       /* darkness that only comes from arm and body being close together fades when the arm lifts */
-      G[i*4+3]=0;if(y>60&&(m<1||own===TOP||own===SLEEVE||own===YOKE||own===STRAP)){if(m<1)G[i*4+3]=ss(2.2,.3,Math.abs(core-dA))*ss(71,76,y)*ss(86,81.5,y)*255;open=ss(9+F.all*4,3.5+F.all*3,Math.max(core,dA))*ss(88,83,y)*ss(3,7,x)}
+      G[i*4+3]=0;if(y>60&&(m<1||own===TOP||own===SLEEVE||own===YOKE||own===STRAP)){if(m<1)G[i*4+3]=2+ss(2.2,.3,Math.abs(core-dA))*ss(71,76,y)*ss(86,81.5,y)*253;open=ss(9+F.all*4,3.5+F.all*3,Math.max(core,dA))*ss(88,83,y)*ss(3,7,x)}
       const lt=dot(sub(p,hj),ld),lw=y<hipY+5?r*ss(-3.2,6.4,lt)*mix(1,ss(-1.4,3.2,x),ss(hipY-13,hipY-7,y)):0;
       if(hangs&&lw>0){const k=r*ss(-3.2,6.4,lt),u=ss(-5,5,px);v[L0+TH]=k*u;v[R0+TH]=k*(1-u);r-=k}else{
       if(lw>0){const k=ss(-3.4,3.4,dot(sub(p,kn),nor(add(ld,sd)))),a=ss(an[1]+5.2,an[1]+1.2,y);v[B+TH]=lw*(1-k);v[B+SHI]=lw*k*(1-a);v[B+FOO]=lw*k*a}
@@ -86,6 +111,7 @@ function weights(F,sk,P,X){
         v[HEA]=r*hw;r*=1-hw;v[NEC]=r*nk;r*=1-nk;v[B+COL]=r*s2*col;v[CHE]+=r*s2*(1-col);v[SPI]=r*(1-s2)*s1;v[PEL]=r*(1-s2)*(1-s1);
         rib=(own===SHEET||own===YOKE?0:1-aw)*ss(64,73,y)*ss(87,80,y)*ss(-5,3,z)}
     }
+    if(hug){const r=SW(px<0?1:0,[px,y,z],hug[1],hug[0],v);if(r&&m){de=r.u*hug[2]*ss(4.8,3.4,r.q); /* cloth deep inside the shape is tucked into the armpit: leave it there */if(de>.004){for(let q=0;q<3;q++)G[i*4+q]=128+r.to[q]*127;G[i*4+3]=1}}else if(r){const k=hug[2],A=.5+F.a*1.05;de=r.u*k;const sw=de*SWELL,sc=mix(A,LEAN,sw/(sw+bi*A+.02)),t=r.g.map((g,q)=>((G[i*4+q]-128)/127.5*A+g*k)/sc),m=Math.max(1,Math.hypot(...t));for(let q=0;q<3;q++)G[i*4+q]=128+t[q]/m*127}}
     /* keep the four strongest, as bytes that add up to 255 */
     let sum=0;for(let q=0;q<4;q++){let b=0;for(let k=1;k<COUNT;k++)if(v[k]>v[b])b=k;tb[q]=b;tv[q]=v[b];sum+=v[b];v[b]=-1}
     let left=255;for(let q=3;q>=0;q--){const w=q?Math.round(Math.max(0,tv[q])/sum*255):left;left-=w;J[i*4+q]=w?tb[q]:tb[0];W[i*4+q]=w}
@@ -100,8 +126,8 @@ const arm=(o,d,f,ext,bend,sup,cup=0,shrug=0,fwd=0,fist=0,hold=0)=>({o,d,f,ext,be
 const POSES={
   /* weight on his right leg: that hip rides high, the shoulders tilt the other way, the free knee softens */
   relaxed:{hip:[-3.1,.5,1.5],pel:[1,9,-6],spi:[-1,-2,4.5],che:[-2,-2,4.5],nec:[2,-3,-1.5],hea:[1,-4,-2.5],L:arm(.14,-1,-.03,4,3,-22,6,-2,1,.14,50),R:arm(.16,-1,-.1,2,9,-26,8,1,1,.2,50),heel:[0,0],bi:0},
-  flex:{hip:[-1.8,.1,1.3],pel:[0,6,-3.5],spi:[-3,-2,2.5],che:[-6,-2,2],nec:[2,-6,0],hea:[3,-13,-1.5],L:arm(1,.27,.14,88,92,70,34,3,-2,1,55),R:arm(1,.33,.14,90,96,70,34,4,-2,1,55),heel:[0,0],bi:1},
-  cheer:{hip:[1.4,-.6,1.3],pel:[2,-5,3.5],spi:[-3,3,-3],che:[-8,7,-3],nec:[-3,2,1],hea:[-6,5,2],L:arm(.42,-1,-.12,34,112,55,12,4,-2,1),R:arm(1,.76,.25,80,44,40,8,11,0,1),heel:[0,14],bi:.65}};
+  flex:{hip:[-1.8,.1,1.3],pel:[0,6,-3.5],spi:[-3,-2,2.5],che:[-6,-2,2],nec:[2,-6,0],hea:[3,-13,-1.5],L:arm(1,.27,.14,88,92,70,34,10,-2,1,55),R:arm(1,.33,.14,90,96,70,34,11,-2,1,55),heel:[0,0],bi:1},
+  cheer:{hip:[1.4,-.6,1.3],pel:[2,-5,3.5],spi:[-3,3,-3],che:[-8,7,-3],nec:[-3,2,1],hea:[-6,5,2],L:arm(.42,-1,-.12,34,112,55,12,4,-2,1),R:arm(1,.66,.25,80,44,40,8,14,0,1),heel:[0,14],bi:.65}};
 /* one stance for every pose, so his feet never slide: outward, forward, toes out. His left, his right */
 const FEET=[[1.6,4.2,24],[-.4,-1.2,10]];
 const blend=(a,b,t)=>typeof a==='number'?mix(a,b,t):Array.isArray(a)?a.map((v,i)=>mix(v,b[i],t)):Object.fromEntries(Object.keys(a).map(k=>[k,blend(a[k],b[k],t)]));
@@ -164,8 +190,8 @@ function pose(sk,p){
   put(CA,qm(cy,eu(1.5+sw[0]*.5,0,sw[0]*.4)),add(o[CHE],qr(q[CHE],sub(j[CA],j[CHE]))));child(CB,CA,eu(sw[1]*.6,0,sw[1]*.5));
   const out=new Float32Array(COUNT*8);
   for(let b=0;b<COUNT;b++){const r=q[b],t=sub(o[b],qr(r,j[b]));out.set(r,b*8);out.set(qm([...t,0],r).map(v=>v*.5),b*8+4)}
-  const lift=s=>cl(-qr(q[(s>0?L0:R0)+UA],sk.up)[1]*-.9+.95);
-  return{q:out,amt:[p.bi*(.5+F.a*1.05),(p.breath||0)*.38,.4+F.s*.46],lift:[lift(1),lift(-1)],joints:o,rot:q}}
+  const lift=s=>cl(qr(q[(s>0?L0:R0)+UA],sk.up)[1]*1.06+.98);
+  return{q:out,amt:[p.bi*(.5+F.a*1.05),(p.breath||0)*.38,SWELL],lift:[lift(1),lift(-1)],joints:o,rot:q}}
 /* the pose he was sculpted in */
 const rest=sk=>{const q=new Float32Array(COUNT*8);for(let b=0;b<COUNT;b++)q[b*8+3]=1;return{q,amt:[0,0,0],lift:[0,0],joints:sk.j}};
 
@@ -174,14 +200,14 @@ const GLSL=`in vec4 a_j,a_w,a_e,a_g;uniform vec4 B[${COUNT*2}];uniform vec3 amt;
 float fold; /* 1 where armpit skin is pulled open: no ink line there */
 void rig(inout vec3 p,inout vec3 n,inout float ao,inout float hollow){
  float up=p.x>0.?lift.x:lift.y,open=a_e.y*smoothstep(0.,.55,up);fold=open;
- vec3 g=(a_g.xyz*255.-128.)/127.5*amt.x;vec3 n0=n;p+=n*(a_e.x*amt.x+a_e.z*amt.y+a_e.w*amt.z*up);n=normalize(n-g+n0*dot(g,n0));float pit=a_g.w*smoothstep(.15,.7,up);ao=mix(ao,max(ao,.94),open);hollow=mix(hollow,max(hollow,-.1),open);
+ float sw=a_e.w*amt.z;vec3 g=(a_g.xyz*255.-128.)/127.5*mix(amt.x,amt.z*${(LEAN/SWELL).toFixed(4)}*up,sw/(sw+a_e.x*amt.x+.02));vec3 n0=n;p+=n*(a_e.x*amt.x+a_e.z*amt.y);if(abs(a_g.w*255.-1.)<.5)p+=(a_g.xyz*255.-128.)/127.*sw*up;else{n=normalize(n-g+n0*dot(g,n0));p+=n*sw*up;}float pit=a_g.w*smoothstep(.15,.7,up);ao=mix(ao,max(ao,.94),open);hollow=mix(hollow,max(hollow,-.1),open);
  ivec4 j=ivec4(a_j+.5)*2;vec4 r0=B[j.x],r=r0*a_w.x,d=B[j.x+1]*a_w.x;
  for(int i=1;i<4;i++){float w=a_w[i]*(dot(r0,B[j[i]])<0.?-1.:1.);r+=B[j[i]]*w;d+=B[j[i]+1]*w;}
  float l=length(r);r/=l;d/=l;
  p+=2.*cross(r.xyz,cross(r.xyz,p)+r.w*p)+2.*(r.w*d.xyz-d.w*r.xyz+cross(r.xyz,d.xyz));
  n+=2.*cross(r.xyz,cross(r.xyz,n)+r.w*n);
  /* the stretched skin of an open armpit faces down and lies in soft shade */
- n=normalize(mix(n,vec3(0.,-.55,.83*clamp(a_p.z+.6,-1.,1.)),pit*.6));ao=max(ao,a_g.w*.72)*(1.-pit*.5);}`;
-return{skeleton,weights,at,pose,rest,POSES,GLSL,COUNT,FLEX,CHEER};
+ n=normalize(mix(n,vec3(0.,-.55,.83*clamp(a_p.z+.6,-1.,1.)),pit*.6));ao=max(ao,a_g.w*.72)*(1.-pit*.5)*(1.-.32*smoothstep(0.,.3,a_g.w)*up*smoothstep(-.1,-.6,n.y));}`;
+return{skeleton,weights,at,pose,rest,POSES,GLSL,COUNT,FLEX,CHEER,LEAN};
 })();
 if(typeof module!=='undefined')module.exports=Rig;

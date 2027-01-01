@@ -13,7 +13,7 @@ float lidUp(float x){float t=1.-x*x/1.6;return t<0.?0.:.54*pow(t,.6)*(1.-.06*x);
 float lidDn(float x){float t=1.-x*x/1.6;return t<0.?0.:-.36*pow(t,.8)*(1.+.12*x);}
 float mouthY(float x){float a=abs(x);return 96.47+.03*x+.05*x*x+.012*x*x*x*x-.06*exp(-a*a*7.);}
 /* lowest point of the hair going round the head: the same shape as line() in hair.js */
-float hairLine(float ax,float z){return z<-1.6?mix(95.8,101.6,smoothstep(-4.6,-1.6,z)):z<1.5?mix(101.6,99.3,smoothstep(.2,1.5,z)):mix(99.3,104.15+.5*smoothstep(.5,2.4,ax)-1.2*clamp((ax-3.3)/1.2,0.,1.),smoothstep(1.5,3.,z));}
+float hairLine(float ax,float z){return z<-1.6?mix(95.8,101.6,smoothstep(-4.6,-1.6,z)):z<1.6?mix(101.6,99.3,smoothstep(-.3,1.6,z)):mix(99.3,104.15+.5*smoothstep(.5,2.4,ax)-1.2*clamp((ax-3.3)/1.2,0.,1.),smoothstep(1.6,3.,z));}
 float bell(float d,float w){d/=w;return exp(-d*d);}
 /* shallow relief too fine for the mesh: eyelid fold, parting of the lips, groove under the nose, smile lines */
 float relief(vec2 p){float a=abs(p.x),x=a-1.98,y=p.y-100.6-x*.06,o=smoothstep(1.5,1.,abs(x)),d=0.;

@@ -17,7 +17,7 @@ const POSES={rest:null,stand:{},flex:{flex:1},cheer:{cheer:1}},NAME={0:'skin',1:
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 /* the shader, for one part */
 function move(p,w,po){const n=p.P.length/3,P=new Float32Array(n*3),N=new Float32Array(n*3),B=po.q,ss=(a,b,v)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t)};
-  for(let i=0;i<n;i++){const o=i*3,q=i*4,up=po.lift[p.P[o]>0?0:1],nn=[p.N[o],p.N[o+1],p.N[o+2]],s=(w.e[q]*po.amt[0]+w.e[q+2]*po.amt[1]+w.e[q+3]*po.amt[2]*up)/255,v=[p.P[o]+nn[0]*s,p.P[o+1]+nn[1]*s,p.P[o+2]+nn[2]*s];
+  for(let i=0;i<n;i++){const o=i*3,q=i*4,up=po.lift[p.P[o]>0?0:1],nn=[p.N[o],p.N[o+1],p.N[o+2]],s=(w.e[q]*po.amt[0]+w.e[q+2]*po.amt[1])/255,sw=w.e[q+3]/255*po.amt[2],gs=po.amt[0]+(po.amt[2]*Rig.LEAN/5*up-po.amt[0])*sw/(sw+w.e[q]/255*po.amt[0]+.02),g=[0,1,2].map(k=>(w.g[q+k]-128)/127.5*gs),cloth=w.g[q+3]===1,gn=g[0]*nn[0]+g[1]*nn[1]+g[2]*nn[2],m=nn.map((v,k)=>v-g[k]+v*gn),ml=Math.hypot(...m),v=nn.map((c,k)=>p.P[o+k]+c*s+(cloth?(w.g[q+k]-128)/127:m[k]/ml)*sw*up);
     const r=[0,0,0,0],d=[0,0,0,0],b0=w.j[q]*8;for(let k=0;k<4;k++){const b=w.j[q+k]*8,a=w.w[q+k]/255*(k&&B[b0]*B[b]+B[b0+1]*B[b+1]+B[b0+2]*B[b+2]+B[b0+3]*B[b+3]<0?-1:1);for(let c=0;c<4;c++){r[c]+=B[b+c]*a;d[c]+=B[b+4+c]*a}}
     const l=Math.hypot(...r);for(let c=0;c<4;c++){r[c]/=l;d[c]/=l}
     const t=(v)=>{const c=cross(r,v).map((x,k)=>x+r[3]*v[k]),e=cross(r,c);return v.map((x,k)=>x+2*e[k])},a=t(v),e=cross(r,d);
