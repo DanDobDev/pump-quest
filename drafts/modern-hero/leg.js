@@ -1,9 +1,10 @@
 /* Legs, glutes and training shoes. Everything hangs off the hip, knee and ankle joints in frame.js. */
 const Leg=(()=>{
 const S=typeof module!=='undefined'?require('./sculpt.js'):Sculpt,{Group,mix,cl,add,sub,smin,smax}=S;
+const grow=x=>x*.86+.624*(x/1.95)**4; /* the last steps count most: size 10 must look clearly bigger than size 8 */
 const step=(a,b,v)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t)};
 return function(F0){
-  const {q,h,g,f,H,legCut,hipY,w,wide,hj,kn,an}=F0;
+  const {H,hipY,w,wide,hj,kn,an}=F0,[q,h,g,f]=['q','h','g','f'].map(k=>grow(F0[k])),legCut=F0.legCut*mix(1,.55,cl(F0.legs));
   const leg=new Group();
   /* T: along the thigh, U: along the shin, 0 to 1; the bone bows forward in the thigh and back in the shin, so he never stands on straight tubes */
   const T=(t,o)=>{const p=add(add(hj,sub(kn,hj),t),o);p[2]+=.9*Math.sin(Math.PI*cl(t));return p},U=(t,o)=>{const p=add(add(kn,sub(an,kn),t),o);p[2]-=.55*Math.sin(Math.PI*cl(t));return p};

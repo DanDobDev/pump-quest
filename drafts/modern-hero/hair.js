@@ -20,7 +20,7 @@ function lock(p0,p1,p2,w,d,ridge,strands){
     for(let i=0;i<2;i++){ /* slide to the true nearest point, so the lock has no kinks */
       X=p0[0]+2*B[0]*t+A[0]*t*t-x;Y=p0[1]+2*B[1]*t+A[1]*t*t-y;Z=p0[2]+2*B[2]*t+A[2]*t*t-z;T0=2*(B[0]+A[0]*t);T1=2*(B[1]+A[1]*t);T2=2*(B[2]+A[2]*t);tl=T0*T0+T1*T1+T2*T2;
       if(!i)t=cl(t-(X*T0+Y*T1+Z*T2)/Math.max(tl*.4,tl+2*(X*A[0]+Y*A[1]+Z*A[2])))}
-    const g=t<.35?mix(.5,1,Math.sin(t/.35*1.5708)):1-((t-.35)/.65)**2.2,W=Math.max(ridge?.12:.15,w*g),D=Math.max(ridge?.12:.15,d*g);tl=Math.sqrt(tl)||1;T0/=tl;T1/=tl;T2/=tl;
+    const g=t<.35?mix(.5,1,Math.sin(t/.35*1.5708)):ridge?1-((t-.35)/.65)**2.2:1-.78*((t-.35)/.65)**2.6,W=Math.max(ridge?.12:.15,w*g),D=Math.max(ridge?.12:.15,d*g);tl=Math.sqrt(tl)||1;T0/=tl;T1/=tl;T2/=tl;
     const a=-(X*side[0]+Y*side[1]+Z*side[2]),c=-(X*T0+Y*T1+Z*T2),b=Math.sqrt(Math.max(0,X*X+Y*Y+Z*Z-a*a-c*c)),th=Math.min(W,D),_=across=a/g,u=Math.abs(a)/W,v=b/D,q=Math.abs(c)/th;let k,m;
     if(ridge){const su=Math.sqrt(u),sv=Math.sqrt(v),sq=Math.sqrt(q);k=Math.cbrt(u*su+v*sv+q*sq);if(k<.05)return-th;k=k*k;m=Math.hypot(su/W,sv/D,sq/th)/Math.sqrt(k)}
     else{k=Math.hypot(u,v,q);if(k<.05)return-th;m=Math.hypot(u/W,v/D,q/th)/k}
@@ -29,16 +29,15 @@ function lock(p0,p1,p2,w,d,ridge,strands){
 /* ---------- the cuts ---------- m:1 = the same on both sides, 2 = a loose strand, left off under a hat. mass: soft filling under the locks */
 const CUTS={
 /* a textured quiff: brushed up off the forehead and over to his right, sides and back clipped short and faded */
-short:{cap:.42,mass:[[[-.3,106.2,.6],[4.1,3.1,4.4]],[[0,105.3,-1.8],[4.3,2.9,3.8]]],locks:[
- [[3.5,104.6,2.1],[4.7,108.8,4.2],[1.2,109.8,1.6],1.35,.7],[[2.5,105,2.9],[3.5,110.4,5.4],[-1.4,110.6,2.4],1.45,.8],[[1.1,105.2,3.5],[1.7,110.6,7],[-3,110.2,3.4],1.4,.8],[[-.3,105.1,3.7],[-.6,110,7.3],[-4.9,108.8,3.8],1.4,.8],[[-1.7,104.9,3.2],[-3,108.9,6.5],[-6.5,106.9,3],1.3,.75],[[-3.1,104.5,2.2],[-5,106.8,4.4],[-6.6,104,.6],1.2,.65],
- [[.9,105.4,3.9],[.3,107.8,7],[-2.9,104,6],.65,.4,2],
- [[3.9,105,1.2],[5,108,.6],[3.9,105.2,-4.6],1.35,.6],[[2.8,106.6,1.8],[3.2,110.8,1.2],[1.6,107.6,-5],1.5,.8],[[1.1,107.4,2],[.6,111.8,1.8],[-.6,107.9,-5],1.5,.85],[[-.7,107.4,2],[-1.8,111.4,1.6],[-2.7,107.4,-4.9],1.5,.85],[[-2.4,106.6,1.6],[-4.4,109.8,.8],[-4.4,105.8,-4.4],1.4,.75],[[-3.7,105.2,.6],[-6,107.2,-.6],[-5,103.8,-4.2],1.2,.6],
- [[2.9,106.4,-1.8],[4.2,107.2,-4.6],[3.2,103.4,-6],1.4,.6],[[1.5,107.4,-2.2],[2.1,109,-5.8],[1.5,103.4,-7],1.4,.65],[[0,107.8,-2],[0,109.6,-6],[-.4,103,-7.2],1.4,.65],[[-1.6,107.4,-2.2],[-2.3,108.8,-5.8],[-2.1,103.5,-6.8],1.4,.65],[[-3,106.2,-1.8],[-4.4,107,-4.6],[-3.6,103.4,-5.8],1.4,.6]]},
+short:{cap:.4,mass:[[[-.2,105.9,.5],[3.9,3,4.2]],[[0,105.1,-1.7],[4.2,2.8,3.7]]],locks:[
+ [[3.3,104.7,2.3],[3.9,108.5,3.5],[1.6,109.4,.4],1.35,.7],[[2.5,105,3],[3.3,110,5],[-.6,110.2,.8],1.45,.8],[[1.2,105.2,3.5],[1.6,110.6,6],[-2.2,110,1.4],1.45,.85],[[-.2,105.1,3.6],[-.5,110.1,6.3],[-3.5,109.2,1.6],1.45,.8],[[-1.6,104.9,3.2],[-2.5,109.2,5.4],[-4.3,107.9,1],1.35,.75],[[-2.9,104.7,2.5],[-3.9,107.6,3.8],[-4.5,106,-.6],1.2,.65],
+ [[3.4,105.2,1.4],[4.1,107.7,.4],[3.5,104.6,-4.4],1.35,.6],[[2.8,106.6,1.8],[3.1,110.3,.3],[1.8,105.4,-4],1.5,.8],[[1.1,107.4,2],[.6,111.2,.8],[0,105.8,-4.2],1.5,.85],[[-.7,107.4,2],[-1.6,110.9,.7],[-2,105.4,-4],1.5,.85],[[-2.4,106.6,1.6],[-4,109.4,0],[-3.4,104.4,-3.6],1.4,.75],[[-3.7,105,.8],[-4.7,107.4,-.6],[-4.4,103.6,-4],1.2,.6],
+ [[2.9,106.2,-1.6],[3.9,106.4,-4.6],[2.7,102.4,-4],1.5,.55],[[1.5,107.2,-2],[2,108.2,-5.8],[1.3,102.2,-4.7],1.5,.6],[[0,107.6,-2],[0,108.8,-6.2],[-.3,102,-4.8],1.5,.6],[[-1.6,107.2,-2],[-2.2,108,-5.8],[-1.8,102.2,-4.6],1.5,.6],[[-3,106,-1.6],[-4.1,106.2,-4.6],[-3.1,102.5,-3.9],1.5,.55]]},
 /* very short all over, squared off at the front */
 buzz:{cap:.24},
 /* swept back off the forehead, tucked behind the ears, down to the collar */
 long:{cap:.6,mass:[[[0,106,-.4],[4.8,3.3,5.4]],[[0,102.2,-3.6],[4.9,5,3.9]]],locks:[
- [[3.5,104.8,2.2],[4.9,108.4,1.6],[4.4,102.6,-5.6],1.8,.7],[[2,105.1,3.2],[2.8,110.8,3.4],[3.2,106.4,-6.6],2,.8],[[.2,105.1,3.7],[.4,111.8,4.6],[.6,107.6,-7],2,.9],[[-1.6,105.1,3.4],[-2.6,111.2,4],[-2.6,106.8,-6.6],2,.8],[[-3.3,104.8,2.4],[-4.9,108.8,2],[-4.4,102.6,-5.6],1.8,.7],
+ [[3.5,104.8,2.2],[4.9,108.4,1.6],[4.4,102.6,-5.6],1.8,.7],[[2,105.1,3.2],[2.8,110.8,3.4],[3.1,105,-5],2,.8],[[.2,105.1,3.7],[.4,111.8,4.6],[.6,105.6,-5.4],2,.9],[[-1.6,105.1,3.4],[-2.6,111.2,4],[-2.5,105,-5],2,.8],[[-3.3,104.8,2.4],[-4.9,108.8,2],[-4.4,102.6,-5.6],1.8,.7],
  [[-1.6,105.4,3.6],[-4.6,107.6,6],[-5.2,99.4,2.9],.9,.5,2],
  [[4.3,103.4,.8],[5.8,103.4,-2.6],[4.6,95.2,-4],1.8,.7,1],[[3.8,104.4,-3],[5.6,101.2,-5.4],[3.9,94.3,-5.4],2.1,.9,1],[[1.8,106,-4],[3,102.6,-8.8],[2,94.1,-6.8],2.2,.9],[[-1.6,106,-4],[-2.8,103,-9],[-1.6,94.4,-7.4],2.2,.9],[[0,105,-5],[.2,100.4,-8.6],[.4,93.9,-6.2],2,.8]]},
 curly:{cap:.6,mass:[[[0,106.4,-.2],[4.6,3.5,5]]],locks:curls(64)},
@@ -59,24 +58,24 @@ return function(F0){
   if(!cut)return{hairAt:()=>60};
   const laid=[],hair=new Group(),flip=p=>[-p[0],p[1],p[2]];
   /* anime hair stands proud; the other two lie closer to the head */
-  const C=[0,102.6,-.7],r0=[4.9,5.3,5.8],vol=A?1:.62,near=p=>{const v=sub(p,C),k=Math.hypot(v[0]/r0[0],v[1]/r0[1],v[2]/r0[2]);return k>1?add(C,v,(1+(k-1)*vol)/k):p};
+  const C=[0,102.6,-.65],r0=[4.8,5.2,5.45],vol=A?1:.62,near=p=>{const v=sub(p,C),k=Math.hypot(v[0]/r0[0],v[1]/r0[1],v[2]/r0[2]);return k>1?add(C,v,(1+(k-1)*vol)/k):p};
   for(const[p,r]of cut.mass||[])hair.ell(L(near(p)),r.map(v=>v*hc*(A?1:.93)),1.2);
   const hat=gear.crown||gear.hat,locks=[...cut.locks||[]];
   if(cut.knot){const k=cut.knot,o=hat?[0,-5.6,.4]:[0,0,0],c=add(k,o),at=(x,y,z)=>add(c,[x,y,z]);
     if(hat)for(let i=0;i<locks.length-1;i++)locks[i]=[...locks[i].slice(0,2),add(locks[i][2],o),...locks[i].slice(3)];
     hair.ell(L(c),r3([2.3,2.2,2]),.2);locks.push([at(-2,-.8,.2),at(-1.6,3.9,-.6),at(1.9,1.2,-1),1.3,.7],[at(2.1,.6,.2),at(2.4,-3.6,-1.4),at(-1.4,-1.6,-1.2),1.3,.7],[at(1.2,1.4,-.8),at(-.2,.6,-3.6),at(-1.7,-.6,-.6),1.2,.6])}
   for(const[p,q,r,w,d,m]of locks)if(m!==2||!hat)for(const s of m===1?[0,1]:[0]){const P=[p,q,r].map(v=>L((cut.knot?v=>v:near)(s?flip(v):v))),k=lock(...P,w*hc,d*hc,A,A?0:.1);laid.push(k);hair.one(k,k.c,k.R,(cut.knot?.45:A?.12:.5)*hc)}
-  /* the strand at a point of the finished hair, -4 to 4; 4 means the bare cap, where the shader combs by position */
-  const strandAt=(x,y,z)=>{let best=.35*hc,s=4;laid.forEach((k,i)=>{if(Math.hypot(x-k.c[0],y-k.c[1],z-k.c[2])>k.R+.5)return;const d=k.d(x,y,z);if(d<best){best=d;s=cl(k.across()/hc+(i*.618%1-.5)*2.4,-3.4,3.4)}});return s};
   const ease=(v,a,b)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t)};
   /* lowest point of the hair going round the head: nape, behind the ear, over it, sideburn, temple, forehead */
-  const line=(x,z)=>z<-1.6?mix(95.8,101.6,ease(z,-4.6,-1.6)):z<1.5?mix(101.6,99.3,ease(z,.2,1.5)):mix(99.3,104.6+.55*ease(x,.5,2.4)-1.2*cl((x-3.3)/1.2),ease(z,1.5,3));
+  const line=(x,z)=>z<-1.6?mix(95.8,101.6,ease(z,-4.6,-1.6)):z<1.5?mix(101.6,99.3,ease(z,.2,1.5)):mix(99.3,104.15+.5*ease(x,.5,2.4)-1.2*cl((x-3.3)/1.2),ease(z,1.5,3));
+  /* the strand at a point of the finished hair, -2.6 to 2.6; 2.7 away from any lock */
+  const strandAt=(x,y,z)=>{let best=1.2*hc,s=2.7;laid.forEach((k,i)=>{if(Math.hypot(x-k.c[0],y-k.c[1],z-k.c[2])>k.R+1.3)return;const d=k.d(x,y,z);if(d<best){best=d;s=cl(k.across()/hc+(i*.618%1-.5)*1.8,-2.6,2.6)}});return s};
   /* px is not mirrored; skull is the distance to the bare head there */
   const hairAt=(px,y,pz,skull)=>{
     if(skull>10*hc)return skull-7*hc; /* no hair reaches this far, so skip the work */
     const lx=Math.abs(px)/hc,ly=(y-hy)/hc+94,z=(pz-.4)/hc;
-    const ed=(ly-line(lx,z)),grow=cl(ed/(A?.8:3.5)),thick=cut.cap*hc*(A?.35+.65*Math.sqrt(grow):.12+.88*grow);
-    let d=smax(skull-thick,-ed*.6*hc,A?.1:.15);
+    const ed=(ly-line(lx,z)),grow=cl(ed/(A?.8:3.5)),thick=A?cut.cap*hc*(.35+.65*Math.sqrt(grow)):(-.07+(cut.cap+.07)*Math.min(1,grow*mix(1,2.2,ease(z,1.4,2.6))))*hc; /* real: starts just under the skin, so there is no step */
+    let d=A?smax(skull-thick,-ed*.6*hc,.1):Math.max(skull-thick,(-.5-ed)*.6*hc);
     if(hair.p.length)d=hair.d(px,y,pz,Math.min(d,30));
     if(hat&&ly>101){ /* tight under the band, loose below it, spilling over the top of a crown */
       const room=5.1+Math.max(0,104.2-ly)*2+Math.max(0,ly-107.3)*.8;d=smax(d,(Math.hypot(px/hc,z*.86+.6)-room)*hc,.4);

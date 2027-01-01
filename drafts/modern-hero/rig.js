@@ -8,8 +8,8 @@ const Rig=(()=>{
 const N=typeof module!=='undefined',S=N?require('./sculpt.js'):Sculpt,{mix,cl,add,sub,nor,cross,dot,len}=S;
 const part=n=>N?require('./'+n+'.js'):{torso:()=>Torso,arm:()=>Arm,leg:()=>Leg,head:()=>Head}[n]();
 const ss=(a,b,v)=>{const t=cl((v-a)/(b-a));return t*t*(3-2*t)},D=Math.PI/180;
-/* pelvis spine chest neck head | per side: collar, upper arm, its twist, forearm, its twist, hand, thigh, shin, foot | cape top, cape bottom | per hand: four fingers and a thumb, three joints each */
-const PEL=0,SPI=1,CHE=2,NEC=3,HEA=4,L0=5,R0=14,CA=23,CB=24,LF=25,RF=40,COUNT=55,COL=0,UA=1,UT=2,FA=3,FT=4,HAN=5,TH=6,SHI=7,FOO=8;
+/* pelvis spine chest neck head | per side: collar, upper arm, its twist, forearm, its twist, hand, thigh, shin, foot | cape top, cape bottom | per hand: four fingers and a thumb, three joints each | what hangs from his left fist */
+const PEL=0,SPI=1,CHE=2,NEC=3,HEA=4,L0=5,R0=14,CA=23,CB=24,LF=25,RF=40,HB=55,COUNT=56,COL=0,UA=1,UT=2,FA=3,FT=4,HAN=5,TH=6,SHI=7,FOO=8;
 
 /* --- quaternions [x,y,z,w] --- */
 const qm=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
@@ -25,81 +25,58 @@ const KN=[[4.85,1.62,.15],[5,.55,.3],[4.75,-.5,.2],[4.3,-1.45,-.05]],FI=[[1.9,1.
 function hand(F){const hs=F.H?1.35:1,flat=(a,b)=>nor(add(a,b,-dot(a,b))),d=nor(add(F.lo,[-.1,0,.02])),n=flat([.8,0,.6],d);let t=nor(cross(n,d));if(t[2]<0)t=t.map(v=>-v);
   const at=p=>add(add(add(F.wr,d,p[0]*hs),t,p[1]*hs),n,p[2]*hs);
   const line=FI.map(([l1,l2,l3,a1,a2,a3],i)=>{let p=[KN[i][0]-.35,KN[i][1],KN[i][2]-.1];const o=[p];for(const[l,w]of[[l1+.35,a1],[l2,a2],[l3,a3]])o.push(p=[p[0]+l*Math.cos(w),p[1]+(.8-i*.5)*.05*l,p[2]-l*Math.sin(w)]);return o});line.push(THUMB);
-  return{hs,d,n,t,line,curl:nor(cross(d,n.map(v=>-v))),j:line.flatMap(l=>l.slice(0,3).map(at)),local:p=>{const v=sub(p,F.wr);return[dot(v,d)/hs,dot(v,t)/hs,dot(v,n)/hs]}}}
+  const bz=nor(add(t,d,.25)); /* the hole his closed fingers make: where it is and which way it runs; gear.js puts what he holds there */
+  return{grip:at([4.35,.1,-1.5]),bz,hang:nor(add(d,bz,-dot(d,bz))),hs,d,n,t,line,curl:nor(cross(d,n.map(v=>-v))),j:line.flatMap(l=>l.slice(0,3).map(at)),local:p=>{const v=sub(p,F.wr);return[dot(v,d)/hs,dot(v,t)/hs,dot(v,n)/hs]}}}
 
 function skeleton(F){
   const j=[[0,F.hipY+1,-.6],[0,F.hipY+8,-1],[0,70.5,-1.4],[0,86.5,-1.6],[0,F.hy+2.2,-.4]],side=[[2.2,84.5,-.4],F.sh,F.sh,F.el,F.el,F.wr,F.hj,F.kn,F.an];
   for(const m of[1,-1])for(const p of side)j.push([p[0]*m,p[1],p[2]]);
-  j.push([0,86,-6.5],[0,52,-8]);const hd=hand(F);for(const m of[1,-1])for(const p of hd.j)j.push([p[0]*m,p[1],p[2]]);
+  j.push([0,86,-6.5],[0,52,-8]);const hd=hand(F);for(const m of[1,-1])for(const p of hd.j)j.push([p[0]*m,p[1],p[2]]);j.push(hd.grip);
   return{j,F,hd,up:F.up,lo:F.lo,l1:len(sub(F.kn,F.hj)),l2:len(sub(F.an,F.kn)),turn:F.look.turn||0}}
 
-/* --- loot. Cloth and straps lying on him move exactly like the skin under them; only stiff things have a bone of their own.
-   Returns, for a point (material m, x not mirrored), 0 = like the skin, or which: HEAD, FOOT, HAND, CAPE, PACK (rigid on the ribs), SKIRT (hangs over the thighs), DRAPE (hangs from the chest), NECK (skin, but does not turn with the head), BELT (skin, but never the hand beside it) --- */
-const HEAD=1,FOOT=2,HAND=3,CAPE=4,PACK=5,SKIRT=6,DRAPE=7,NECK=8,BELT=9;
-const HEADM={bobble:[22],sweatband:[8,14],headphones:[12,14,8,7,11],helm:[7,11,8],crown:[11,22,7,20]};
-const HELDM={bottle:[24,26,14],shaker:[12,14,8,7],clips:[7,8],drowned:[23,11,14,17],hum:[7,11,20,21]};
-const WAISTM={string:[25],belt:[12,11,16,7],girdle:[18,11,7,22],sash:[19,11]};
-function wear(F,torso,leg,arm){
-  const g=F.gear||{},hd=g.head||(g.crown?'crown':0),back=g.back||(g.cape?'mantle':0),cape=back==='mantle'||back==='cloak',held=g.held,{hy,hc,lo,wr,hipY,beltY,an}=F;
-  /* the grip and the axis of what he holds: the same sums as in gear.js */
-  const gz=nor(add([0,0,1],lo,-lo[2])),gx=cross(lo,gz);
-  const hs=F.H?1.5:F.A?.94:1,grip=add(add(wr,lo,6.4*hs),gx,-.35*hs);let yaw=.5;
-  if(held==='hum')for(;yaw>0;yaw-=.1){const q=add(grip,nor(add(gz,[yaw,.42,0])),-14);if(leg.d(q[0],q[1],q[2],60)>7)break}
-  const ax=nor(held==='hum'?add(gz,[Math.max(0,yaw),.42,0]):held==='drowned'?add(gz,[1,0,0],.2):gz),R=held==='hum'?7.5:7,half=held==='hum'?22:14;
-  return(m,px,y,z)=>{
-    const x=Math.abs(px);
-    if(m===2||m===3||m===4)return FOOT;
-    if(hd&&HEADM[hd]?.includes(m)&&(y>hy+.4||hd==='headphones'&&(m===11||m===12)&&len([x-7.8*hc,y-hy+.6*hc,z-2.6*hc])<3.4*hc))return HEAD;
-    if(HELDM[held]?.includes(m)&&(px>0||held==='clips')&&!(g.hands&&(m===7||m===11)&&arm.d(x,y,z,9)<2.4)){
-      const o=[x-grip[0],y-grip[1],z-grip[2]];
-      if(held==='hum'||held==='drowned'){const t=dot(o,ax);if(Math.abs(t)<half&&len(add(o,ax,-t))<R)return HAND}
-      else if(Math.hypot(o[0],o[2])<4.6&&o[1]<(m===14?-5.5:4)&&o[1]>-22)return HAND}
-    if(y<12&&(g.feet==='plimsolls'||g.feet==='flats')&&m!==13)return FOOT;
-    if(cape&&(m===(back==='mantle'?8:17)&&(y>62||arm.d(x,y,z,9)>1.8)||m===14&&back==='mantle'&&y>70||m===11&&z<0&&y<(back==='mantle'?8.5:15)+13.5&&!(g.feet&&len([x-an[0],0,z-an[2]])<7&&leg.d(x,y,z,9)<2.6)))return CAPE;
-    if(back==='bag'&&(m===25||m===14||m===17)&&z<0&&y>54&&x<9)return PACK;
-    if(back==='towel'&&(m===14||m===26)&&y>58)return DRAPE;
-    if(y<beltY-1&&y>16&&((g.body==='tabard'&&(m===26||m===11))||(g.waist==='sash'&&(m===19||m===11))||(g.waist==='string'&&m===25&&z>0)))return SKIRT;
-    if(WAISTM[g.waist]?.includes(m)&&Math.abs(y-beltY+.7)<5&&Math.min(torso.d(x,y,z,9),leg.d(x,y,z,9))<3.6&&arm.d(x,y,z,9)>({heron:m===7?4.2:1.9,gauntlets:2.7}[g.hands]||(g.hands||g.cuffs?1.3:.4)))return BELT;
-    return y>78?NECK:0}}
+/* --- loot. Every piece is meshed by itself and carries its number (PIECE in gear.js, in the fourth number per point), so nothing has to be guessed from colour or place.
+   Cloth, straps and plates lying on him move exactly like the skin under them, but each only with its own part of him: TOP never with the arm, SLEEVE and HANDS never with the ribs.
+   Only stiff or hanging things have a way of their own --- */
+const PHEAD=1,HANDS=2,WAIST=3,TOP=4,SLEEVE=5,SHEET=6,YOKE=7,SHOES=8,HELD=9,CLASP=10,STRAP=11,BAG=12,TOWEL=13;
 
 /* --- who follows whom. Uses the same muscle shapes the body is made of, so "is this arm or lat?" is right at every size --- */
 function weights(F,sk,P,X){
   const {torso}=part('torso')(F),{arm}=part('arm')(F),{leg}=part('leg')(F),{head}=part('head')(F),{sh,el,wr,up,lo,hj,kn,an,hy,hipY}=F;
-  const loot=wear(F,torso,leg,arm),n=P.length/3,J=new Uint8Array(n*4),W=new Uint8Array(n*4),E=new Uint8Array(n*4),G=new Uint8Array(n*4).fill(128),v=new Float64Array(COUNT),tb=[0,0,0,0],tv=[0,0,0,0];
+  const n=P.length/3,J=new Uint8Array(n*4),W=new Uint8Array(n*4),E=new Uint8Array(n*4),G=new Uint8Array(n*4).fill(128),v=new Float64Array(COUNT),tb=[0,0,0,0],tv=[0,0,0,0];
   const ld=nor(sub(kn,hj)),sd=nor(sub(an,kn)),mid=nor(add(up,lo)),ul=len(sub(el,sh)),fl=len(sub(wr,el)),cs=Math.cos(sk.turn),sn=Math.sin(sk.turn);
-  const big=F.s/1.95,HD=sk.hd;
+  const big=F.s/1.95,HD=sk.hd,plate=!['tshirt','hoodie'].includes(F.gear?.body);
   /* the biceps when he flexes: a short, high ball on the front of the upper arm. 0 to 1 */
-  const peak=(x,y,z)=>{const dx=x-sh[0],dy=y-sh[1],dz=z-sh[2],ta=dx*up[0]+dy*up[1]+dz*up[2],u=ta/ul,q=(u-.63)/.27,f=dz-up[2]*ta,o=dx-up[0]*ta,l=Math.hypot(f,o)+.6;return q*q>=1?0:(1-q*q)**2*ss(-.35,1,f/l)};
+  const peak=(x,y,z)=>{const dx=x-sh[0],dy=y-sh[1],dz=z-sh[2],ta=dx*up[0]+dy*up[1]+dz*up[2],u=ta/ul,q=(u-.59)/(u<.59?.36:.3),f=dz-up[2]*ta,o=dx-up[0]*ta,l=Math.hypot(f,o)+.6;return q*q>=1?0:((1-q*q)**2*.55+(1-Math.sqrt(q*q+.03)/1.015)**1.4*.55)*ss(-.3,1,f/l)**1.5};
   for(let i=0;i<n;i++){
     const px=P[i*3],y=P[i*3+1],z=P[i*3+2],m=Math.round(X[i*4]),x=Math.abs(px),p=[x,y,z],B=px<0?R0:L0;v.fill(0);let bi=0,open=0,rib=0,de=0;
-    const own=m===2||m===3||m===4||m===7||m===8||m>10&&m!==13?loot(m,px,y,z):0;
-    if(m===5||m===6||own===HEAD)v[HEA]=1;
-    else if(own===FOOT)v[B+FOO]=1;
-    else if(own===HAND)v[B+HAN]=1;
+    const own=m>1&&m!==5&&m!==6?Math.round(X[i*4+3]*4):0,hangs=own===WAIST&&y<F.beltY-1||own===TOP&&F.gear?.body==='tabard'&&y<F.beltY-1;
+    if(m===5||m===6||own===PHEAD)v[HEA]=1;
+    else if(m===2||m===3||m===4||own===SHOES&&y<12&&(F.gear?.feet==='plimsolls'||F.gear?.feet==='flats')&&m!==13)v[B+FOO]=1;
+    else if(own===HELD)v[F.gear?.held==='clips'?B+HAN:HB]=1;
     else{
       const dT=y>hipY-16?torso.d(x,y,z,14):14,dL=y<hipY+14?leg.d(x,y,z,14):14,core=Math.min(dT,dL),dA=y>42?arm.d(x,y,z,14):14;
-      /* how far a hanging thing has let go of the skin: 0 lying on him, 1 on its own */
-      const off=Math.min(core,dA),chest=own===CAPE?Math.max(ss(86,81,y)*ss(0,-3,z),ss(78,74,y),ss(2.2,5,off)):own===PACK?ss(.9,1.8,off):own===DRAPE||own===BELT||own===SKIRT?1:0;
+      const chest=own===YOKE?ss(86,81,y)*ss(0,-3,z)*ss(sh[0]-2,sh[0]-6,x):own===TOWEL?ss(83,77,y):own===SHEET||own===BAG||own===WAIST||hangs?1:0;
       /* arm: below the armpit a point is either arm or ribs, never both; over the shoulder the skin turns gradually, across a slanted line from the top of the shoulder to the armpit */
-      const ta=dot(sub(p,sh),up),top=ss(77.5,84.5,y),near=m===1?0:ss(-mix(.5,2.6,top),mix(.5,1.2,top),core-dA),cr=(x-sh[0])*.72-(y-sh[1])*.69,wd=mix(3.4,4.6,big)+ss(sh[1]-1,sh[1]+4,y)*1.6,aw=near*(1-chest)*ss(-wd,wd,cr-.2);let r=1-aw;
-      if(own===CAPE){const t=ss(84,60,y),u=ss(62,20,y);v[CHE]=chest*(1-t);v[CA]=chest*t*(1-u);v[CB]=chest*t*u;r=1-chest-aw}
-      if(own===PACK){v[CHE]=chest;r=1-chest-aw}
+      const ta=dot(sub(p,sh),up),top=ss(77.5,84.5,y),jo=ss(77.9,80.4,y+F.s*.65),cloth=own===TOP||own===SLEEVE,any=ss(-mix(own===YOKE?3:cloth?1.6:.5,2.6,top),mix(own===YOKE?3:cloth?1.6:.5,cloth?1.6:1.2,top),core-dA),near=m===1||own===SHOES||own===CLASP||own===TOWEL?0:own===HANDS?1:own===SLEEVE?mix(1,any,jo):own===TOP||own===STRAP?any*(plate?ss(81.5,86,y):ss(79.4,81.4,y+F.s*.65)):any,cr=(x-sh[0])*.72-(y-sh[1])*.69,wd=mix(3.4,5.6,big)+ss(sh[1]-1,sh[1]+4,y)*1.6,aw=near*(1-chest)*(own===HANDS?1:ss(-wd,wd,cr-.2));let r=1-aw;
+      if(own===SHEET||own===YOKE){const t=ss(84,60,y),u=ss(62,20,y);v[CHE]=chest*(1-t);v[CA]=chest*t*(1-u);v[CB]=chest*t*u;r=1-chest-aw}
+      if(own===BAG||own===TOWEL){v[CHE]=chest;r=1-chest}
       if(aw>0){
         const f=ss(-2.6,2.6,dot(sub(p,el),mid)),t=dot(sub(p,el),lo)/fl,hd=ss(-1.3,1.3,dot(sub(p,wr),lo)),tw=ss(.1,.68,ta/ul),ft=cl((t-.08)/.8);
         v[B+UA]=aw*(1-f)*(1-tw);v[B+UT]=aw*(1-f)*tw;v[B+FA]=aw*f*(1-ft)*(1-hd);v[B+FT]=aw*f*ft*(1-hd);
-        if(hd>0){const h=HD.local(p),W=aw*f*hd;let b=9,k=0;
-          HD.line.forEach((l,i)=>{for(let q=0;q<3;q++){const A=l[q],e=sub(l[q+1],A),g=sub(h,A),c=len(add(g,e,-cl(dot(g,e)/dot(e,e))));if(c<b){b=c;k=i}}});
-          const l=HD.line[k],j0=(B===L0?LF:RF)+k*3,g=[0,1,2].map(q=>{const e=nor(sub(l[q+1],l[q])),e0=q?nor(sub(l[q],l[q-1])):k<4?[1,0,0]:e,c=dot(sub(h,l[q]),nor(add(e,e0))),w=q?.38:k<4?.6:.9;return ss(-w,w,c)});
-          v[B+HAN]=W*(1-g[0]);v[j0]=W*g[0]*(1-g[1]);v[j0+1]=W*g[0]*g[1]*(1-g[2]);v[j0+2]=W*g[0]*g[1]*g[2]}
+        if(hd>0){const h=HD.local(p);let b=9,k=0,b2=9,k2=0;const loose=own===HANDS?(F.gear.hands==='mitts'?3:1):0;
+          HD.line.forEach((l,i)=>{let bi2=9;for(let q=0;q<3;q++){const A=l[q],e=sub(l[q+1],A),g=sub(h,A),c=len(add(g,e,-cl(dot(g,e)/dot(e,e))));if(c<bi2)bi2=c}if(bi2<b){b2=b;k2=k;b=bi2;k=i}else if(bi2<b2){b2=bi2;k2=i}});
+          /* a glove covers two fingers at once, so between them it follows both */
+          const sh2=loose?.5*ss(loose,0,b2-b):0;for(const[k0,part]of sh2>0?[[k,1-sh2],[k2,sh2]]:[[k,1]]){const k=k0,W=aw*f*hd*part,l=HD.line[k],j0=(B===L0?LF:RF)+k*3,g=[0,1,2].map(q=>{const e=nor(sub(l[q+1],l[q])),e0=q?nor(sub(l[q],l[q-1])):k<4?[1,0,0]:e,c=dot(sub(h,l[q]),nor(add(e,e0))),w=(q?.38:k<4?.6:.9)*(1+loose*.4);return ss(-w,w,c)});
+          v[B+HAN]+=W*(1-g[0]);v[j0]=W*g[0]*(1-g[1]);v[j0+1]=W*g[0]*g[1]*(1-g[2]);v[j0+2]=W*g[0]*g[1]*g[2]}}
         /* the biceps, with the way its height changes so that light follows the new shape; the dip on top of the shoulder fills up as the arm lifts */
         const o=sub(p,add(sh,up,ta)),ol=Math.hypot(...o)+.01;bi=aw*(1-f)*peak(x,y,z);
         if(bi>0){const e=.12,k=aw*(1-f)/e;G[i*4]=cl((peak(x+e,y,z)*k-bi/e)*(px<0?-1:1)*.5+.5)*255;G[i*4+1]=cl((peak(x,y+e,z)*k-bi/e)*.5+.5)*255;G[i*4+2]=cl((peak(x,y,z+e)*k-bi/e)*.5+.5)*255}
         }
-      de=Math.exp(-((x-sh[0]-1.3)**2/11+(y-sh[1]-3)**2/10+z*z/22))*ss(-1,2,y-sh[1])*ss(-3,1.4,x-sh[0]);
+      de=Math.min(1,(Math.exp(-((x-sh[0]-2.9)**2/10+(y-sh[1]-2.6)**2/14))+.5*Math.exp(-((x-sh[0]+.8)**2/8+(y-sh[1]-4.2)**2/12)))*Math.exp(-((z+.5)**2/26)))*ss(-1,2,y-sh[1])*ss(-6,-2,x-sh[0]);
       /* darkness that only comes from arm and body being close together fades when the arm lifts */
-      if(y>60&&m<1){G[i*4+3]=ss(2.2,.3,Math.abs(core-dA))*ss(71,76,y)*ss(86,81.5,y)*255;open=ss(9+F.all*4,3.5+F.all*3,Math.max(core,dA))*ss(88,83,y)*ss(3,7,x)}else G[i*4+3]=0;
+      G[i*4+3]=0;if(y>60&&(m<1||own===TOP||own===SLEEVE||own===YOKE||own===STRAP)){if(m<1)G[i*4+3]=ss(2.2,.3,Math.abs(core-dA))*ss(71,76,y)*ss(86,81.5,y)*255;open=ss(9+F.all*4,3.5+F.all*3,Math.max(core,dA))*ss(88,83,y)*ss(3,7,x)}
       const lt=dot(sub(p,hj),ld),lw=y<hipY+5?r*ss(-3.2,6.4,lt)*mix(1,ss(-1.4,3.2,x),ss(hipY-13,hipY-7,y)):0;
-      if(own===SKIRT&&lw>0){const k=r*ss(-3.2,6.4,lt),u=ss(-5,5,px);v[L0+TH]=k*u;v[R0+TH]=k*(1-u);r-=k}else{
+      if(hangs&&lw>0){const k=r*ss(-3.2,6.4,lt),u=ss(-5,5,px);v[L0+TH]=k*u;v[R0+TH]=k*(1-u);r-=k}else{
       if(lw>0){const k=ss(-3.4,3.4,dot(sub(p,kn),nor(add(ld,sd)))),a=ss(an[1]+5.2,an[1]+1.2,y);v[B+TH]=lw*(1-k);v[B+SHI]=lw*k*(1-a);v[B+FOO]=lw*k*a}
       r-=lw}
       if(r>0){
@@ -107,7 +84,7 @@ function weights(F,sk,P,X){
         if(y>hy-3&&!own){const hx=px*cs-z*sn,hz=px*sn+z*cs;hw=Math.max(ss(hy+1.5,hy+4.5,y),ss(-1,.9,dT-head.d(Math.abs(hx),y,hz,14))*ss(hy-3,hy-.5,y))}
         const col=ss(3.5,11.5,x)*ss(71,83,y);
         v[HEA]=r*hw;r*=1-hw;v[NEC]=r*nk;r*=1-nk;v[B+COL]=r*s2*col;v[CHE]+=r*s2*(1-col);v[SPI]=r*(1-s2)*s1;v[PEL]=r*(1-s2)*(1-s1);
-        rib=(own===CAPE||own===PACK?0:1-aw)*ss(64,73,y)*ss(87,80,y)*ss(-5,3,z)}
+        rib=(own===SHEET||own===YOKE?0:1-aw)*ss(64,73,y)*ss(87,80,y)*ss(-5,3,z)}
     }
     /* keep the four strongest, as bytes that add up to 255 */
     let sum=0;for(let q=0;q<4;q++){let b=0;for(let k=1;k<COUNT;k++)if(v[k]>v[b])b=k;tb[q]=b;tv[q]=v[b];sum+=v[b];v[b]=-1}
@@ -117,13 +94,14 @@ function weights(F,sk,P,X){
 
 /* --- poses: plain numbers, so any two can be mixed. Angles in degrees. Arms are written for his left and mirrored.
    arm: out/down/front = where the upper arm points, ext = turned outward, bend = elbow, sup = palm turned to the front, cup = wrist curled in, fist = fingers closed
+   hold = extra turn of the forearm when he holds something, so that it points forward instead of into his leg or face
    hip = moved from where it was sculpted; pel spi che nec hea = nod, turn, lean; heel = how far each heel lifts --- */
-const arm=(o,d,f,ext,bend,sup,cup=0,shrug=0,fwd=0,fist=0)=>({o,d,f,ext,bend,sup,cup,shrug,fwd,fist});
+const arm=(o,d,f,ext,bend,sup,cup=0,shrug=0,fwd=0,fist=0,hold=0)=>({o,d,f,ext,bend,sup,cup,shrug,fwd,fist,hold});
 const POSES={
   /* weight on his right leg: that hip rides high, the shoulders tilt the other way, the free knee softens */
-  relaxed:{hip:[-3.1,.5,1.5],pel:[1,9,-6],spi:[-1,-2,4.5],che:[-2,-2,4.5],nec:[2,-3,-1.5],hea:[1,-4,-2.5],L:arm(.14,-1,-.03,4,3,-22,6,-2,1,.14),R:arm(.16,-1,-.1,2,9,-26,8,1,1,.2),heel:[0,0],bi:0},
-  flex:{hip:[-1.8,.1,1.3],pel:[0,6,-3.5],spi:[-3,-2,2.5],che:[-6,-2,2],nec:[2,-6,0],hea:[3,-13,-1.5],L:arm(1,.16,.14,88,92,70,34,17,-2,1),R:arm(1,.22,.14,90,96,70,34,18,-2,1),heel:[0,0],bi:1},
-  cheer:{hip:[1.4,-.6,1.3],pel:[2,-5,3.5],spi:[-3,3,-3],che:[-8,7,-3],nec:[-3,2,1],hea:[-6,5,2],L:arm(.42,-1,-.12,34,112,55,12,4,-2,1),R:arm(1,.66,.25,80,44,40,8,25,0,1),heel:[0,14],bi:.65}};
+  relaxed:{hip:[-3.1,.5,1.5],pel:[1,9,-6],spi:[-1,-2,4.5],che:[-2,-2,4.5],nec:[2,-3,-1.5],hea:[1,-4,-2.5],L:arm(.14,-1,-.03,4,3,-22,6,-2,1,.14,50),R:arm(.16,-1,-.1,2,9,-26,8,1,1,.2,50),heel:[0,0],bi:0},
+  flex:{hip:[-1.8,.1,1.3],pel:[0,6,-3.5],spi:[-3,-2,2.5],che:[-6,-2,2],nec:[2,-6,0],hea:[3,-13,-1.5],L:arm(1,.27,.14,88,92,70,34,3,-2,1,55),R:arm(1,.33,.14,90,96,70,34,4,-2,1,55),heel:[0,0],bi:1},
+  cheer:{hip:[1.4,-.6,1.3],pel:[2,-5,3.5],spi:[-3,3,-3],che:[-8,7,-3],nec:[-3,2,1],hea:[-6,5,2],L:arm(.42,-1,-.12,34,112,55,12,4,-2,1),R:arm(1,.76,.25,80,44,40,8,11,0,1),heel:[0,14],bi:.65}};
 /* one stance for every pose, so his feet never slide: outward, forward, toes out. His left, his right */
 const FEET=[[1.6,4.2,24],[-.4,-1.2,10]];
 const blend=(a,b,t)=>typeof a==='number'?mix(a,b,t):Array.isArray(a)?a.map((v,i)=>mix(v,b[i],t)):Object.fromEntries(Object.keys(a).map(k=>[k,blend(a[k],b[k],t)]));
@@ -164,7 +142,8 @@ function pose(sk,p){
     /* fat arms meet sooner, so they bend a little less */
     let bend=a.bend*(a.bend>60?1-F.a*.045:1);
     /* fingers close round what he holds */
-    if(F.gear?.held&&(s>0||F.gear.held==='clips'))a={...a,fist:Math.max(a.fist,.62)};
+    if(F.gear?.hands==='mitts')a={...a,fist:Math.min(a.fist,.62)};
+    if(F.gear?.held&&(s>0||F.gear.held==='clips')){const top=F.gear.hands==='mitts'?.6:.74;a={...a,fist:mix(top,a.fist,0),sup:a.sup+a.hold,cup:a.cup*.3};}
     /* a dumbbell in a lowered hand stays out of his ribs */
     if(s>0&&(F.gear?.held==='hum'||F.gear?.held==='drowned')){const k=ss(.1,-.6,a.d)*ss(40,90,bend);bend=mix(bend,42,k);a={...a,o:a.o+.5*k,f:a.f-.1*k}}
     const mv=v=>[v[0]*s,v[1],v[2]],mq=q=>s>0?q:[q[0],-q[1],-q[2],q[3]],up=sk.up,lo=sk.lo,hang=cl(-a.d),dir=nor([a.o+big*hang,a.d,a.f]);
@@ -177,13 +156,16 @@ function pose(sk,p){
     const f0=s>0?LF:RF,c=a.fist;
     for(let i=0;i<4;i++){let par=B+HAN;for(let k=0;k<3;k++){const b=f0+i*3+k;child(b,par,mq(qa(H.curl,c*FIST[k][i]*D)));par=b}}
     child(f0+12,B+HAN,mq(qm(qa(H.d,c*TH1[0]*D),qm(qa(H.t,c*TH1[1]*D),qa(H.n,c*TH1[2]*D)))));child(f0+13,f0+12,mq(qa(H.n,c*TH1[3]*D)));child(f0+14,f0+13,mq(qa(H.n,c*TH1[4]*D)))});
+  /* a jug or shaker swings in his fist: straight down from a hanging arm, balanced upright on a raised one */
+  {const b=L0+HAN,g=F.gear?.held;let r=q[b];if(g==='bottle'||g==='shaker'){const ax=qr(r,sk.hd.bz),h=qr(r,sk.hd.hang),want=nor([h[0]*.3,h[1]*2.5,h[2]*.3]),o=nor(add(want,ax,-dot(want,ax)));r=qm(qa(ax,cl(Math.atan2(dot(cross(h,o),ax),dot(h,o)),-.9,.9)),r)}
+    put(HB,r,add(o[b],qr(q[b],sub(j[HB],j[b]))))}
   /* the cape hangs straight down from the shoulders, turned halfway between chest and hips */
   const fc=add(qr(q[CHE],[0,0,1]),qr(pr,[0,0,1])),cy=qa([0,1,0],Math.atan2(fc[0],fc[2])),sw=p.sway||[0,0];
   put(CA,qm(cy,eu(1.5+sw[0]*.5,0,sw[0]*.4)),add(o[CHE],qr(q[CHE],sub(j[CA],j[CHE]))));child(CB,CA,eu(sw[1]*.6,0,sw[1]*.5));
   const out=new Float32Array(COUNT*8);
   for(let b=0;b<COUNT;b++){const r=q[b],t=sub(o[b],qr(r,j[b]));out.set(r,b*8);out.set(qm([...t,0],r).map(v=>v*.5),b*8+4)}
   const lift=s=>cl(-qr(q[(s>0?L0:R0)+UA],sk.up)[1]*-.9+.95);
-  return{q:out,amt:[p.bi*(.5+F.a*.85),(p.breath||0)*.38,.4+F.s*.2],lift:[lift(1),lift(-1)],joints:o,rot:q}}
+  return{q:out,amt:[p.bi*(.5+F.a*1.05),(p.breath||0)*.38,.4+F.s*.46],lift:[lift(1),lift(-1)],joints:o,rot:q}}
 /* the pose he was sculpted in */
 const rest=sk=>{const q=new Float32Array(COUNT*8);for(let b=0;b<COUNT;b++)q[b*8+3]=1;return{q,amt:[0,0,0],lift:[0,0],joints:sk.j}};
 
@@ -199,7 +181,7 @@ void rig(inout vec3 p,inout vec3 n,inout float ao,inout float hollow){
  p+=2.*cross(r.xyz,cross(r.xyz,p)+r.w*p)+2.*(r.w*d.xyz-d.w*r.xyz+cross(r.xyz,d.xyz));
  n+=2.*cross(r.xyz,cross(r.xyz,n)+r.w*n);
  /* the stretched skin of an open armpit faces down and lies in soft shade */
- n=normalize(mix(n,vec3(0.,-.55,.83*clamp(a_p.z+.6,-1.,1.)),pit*.6));ao=max(ao,a_g.w*.72)*(1.-pit*.2);}`;
+ n=normalize(mix(n,vec3(0.,-.55,.83*clamp(a_p.z+.6,-1.,1.)),pit*.6));ao=max(ao,a_g.w*.72)*(1.-pit*.5);}`;
 return{skeleton,weights,at,pose,rest,POSES,GLSL,COUNT,FLEX,CHEER};
 })();
 if(typeof module!=='undefined')module.exports=Rig;

@@ -37,7 +37,7 @@ if(require.main!==module)return;
 const worst=[];
 for(const g of sizes.split(',').map(Number))for(const gear of OUTFITS){const name=Object.values(gear).join('+');if(only&&!name.includes(only))continue;
   const z=Object.fromEntries([...'scbaqhgf'].map(k=>[k,g])),H=Make.hero(z,'real',gear,{},+res),F=Frame(z,'real',gear,{}),sk=Rig.skeleton(F);
-  const W=H.parts.map(p=>{const n=p.P.length/3,X=new Float32Array(n*4).fill(p.m);return Rig.weights(F,sk,p.P,X)}),body=m=>m<7||m===13,grip=[F.wr[0],F.wr[1]-6,F.wr[2]];let line='';
+  const W=H.parts.map(p=>{const n=p.P.length/3,X=new Float32Array(n*4).fill(p.m);for(let i=0;i<n;i++)X[i*4+3]=p.X[i*3+2];return Rig.weights(F,sk,p.P,X)}),body=m=>m<7||m===13,grip=[F.wr[0],F.wr[1]-6,F.wr[2]];let line='';
   for(const[pn,o]of Object.entries(POSES)){const po=o?Rig.pose(sk,Rig.at(0,{calm:1,...o})):Rig.rest(sk),Q=H.parts.map((p,i)=>move(p,W[i],po)),L=Q.filter((p,i)=>!body(p.m)),LG=grid(L),poke={};
     Q.forEach((p,i)=>{if(![0,1,5,13].includes(p.m))return;const R=H.parts[i].P;for(let v=0;v<p.P.length/3;v++){const a=v*3;
       if(gear.held&&Math.hypot(Math.abs(R[a])-grip[0],R[a+1]-grip[1],R[a+2]-grip[2])<7)continue; /* fingers do lie in front of what they hold */

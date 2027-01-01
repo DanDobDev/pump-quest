@@ -9,15 +9,17 @@ float aa(float d){float w=fwidth(d)*.75+1e-5;return smoothstep(w,-w,d);}
 float seg(vec2 p,vec2 a,vec2 b,float r0,float r1){vec2 q=p-a,d=b-a;float t=clamp(dot(q,d)/dot(d,d),0.,1.);return length(q-d*t)-mix(r0,r1,t);}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 /* ---- the real face: curves in head units, x measured from the middle of the eye (or the nose for the mouth) ---- */
-float lidUp(float x){float t=1.-x*x/1.6;return t<0.?0.:.49*pow(t,.62)*(1.-.10*x);}
-float lidDn(float x){float t=1.-x*x/1.6;return t<0.?0.:-.35*pow(t,.8)*(1.+.12*x);}
-float mouthY(float x){float a=abs(x);return 96.5+.035*x+.125*x*x-.07*exp(-a*a*9.);}
+float lidUp(float x){float t=1.-x*x/1.6;return t<0.?0.:.54*pow(t,.6)*(1.-.06*x);}
+float lidDn(float x){float t=1.-x*x/1.6;return t<0.?0.:-.36*pow(t,.8)*(1.+.12*x);}
+float mouthY(float x){float a=abs(x);return 96.47+.03*x+.05*x*x+.012*x*x*x*x-.06*exp(-a*a*7.);}
+/* lowest point of the hair going round the head: the same shape as line() in hair.js */
+float hairLine(float ax,float z){return z<-1.6?mix(95.8,101.6,smoothstep(-4.6,-1.6,z)):z<1.5?mix(101.6,99.3,smoothstep(.2,1.5,z)):mix(99.3,104.15+.5*smoothstep(.5,2.4,ax)-1.2*clamp((ax-3.3)/1.2,0.,1.),smoothstep(1.5,3.,z));}
 float bell(float d,float w){d/=w;return exp(-d*d);}
 /* shallow relief too fine for the mesh: eyelid fold, parting of the lips, groove under the nose, smile lines */
-float relief(vec2 p){float a=abs(p.x),x=a-1.98,y=p.y-100.6-x*.09,o=smoothstep(1.5,1.,abs(x)),d=0.;
+float relief(vec2 p){float a=abs(p.x),x=a-1.98,y=p.y-100.6-x*.06,o=smoothstep(1.5,1.,abs(x)),d=0.;
  d-=.07*bell(y-lidUp(x)-.24-.05*x,.1)*o;d+=.05*bell(y-lidUp(x)-.05,.09)*o;d+=.045*bell(y-lidDn(x)+.07,.08)*o;
- d-=.035*bell(y+.86+.1*x,.2)*smoothstep(1.2,.3,abs(x));
- float m=p.y-mouthY(p.x);d-=.12*bell(m,.09)*smoothstep(1.75,1.4,a);d+=.05*bell(m-.3,.17)*smoothstep(1.2,.5,a);d-=.05*bell(a,.15)*smoothstep(97.,97.2,p.y)*smoothstep(98.,97.7,p.y);
+ d-=.018*bell(y+.86+.1*x,.2)*smoothstep(1.2,.3,abs(x));
+ float m=p.y-mouthY(p.x);d-=.12*bell(m,.09)*smoothstep(2.1,1.75,a);d+=.05*bell(m-.3,.17)*smoothstep(1.2,.5,a);d-=.05*bell(a,.15)*smoothstep(97.,97.2,p.y)*smoothstep(98.,97.7,p.y);
  return d;}
 void main(){
  vec3 n=normalize(N),v=normalize(eye-W);
@@ -34,6 +36,9 @@ void main(){
  if(m>=14){vec3 t=m==14?vec3(.93,.9,.82):m==15?vec3(.3,.42,.6):m==16?vec3(.95,.5,.16):m==17?vec3(.16,.42,.28):m==18?vec3(.5,.29,.16):m==19?vec3(.5,.2,.66):m==20?vec3(.27,.29,.37):m==21?vec3(.35,.95,.95):m==22?vec3(.93,.16,.4):m==23?vec3(.36,.6,.52):m==24?vec3(.45,.76,.95):m==25?vec3(.82,.63,.38):m==26?vec3(.16,.32,.74):vec3(.16,.22,.37);
   c=lin(t);rough=m==20||m==23?.32:m==22||m==24?.18:m==19?.35:m==18?.5:.85;spec=m==20||m==23?1.4:m==22||m==24?1.2:m==19?.6:m==18?.3:.08;if(m==21)glow=1.;}
  vec3 alb=c;float ax=abs(h.x);
+ /* close-cropped hair and every hairline: the cap of hair leaves the skin at a very flat angle and is coloured as skin with more and more hair on it, so there is no edge. scalp: 1 there */
+ float scalp=0.;if(m==5&&st==0){if(cut==1)scalp=1.;else{float ed=h.y-hairLine(ax,h.z),top=1.-smoothstep(1.,2.4,ed),on=smoothstep(1.2,1.11,length((h-vec3(0.,102.6,-.65))/vec3(4.7,4.9,5.35)));
+   scalp=cut==0?mix(max(on,smoothstep(102.6,101.4,h.y))*smoothstep(104.9,103.2,h.y),on*top,smoothstep(1.8,3.2,h.z)):on*top;}cv=clamp(cv,-4.,4.);}
  if(out_>0.){vec3 k=st==3?c*.02+vec3(.003,.003,.01):c*c*.16+vec3(.004,.002,.01);O=vec4(pow(k,vec3(1./2.2)),1.);return;}
  float skinM=m==0?1.:0.;
 
