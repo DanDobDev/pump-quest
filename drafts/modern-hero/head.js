@@ -33,8 +33,8 @@ return function(F0){
     e([0,102.75,-.95],[4.55,4.85,5.35],1);e([0,99.4,-2.2],[3.5,3.4,3.3],1.2);
     head.one(mask,L([0,99.5,1]),8*hc,.8*hc);
     co([2.5,97,-1.9],[2.7,94,-1.9],1,1.2,1.6);                                                             /* muscle from behind the ear into the neck */
-    e([0,97.1,2.7],[2,1.8,1.72],1.4);                                                                   /* mouth area */
-    e([.4,95,3.6],[1*J,.85,.9],1);                                                              /* a square chin, with a faint cleft */
+    e([0,97.2,2.6],[2.15,2,1.8],1.9);                                                                   /* mouth area */
+    e([.35,95,3.6],[1.1*J,.9,.9],1.5);                                                              /* a square chin, with a faint cleft */
     co([.75,101.72,4.28],[3.15,102.02,2.95],.4,.34,.7);                                                    /* brow ridge */
     cut([1.75,101,5.5],[1.3,.5,1.5],.7);                                                              /* socket */
     co([0,101.8,4.0],[0,98.9,4.7],.42,.62,.7);co([0,101.4,4.45],[0,99.05,5.4],.17,.27,.5);                  /* bridge: long and straight, a little broken at the top */

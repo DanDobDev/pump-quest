@@ -11,7 +11,7 @@ void main(){vec3 u=(c(1.,-1.)+2.*c(1.,0.)+c(1.,1.)-c(-1.,-1.)-2.*c(-1.,0.)-c(-1.
 B=H+`void main(){vec3 a=vec3(0.);float w=0.;for(int j=-4;j<=4;j++)for(int i=-4;i<=4;i++){float k=exp(-float(i*i+j*j)/9.);vec3 e=texture(s,t+px*vec2(i,j)*r*.45).xyz;a+=vec3(e.xy*e.xy,e.z*2.-1.)*k;w+=k;}a/=w;O=vec4(sqrt(a.xy),a.z*.5+.5,1.);}`,
 K=H+`float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-void main(){vec4 c0=texture(s,t);vec3 g=texture(q,t).xyz;g=vec3(g.xy*g.xy,g.z*2.-1.);
+void main(){vec4 c0=texture(s,t);vec3 g=texture(q,t).xyz;g=vec3(g.xy*g.xy,g.z*2.-1.)+vec3(.0026,.0004,-.00095)*.55; /* where nothing runs any way, strokes lean gently one way */
  float d=sqrt((g.x-g.y)*(g.x-g.y)+4.*g.z*g.z),l1=.5*(g.x+g.y+d),A=d/(g.x+g.y+1e-4);vec2 tv=l1-g.x+abs(g.z)>1e-5?normalize(vec2(l1-g.x,-g.z)):vec2(.35,.94);
  vec2 asp=vec2(t.x/px.x,t.y/px.y);float fine=1.-smoothstep(.75,1.25,length((t-keep.xy)/vec2(px.x,px.y)*px.y)/max(keep.z,1e-4));float R=r*mix(1.,.42,fine);
  float a=R*clamp(1.+A*1.1,1.,2.),b=R/clamp(1.+A*1.1,1.,2.);
@@ -22,7 +22,7 @@ void main(){vec4 c0=texture(s,t);vec3 g=texture(q,t).xyz;g=vec3(g.xy*g.xy,g.z*2.
  vec3 c=o.rgb/o.w;
  /* bristles: thin streaks along the stroke, stronger in the lights, as thick paint would be */
  vec2 st=vec2(dot(asp,vec2(tv.y,-tv.x)),dot(asp,tv));float br=n(st*vec2(1.1,.07)*8./r)*.6+n(st*vec2(2.3,.13)*8./r+9.)*.4,lu=dot(c,vec3(.3,.55,.15));
- c*=1.+(br-.5)*mix(.1,.24,lu)*mix(1.,.35,fine);c+=(n(asp*.9)-.5)*.012;
+ c*=1.+(br-.5)*mix(.07,.15,lu)*mix(1.,.35,fine);c+=(n(asp*.9)-.5)*.012;
  O=vec4(clamp(c,0.,1.)*c0.a,c0.a);}`;
 return function(src,o={}){const W=src.width,Hh=src.height,c=document.createElement('canvas');c.width=W;c.height=Hh;const g=c.getContext('webgl2',{premultipliedAlpha:true,alpha:true,preserveDrawingBuffer:true});
   const pr=f=>{const p=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,V],[g.FRAGMENT_SHADER,f]]){const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))console.log(g.getShaderInfoLog(x));g.attachShader(p,x)}g.linkProgram(p);return p};

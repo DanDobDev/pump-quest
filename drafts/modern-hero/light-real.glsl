@@ -25,9 +25,9 @@
     c*=mix(vec3(1.),vec3(.84,.7,.66),crease*.62);}
    /* light spreads inside skin: red reaches furthest round the edge of a shadow */
    vec3 wr=vec3(.22,.08,.05)*(1.-eyeR),df=clamp((nl+wr)/(1.+wr),0.,1.);df=mix(df,df*df*(1.5-.5*df),sk?mix(.35,1.,body):.35); /* the body gets steeper light and shade than the face, so muscles read */
-   {float q=dot(df,vec3(.3333))*lit1,e=.055;vec3 T=vec3(.14,.42,.72);float st4=.03+.27*smoothstep(T.x-e,T.x+e,q)+.34*smoothstep(T.y-e,T.y+e,q)+.3*smoothstep(T.z-e,T.z+e,q);df=mix(df,vec3(st4)/max(lit1,.25),.62*(1.-eyeR));
+   {float q=dot(df,vec3(.3333))*lit1,e=.055;vec3 T=vec3(.14,.42,.72);float st4=.03+.27*smoothstep(T.x-e,T.x+e,q)+.34*smoothstep(T.y-e,T.y+e,q)+.3*smoothstep(T.z-e,T.z+e,q);df=mix(df,vec3(st4)/max(lit1,.25),mix(.62,.45,face_w)*(1.-eyeR));
     /* a hot red seam where light turns to shadow, cold violet beyond it */
-    c*=mix(vec3(1.),vec3(1.1,.72,.64),bell(q-.17,.13)*.7*(1.-eyeR));c*=mix(vec3(1.),vec3(.8,.78,1.12),smoothstep(.16,.02,q)*.75);
+    c*=mix(vec3(1.),vec3(1.1,.72,.64),bell(q-.17,.13)*mix(.7,.4,face_w)*(1.-eyeR));c*=mix(vec3(1.),vec3(.8,.78,1.12),smoothstep(.16,.02,q)*.75);
     c*=1.+(dj.x*vec3(.16,.05,-.04)+dj.y*vec3(-.05,.04,.16)+dj.z*.16)*(1.-eyeR);}
    vec3 sh3=pow(vec3(lit1),vec3(.8,1.,1.08)),aoc=pow(vec3(ao),mix(vec3(1.05,1.4,1.5),vec3(1.35,1.75,1.85),body));
    col=c*(df*sh3*kc*(1.+.12*body)*mix(vec3(1.),aoc,.8)+(fill*fc*mix(.9,.75,body)+amb*mix(.5,.4,body))*aoc);
@@ -65,12 +65,14 @@
    float mt=1.-.8*scalp;col+=kc*face_*lit1*ao*mt*(k1*.022*vec3(1.,.95,.9)*(.4+1.2*s)+k2*.24*(hairc+.015)*(.3+1.4*s));
    col=mix(col,under,scalp);
   }else if(!sk){
+   if(!metal&&m>5){float L=dot(c,vec3(.3,.55,.15));c=mix(vec3(L),c,.8)*mix(vec3(.8,.76,.72),vec3(.62),smoothstep(.35,.0,L));}
    float df=max(nl,0.);{float q=df;df=mix(q,.05+.3*smoothstep(.1,.2,q)+.35*smoothstep(.4,.52,q)+.3*smoothstep(.72,.84,q),.6);}c*=1.+dj.x*vec3(.2,.08,0.)+dj.z*.28+dj.y*vec3(-.05,.02,.18);float a1=rough*rough,k1=nh*nh*(a1*a1-1.)+1.,D1=a1*a1/(3.14*k1*k1);
    col=c*(kc*.95*df*lit1*occ+(fill*fc+amb*.75)*ao*ao)+kc*min(D1,6.)*spec*.09*df*lit1*occ+sky*fz*.12*spec*occ;
   }
   float rk=(smoothstep(.25,.5,rim+dj.x*.25)*1.5+smoothstep(.35,.6,rim2+dj.y*.25)*.3)*(eyeR>.5?0.:1.);col+=rk*mix(rimc,vec3(.2,.75,1.),.6)*(c*.45+.05)*(m==5?.55:1.);
   if(metal){vec2 q=vec2(dot(r,rt),r.y); /* a made-up studio: dark floor, bright horizon, two soft boxes */
    float env=.17+.5*smoothstep(-.15,.05,q.y)*smoothstep(.5,.1,q.y)+.25*smoothstep(.4,1.,q.y)+2.2*smoothstep(.14,.06,abs(q.x+.45))*smoothstep(-.2,.1,q.y)+1.2*smoothstep(.09,.03,abs(q.x-.62));
+   c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.8)*vec3(.74,.68,.62);env=mix(env,.1+.3*smoothstep(.3,.4,env)+.5*smoothstep(.7,.85,env)+1.4*smoothstep(1.4,1.7,env),.6);
    col=c*(env*1.5*mix(vec3(1.),rimc*1.6,.08)+max(nl,0.)*.25*lit1)*mix(1.,ao,.8)+rimc*rk*.5;}
   /* film-like shoulder, half on brightness and half per colour, so bright skin neither bleaches nor turns orange */
   {float L=dot(col,vec3(.3,.55,.15))+1e-5;vec3 a=col,t1=(a*(2.51*a+.03))/(a*(2.43*a+.59)+.14);float t2=(L*(2.51*L+.03))/(L*(2.43*L+.59)+.14);col=clamp(mix(t1,min(col*t2/L,1.),.45),0.,1.);}
