@@ -88,7 +88,7 @@ const sizes=g=>Object.fromEntries(PARTS.map(m=>[m,clamp(+(g?.[m]?.size??((g?.[m]
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const norm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
-const CLOTH={trousers:[86,74,58],shirt:[104,122,78],boots:[62,42,28]};
+const CLOTH={trousers:[62,66,80],shirt:[70,128,104],boots:[104,64,40]};
 /* What Dob can choose. Ids are saved on the phone, so keep them fixed. The first of each is the default. */
 const LOOKS={
   skin:{name:'Skin',options:[['tan','Tan',[205,146,104]],['fair','Fair',[236,190,158]],['pale','Pale',[246,212,188]],['olive','Olive',[184,134,88]],['brown','Brown',[148,96,62]],['deep','Deep brown',[98,62,42]]]},
@@ -142,6 +142,7 @@ function build(z,flex,breath,look,gear){
   gear=gear||{};
   const L={...CLOTH,skin:choice('skin',look?.skin)[2],hair:choice('hair',look?.hair)[2]},style=choice('style',look?.style)[0],beard=choice('face',look?.face)[0];
   const worn=BODYWEAR[gear.body],kit=METAL[Math.min(4,Math.floor(all*5))],shirt=worn?worn.main:all<.3?L.shirt:null;
+  const TRIM=[196,202,206];
   const dark=(col,k)=>col.map(v=>v*k);
   const face=(p,q,r,col,part)=>tris.push({p:[p,q,r],col,part});
   /* joins rings of points into a skin; col may depend on ring and position round it */
@@ -161,6 +162,11 @@ function build(z,flex,breath,look,gear){
   const drop=(at,h,w,d,col)=>limb([at[0],at[1]-h,at[2]],[0,1,0],[[0,w*.71,d*.71],[h,w*.71,d*.71]],col,null,4); /* cloth hanging from a point */
   const box=(x,y,zz,w,h,d,col)=>limb([x,y-h/2,zz],[0,1,0],[[0,w*.71,d*.71],[h,w*.71,d*.71]],col,null,4);
   const up=breath*.5;
+  /* a chunk with its own outline at each height: [y, half width, front, back], squared off a little */
+  const block=(x,z0,rows,col,part,n=12,sq=.78)=>skin(rows.map(([y,w,f,k,lean=0])=>Array.from({length:n},(_,j)=>{const q=(j+.5)/n*2*Math.PI,a=Math.sin(q),c=Math.cos(q),e=v=>Math.sign(v)*Math.abs(v)**sq;return[x+e(a)*w,y+Math.max(0,c)*lean,z0+e(c)*(c>0?f:k)]})),col,part);
+  /* a lock of hair, or anything else that bends: from a through b to c, widest in the middle */
+  const lock=(a,b,c,w,h,col)=>{const at=t=>[0,1,2].map(i=>(1-t)**2*a[i]+2*t*(1-t)*b[i]+t*t*c[i]),ts=[0,.3,.65,1];
+    skin(ts.map((t,i)=>{const P=at(t),d=norm(add(at(Math.min(1,t+.05)),at(Math.max(0,t-.05)),-1)),u=norm(cross(d,add(P,[0,86,-1],-1))),v=cross(u,d),k=[.75,1,.85,.12][i];return[[1,0],[.5,.8],[-.5,.8],[-1,0],[0,-.6]].map(([m,n])=>add(add(P,u,m*w*k),v,n*h*k))}),(i,j)=>j===1?dark(col,1.14):j===0||j===2?col:dark(col,.86))};
   /* a limb that is not round: shape(distance, angle) gives the radius. Angle 0 points away from the body, a quarter turn is the front */
   const flesh=(from,dir,x,ts,shape,col,part,n=12)=>{
     const d=norm(dir),u=norm(cross([0,0,1],d)).map(v=>v*x),v=cross(d,u).map(v=>v*x);
@@ -182,22 +188,25 @@ function build(z,flex,breath,look,gear){
   for(const x of [-1,1]){
     const wide=Math.max(Q,ham)*.9,fx=7+wide*.8,hipAt=[x*(4.7+wide),49,0],knee=[x*(6.2+wide),27,1],foot=[x*fx,4,-.5],leg=add(knee,hipAt,-1),down=add(foot,knee,-1);
     const skinned=shorts?L.skin:L.trousers,g=1+cf*.2;
-    flesh(hipAt,leg,x,[-.5,1.5,4,6.5,9,12,15,17.6,20,22.4],thigh,skinned,(i,j)=>j>8?'hamstrings':'quads',16);
-    if(shorts)flesh(hipAt,leg,x,[-.5,1.5,4,6.5,9,12,13],(t,q)=>thigh(t,q)+.4,(i,j)=>i===5?dark(L.trousers,.82):L.trousers,(i,j)=>j>8?'hamstrings':'quads',16);
-    flesh(knee,down,x,[-1,2,4,6,8,10,12.5],shank,skinned,'calves',14);
+    flesh(hipAt,leg,x,[-.5,1.5,4,6.5,9,12,15,17.6,20,22.4],thigh,shorts?skinned:(i,j)=>j===0||j===15?TRIM:L.trousers,(i,j)=>j>8?'hamstrings':'quads',16);
+    if(shorts)flesh(hipAt,leg,x,[-.5,1.5,4,6.5,9,11.6,12.6],(t,q)=>thigh(t,q)+.45+t*.03,(i,j)=>i===5||j===0||j===15?TRIM:L.trousers,(i,j)=>j>8?'hamstrings':'quads',16);
+    flesh(knee,down,x,[-1,2,4,6,8,10,12.5],shank,shorts?skinned:(i,j)=>j===0||j===13?TRIM:L.trousers,'calves',14);
     if(legs>.1)lump([knee[0],knee[1]+.2,knee[2]+2.1],[1.7,2,1.5],skinned,null,6);
     /* the butt: flat until hips are trained, then round, high and further back */
     lump([x*(4.4+gl*1.3),44.6-gl*2.1,-1.7-gl*3.6],[3.7+gl*2,3.6+gl*2.6,3+gl*2.9],L.trousers,'glutes',12);
     /* the Odd Sock really is one sock */
-    const sock=gear.feet==='sock'&&x>0,shoe=SHOES[gear.feet]||{foot:L.boots,sole:dark(L.boots,.7),shin:L.boots};
+    const sock=gear.feet==='sock'&&x>0,shoe=SHOES[gear.feet]||{foot:L.boots,sole:WHITE,top:true};
     if(sock){
       for(let i=0;i<5;i++)limb(knee,down,[[10+i*2.7,3.7*g-i*.12],[12.7+i*2.7,3.6*g-i*.12]],i%2?WHITE:[214,96,52]);
       box(x*(fx+.2),2,1.7,4.8,3.6,9,[214,96,52]);
     }else{
-      if(shoe.shin)limb(knee,down,[[11,3.8*g],[14,3.6*g],[23.5,3]],shoe.shin);else limb(knee,down,[[12,3*g],[21,2.7]],skinned);
+      if(shoe.shin)limb(knee,down,[[11,3.8*g],[14,3.6*g],[23.5,3]],shoe.shin);else{limb(knee,down,[[12,3*g],[21,2.7]],skinned);if(shoe.top){limb(knee,down,[[15.4,3.25*g],[17.2,3.2*g]],WHITE);limb(knee,down,[[16.9,3.5*g],[18.5,3.05*g],[21.8,2.7]],shoe.foot,null,10)}}
       if(shoe.cuff)limb(knee,down,[[9.6,4.2*g],[12,4.1*g]],shoe.cuff);
       if(shoe.knee)lump([knee[0],knee[1],knee[2]+2.2],[3.4+legs*.8,3.6,2.4+legs*.8],shoe.foot,null,6);
-      box(x*(fx+.2),2.6,2.2,5.6,3.4,10.5,shoe.foot);box(x*(fx+.2),.7,2.2,6,1.4,11.1,shoe.sole);
+      const X=x*(fx+.3);
+      block(X,0,[[0,3,7.2,3.3],[1.5,3.05,7.3,3.4]],shoe.sole);
+      block(X,0,[[1.4,2.85,6.9,3.1],[2.9,2.75,6.5,3],[4.6,2.5,3.6,2.9],[6.6,2.35,2.1,2.8]],(i,j)=>i===1&&(j===0||j===11)?dark(shoe.foot,1.1):shoe.foot);
+      for(let i=0;i<3;i++)box(X,3.55+i*.85,5.3-i*1.2,2.5,.5,1.1,shoe.sole);
     }
   }
   /* torso: [height, half width, front depth, back depth] */
@@ -215,6 +224,7 @@ function build(z,flex,breath,look,gear){
     if(isBack(j)&&i>1&&(j===6||j===7))return dark(L.skin,1-.2*b);
     return L.skin},(i,j)=>isBack(j)&&i>1?'back':null);
   const body=shirt||L.skin;
+  if(shirt&&!worn)limb([0,83.6+up,-.3],[0,1,0],[[0,5.9+b*2.2,4.2+b],[1,5.1+b*2.2,3.9+b]],dark(shirt,.72),null,12);
   /* where the torso's surface is at x,y; side 1 is the front, -1 the back */
   const surface=(x,y,side)=>{let i=0;while(i<T.length-2&&T[i+1][0]<y)i++;const q=clamp((y-T[i][0])/(T[i+1][0]-T[i][0]),0,1);
     const w=mix(T[i][1],T[i+1][1],q),d=mix(T[i][side>0?2:3],T[i+1][side>0?2:3],q);return side*d*Math.max(0,1-Math.min(1,Math.abs(x)/w)**2.5)**.4};
@@ -236,26 +246,26 @@ function build(z,flex,breath,look,gear){
     /* the two columns beside the spine */
     plate(x,[[.8,51],[3.2,51],[3.8,57],[3,64],[.8,65]],.1+b*1.9,-1,body,'back');
     /* stomach, once there is no shirt to hide it */
-    if(!shirt||worn?.abs)for(const y of [54,59.2,64.4])plate(x,[[.3,y],[3.6,y+.3],[3.9,y+4.4],[.3,y+4.8]],.1+all*1.05,1,shirt?dark(shirt,.94):L.skin,null);
+    if(!shirt||worn?.abs)for(const [i,y] of [53.2,58.6,64].entries())plate(x,[[.12,y],[2.2,y-.3],[3.9+i*.2,y+.5],[4.2+i*.25,y+2.6],[3.9+i*.2,y+4.7],[.12,y+5.2]],.12+all*1.15,1,shirt?dark(shirt,.94):L.skin,null,0,.66);
     if(!shirt){
       /* sides of the waist, then the ribs' little fingers of muscle under the chest */
       plate(x,[[4.7,52.6],[7.2+all,53.4],[7.8+all*1.2,58.5],[7,63.4],[4.8,61]],.02+all*.7,1,L.skin,null);
-      for(let i=0;i<3;i++)plate(x,[[5.4+i*.5,63.2+i*2.5],[8.2+i*.5+lat*.3,64.2+i*2.5],[8.2+i*.5+lat*.3,65.7+i*2.5],[5.6+i*.5,65.2+i*2.5]],(all+b)*.45,1,L.skin,null);
+      for(let i=0;i<3;i++)plate(x,[[5.2+i*.3,61.6+i*3],[7.4+i*.6+lat*.25,63.4+i*3],[8.6+i*.5+lat*.3,66.4+i*3],[6.6+i*.4,65+i*3]],.05+(all+b)*.5,1,L.skin,null,0,.5);
     }
     if(!worn||gear.body==='tshirt'){
       /* collarbone, and the cords of the neck */
       const bone=(A,B,w)=>limb([A[0],A[1]+up,A[2]],add(B,A,-1),[[0,w],[Math.hypot(...add(B,A,-1)),w*.8]],L.skin,null,5);
       if(!shirt)bone([x*1.2,81.6,surface(1.2,81.6,1)+.1],[x*(7.6+s*1.8),82.8,1.6],.75);
-      bone([x*.9,82.4,2.7],[x*3.5,89.4,1],.95+all*.35);
+      bone([x*.9,82.4,2.7],[x*2.7,87.8,.2],.95+all*.35);
     }
   }
-  const hip=9.8+all*1.1+Math.max(Q,ham)*2.8,hipF=7.3+all*.9+Math.max(Q,gl)*.9,W=gear.waist;
+  const hip=9.3+all*.9+Math.max(Q,ham)*2.8,hipF=7.3+all*.9+Math.max(Q,gl)*.9,W=gear.waist;
   const band=(y,h,col,k=1)=>limb([0,y,0],[0,1,0],[[0,hip*k,hipF*k],[h,(9.4+all*1.4+legs*.8)*k,(7+all*.7)*k]],col,null,12);
   if(W==='string'){band(49.4,1.4,[206,186,138]);for(const x of [-1,1]){box(x*1.6,50.2,hipF+.3,2.4,1.8,1,[206,186,138]);drop([x*1,49.6,hipF+.5],x>0?7:5,.8,.8,[206,186,138])}}
   else if(W==='belt'){band(47.6,5.6,INK,1.03);box(0,50.4,hipF+.3,4.8,4,1.4,STEEL)}
   else if(W==='girdle'){band(47.2,6.6,LEATHER,1.05);for(const x of [-1,0,1])box(x*6,50.4,hipF*(x?.86:1.02)+.2,3.8,4.8,1.4,[176,116,62])}
   else if(W==='sash'){band(48,4.6,[122,56,146],1.03);box(5,49.8,hipF*.9,3.4,3.6,2,[150,80,176]);drop([5.6,49,hipF*.9],17,3.4,1,[122,56,146]);drop([3.4,49,hipF],12,2.8,1,[150,80,176])}
-  else{band(48.2,4,kit);box(0,50.2,hipF-.1,4.4,4.6,1.4,dark(kit,1.35))}
+  else{band(48.5,3.3,kit);band(51.2,.7,dark(kit,1.25),1.02);limb([0,50.1,hipF-.7],[0,0,1],[[0,2.7,2.3],[1.3,2.5,2.1]],dark(kit,1.3),null,6);limb([0,50.1,hipF+.3],[0,0,1],[[0,1.4,1.2],[.5,1.3,1.1]],dark(kit,.6),null,6)}
 
   /* extras on the chest */
   const front=(x,y,out=0)=>surface(x,y,1)+c*2.3+out;
@@ -300,6 +310,8 @@ function build(z,flex,breath,look,gear){
     const ud=norm([x*mix(.2+b*.17+a*.04,1,flex),mix(-1,.16,flex),mix(-.04,.05,flex)]);
     const fd=norm([x*mix(.1+b*.04,-.3,flex),mix(-1,1,flex),mix(.3,.18,flex)]);
     const elbow=add(at,ud,17);
+    /* the slope from neck to shoulder, so the arm grows out of the body instead of being pinned on */
+    {const A=[x*1.8,84.6+up+b*.5,-1.5-b*.7],d=add(add(at,[-x*.3,.5+s*.5-flex*.6,0]),A,-1),n=Math.hypot(...d);limb(A,d,[[0,2.3+b*.8,2.4+b*.7],[n*.45,1.9+b*1+s*.4,2.9+b*.8],[n*.85,2.4+s*1.2,2.8+s*1.5],[n*1.1,1.6+s*1.1,2+s*1.3]],body,'back',9)}
     /* upper arm: biceps in front, triceps behind, a groove between them. Flexing rolls the biceps up to the top */
     const bi=mix(Math.PI/2,.35,flex),cutA=.05+a*.22;
     flesh(at,ud,x,[-1,3,5.5,8,10.5,13,15.5,17.6],(t,q)=>{
@@ -313,29 +325,40 @@ function build(z,flex,breath,look,gear){
     const gl=GLOVES[gear.hands],size=gl?.size||1,big=gl?.flare?1.25:1.04;
     if(gl?.cuff||!worn?.arm)limb(elbow,fd,[[8.6,(2.7+a*1.25)*(gl?.cuff?big:1)],[14,(2.2+a*.65)*(gl?.cuff?1.06:1)]],gl?.cuff||kit,null,8);
     if(gl?.trim)limb(elbow,fd,[[7.6,(2.8+a*1.3)*big],[9,(2.8+a*1.3)*big]],gl.trim,null,8);
-    const hand=add(elbow,fd,16.6);lump(hand,[(2.7+a*.5)*size,3*size,(3+a*.5)*size],gl?(x>0?gl.r:gl.l):L.skin,null,6);
+    const hand=add(elbow,fd,16.6),hc=gl?(x>0?gl.r:gl.l):L.skin,K=size*(1.1+a*.2),grip=flex>.5||(gear.held&&(x>0||gear.held==='clips')),inn=norm(cross(fd,[0,0,1])).map(v=>v*x),fwd=norm(cross(inn,fd)).map(v=>v*x);
+    if(grip){limb(add(hand,fd,-2.4*K),fd,[[0,1.7*K,1.9*K],[1.3*K,2.2*K,2.5*K],[3.8*K,2.2*K,2.5*K],[4.9*K,1.5*K,1.9*K]],hc,null,8);limb(add(add(hand,fwd,1.7*K),inn,1.1*K),add(fd,inn,.5),[[-1.2*K,.8*K],[2*K,.75*K]],dark(hc,.95),null,5)}
+    else{limb(add(hand,fd,-2.6*K),fd,[[0,1.25*K,1.6*K],[1.5*K,1.35*K,2.2*K],[3.4*K,1.3*K,2.25*K]],hc,null,8);
+      const kn=add(hand,fd,.7*K),fg=norm(add(fd,inn,.28));for(let i=0;i<4;i++)limb(add(kn,fwd,(1.65-i*1.1)*K),fg,[[0,.95*K,.56*K],[2.1*K,.9*K,.55*K],[(3.6-Math.abs(i-1.3)*.5)*K,.55*K,.4*K]],i%2?dark(hc,.93):hc,null,5);
+      limb(add(add(hand,fwd,1.7*K),fd,-1.4*K),norm(add(add(fd,fwd,.55),inn,.3)),[[0,.85*K],[2*K,.8*K],[3.4*K,.5*K]],dark(hc,.97),null,5)}
     held(hand,x,gl?(x>0?gl.r:gl.l):L.skin);
     /* shoulder cap: front, side and rear heads running down the arm to a point */
-    const R=3.7+s*2.9,top=3.5+s*2.1,down=(6.6+s*5)*mix(1,.82,flex);
-    flesh(add(at,ud,1.4),ud,x,[-.96,-.78,-.45,0,.3,.55,.8,1].map(h=>h<0?h*top:h*down),(t,q)=>{
+    const R=3.55+s*2.75,top=3.1+s*1.5,down=(7.4+s*5.2)*mix(1,.82,flex);
+    if(worn||!shirt||s>=.35)flesh(add(at,ud,1.4),ud,x,[-.96,-.78,-.45,0,.3,.55,.8,1].map(h=>h<0?h*top:h*down),(t,q)=>{
       const h=t<0?t/top:t/down,out=turn(q,0),k=h<0?Math.sqrt(1-h*h):1-.92*h**1.7;
       return R*k*(1+.1*Math.cos(q))*(1-(.02+s*.17)*Math.max(bump(out,Math.PI/4,.3),bump(out,Math.PI*.75,.3))*bump(h,.35,.4))},
-      worn?worn.sleeve:shirt&&s<.35?shirt:L.skin,'shoulders',16);
+      worn?worn.sleeve:shirt&&s<.35?shirt:L.skin,'shoulders',14);
+    if(shirt&&!worn)limb(at,ud,[[-3.6,1.5+s,1.7+s],[-2.2,2.9+s*2,3+s*2],[0,3.5+s*2.4,3.6+s*2.6],[5.8,3.5+a*2.2+s*.8,3.6+a*2.4+s*.8],[6.8,3.5+a*2.2+s*.7,3.6+a*2.4+s*.7]],(i)=>i?dark(shirt,.78):shirt,'shoulders',12);
   }
   /* head */
   const hy=86+up;
-  const H=[[0,2.6,2.6],[1,3.6,4],[4,4.5,4.9],[8,4.9,5.1],[11.4,4.4,4.7],[13,2.6,2.9]];
-  const jaw=beard==='stubble'?L.skin.map((v,i)=>mix(v,L.hair[i],.38)):beard==='beard'?L.hair:L.skin;
-  limb([0,hy,.6],[0,1,0],H,(i,j)=>i<2&&Math.sin((j+1)/10*2*Math.PI)>-.2?jaw:L.skin,null,10);
-  if(beard==='beard')lump([0,hy+.6,3.2],[3.6,2.7,2.9],L.hair,null,8);
-  if(beard==='beard'||beard==='tache')box(0,hy+3.8,5.7,4.2,1.1,1,dark(L.hair,1.1));
+  /* head: a few clear planes, a square jaw and a chin */
+  const shade=beard==='stubble'?L.skin.map((v,i)=>mix(v,L.hair[i],.36)):beard==='beard'?L.hair:L.skin,ahead=j=>j<4||j>7;
+  block(0,.5,[[hy-.1,2.1,4.3,1],[hy+1.5,3.5,4.75,3],[hy+3.6,4.15,4.75,4.2]],(i,j)=>ahead(j)?shade:L.skin,null,12,.72);
+  block(0,.5,[[hy+3.6,4.15,4.75,4.2],[hy+6.6,4.7,4.7,5],[hy+8.6,4.6,5.1,5.2],[hy+11.4,4.3,4.5,4.9],[hy+13.1,2.9,2.8,3.3],[hy+13.9,1.2,1.1,1.5]],L.skin,null,12,.72);
+  if(beard==='beard')block(0,.9,[[hy-1.3,2.1,4.3,.5],[hy+.6,3.5,5.2,1],[hy+2,3.6,5,1]],L.hair,null,12,.75);
+  if(beard==='beard'||beard==='tache')for(const x of [-1,1])limb([x*.1,hy+3.95,5.75],[x,-.28,-.12],[[0,.62,.5],[1.5,.55,.5],[2.6,.2,.3]],dark(L.hair,1.1),null,5);
   const G=gear.head,cap=(k,col)=>skin([[6.6,5.2,3.6,-1.9],[9,5.5,5,-1],[11.8,5.2,5.9,0],[14,3,3.6,0]].map(([t,u,v,o])=>Array.from({length:10},(_,j)=>{const q=(j+.5)/10*2*Math.PI;return[Math.cos(q)*u*k,hy+mix(11,t,k>1?k:k*k),.6+o+Math.sin(q)*v*k]})),col);
   const nape=(k,col,down=0)=>limb([0,hy+2.6-down,-2.2],[0,1,0],[[0,3.6*k,2.6*k],[5+down,4.9*k,3.5*k]],col,null,8);
   if(style==='buzz'){const h=L.hair.map((v,i)=>mix(v,L.skin[i],.35));cap(.97,h);nape(.96,h)}
   else if(style!=='bald'){
     const tight=['sweatband','headphones','crown'].includes(G);if(style==='curly'&&G!=='helm'){if(tight)cap(1,L.hair);for(const [x,y,q,r] of tight?[[0,13.4,.2,4.2],[-4.4,5.4,-3,2.8],[4.4,5.4,-3,2.8],[0,5.4,-3.6,3.8]]:[[0,12.4,.4,4.6],[-3.6,11.4,1.6,3.5],[3.6,11.4,1.6,3.5],[-4.6,8.8,-1.6,3.5],[4.6,8.8,-1.6,3.5],[0,9,-3.8,4.6],[0,5.4,-3.6,3.8]])lump([x,hy+y,q],[r,r*.8,r],L.hair,null,7)}
+    else if(style==='short'){ /* clipped sides, and a thick top swept up and across */
+      const clip=L.hair.map((v,i)=>mix(v,L.skin[i],.22));cap(.985,clip);nape(.97,clip);
+      if(G!=='helm'){const y=hy,h=L.hair,low=tight?.45:1,T=(a,b,c,w,d)=>lock([a[0],y+a[1],a[2]],[b[0],y+a[1]+(b[1]-a[1])*low,b[2]],[c[0],y+a[1]+(c[1]-a[1])*low,c[2]],w,d,h);
+        T([3.6,11,3.4],[4.2,15.4,3.4],[1.6,14.2,-2.4],1.7,1);T([2,11.3,4.6],[2.4,16.8,5.4],[-1,15,-1.4],1.8,1.2);T([.1,11.4,5],[-.2,17.4,6.4],[-3,15,0],1.8,1.25);T([-1.9,11.2,4.7],[-2.8,16.4,5.6],[-4.6,13.2,.4],1.7,1.1);T([-3.5,10.9,3.4],[-5,14.2,3.2],[-4.8,11.6,-1.8],1.5,.9);
+        T([2.8,12.4,.6],[3.6,15.6,-2],[2.4,11.2,-5],1.9,1);T([.2,13,.6],[.2,16.6,-2.2],[0,11.4,-5.8],2.1,1.1);T([-2.6,12.4,.4],[-3.6,15.2,-2],[-2.4,11.2,-5],1.9,1)}}
     else cap(1,L.hair);
-    nape(1,L.hair);
+    if(style!=='short')nape(1,L.hair);
     if(style==='long'){limb([0,hy-5,-3.4],[0,1,0],[[0,3.8,1.6],[4,5,2.4],[12,5.3,3.2]],L.hair,null,8);for(const x of [-1,1])drop([x*4.9,hy+9.6,.2],10,1.6,3.4,L.hair)}
     if(style==='bun'&&G!=='helm'&&G!=='crown')lump([0,hy+13.2,-3.4],[2.7,2.5,2.7],L.hair,null,7);
   }
@@ -347,11 +370,16 @@ function build(z,flex,breath,look,gear){
   if(G==='helm'){limb([0,hy+8.6,.1],[0,1,0],[[0,6.2,6.6],[3.4,5.9,6.3],[6,3.6,4],[7.2,.8,.9]],STEEL,null,10);ring(8.4,1.6,GOLD,1.1);
     for(const x of [-1,1])box(x*5.6,hy+5.4,.4,1.4,7,5.4,dark(STEEL,.86));limb([0,hy+2.4,-3.4],[0,1,0],[[0,5.2,3.2],[6.6,6,3.8]],dark(STEEL,.86),null,8);box(0,hy+7,6.8,1.3,4,.9,STEEL)}
   if(G==='crown'){ring(9.8,2.6,GOLD,1.03);for(let i=0;i<8;i++){const q=(i+.5)/8*2*Math.PI,x=Math.cos(q)*5.6,v=Math.sin(q)*6.1;limb([x,hy+12,v],[0,1,0],[[0,1.3],[3.1,.35]],GOLD,null,4);if(v>4)lump([x*1.05,hy+11.1,v*1.08],[.9,.9,.7],[190,40,60],null,5)}}
+  /* features: brow, eyes that look where he faces, a straight nose, a calm mouth */
   for(const x of [-1,1]){
-    box(x*1.9,hy+6.6,5.05,1.7,1.1,.6,[240,234,220]);box(x*1.8,hy+6.6,5.35,.8,1.1,.6,[40,34,30]);
-    box(x*1.9,hy+8.1,5.15,2.3,.7,.7,L.hair);box(x*4.9,hy+5.8,.8,.9,2.4,1.6,L.skin);
+    box(x*2,hy+6.75,5.0,2.1,1.25,.7,[244,240,230]);box(x*1.85,hy+6.75,5.3,1.05,1.25,.3,[62,88,104]);box(x*1.85,hy+6.7,5.42,.55,.7,.25,[22,20,24]);
+    box(x*2.05,hy+7.5,5.12,2.4,.3,.75,dark(L.hair,.6));
+    limb([x*.95,hy+8.5,5.5],[x,.12,-.2],[[0,.42,.5],[1.5,.5,.5],[2.9,.22,.35]],dark(L.hair,.85),null,5);
+    lump([x*4.85,hy+6.4,.2],[.62,1.7,1.15],dark(L.skin,.97),null,6);
   }
-  box(0,hy+5.2,5.9,1.1,2.2,1.6,dark(L.skin,1.04));box(0,hy+2.7,5.1,2.8,.6,.7,dark(L.skin,.62));
+  {const S=L.skin,A=[-.55,hy+8.3,5.3],B=[.55,hy+8.3,5.3],C=[-1.15,hy+4.9,5.1],D=[1.15,hy+4.9,5.1],E=[-.4,hy+5.35,6.75],F=[.4,hy+5.35,6.75];
+    face(A,B,F,dark(S,1.06));face(A,F,E,dark(S,1.06));face(A,E,C,S);face(B,D,F,S);face(C,E,F,dark(S,.7));face(C,F,D,dark(S,.7))}
+  box(0,hy+2.95,5.15,3,.38,.6,dark(L.skin,.45));box(0,hy+2.3,5.15,2,.45,.5,dark(L.skin,1.02));
   return tris;
 }
 
@@ -384,7 +412,9 @@ function draw(ctx,W,H,tris,angle,glow,gear,now,fit,sizes,soft){
     const e=sizes?.[t.part]||0,lit=Math.max(0,n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]);
     /* a bigger muscle is lit more sharply: darker in shadow, with a sheen where the light hits it square on */
     const l=.5-e*.07+(.62+e*.1)*lit+(t.part?(.06+e*.16)*lit**8:0),g=glow?.[t.part]||0;
-    const R=mix(t.col[0]*l,255,g*.6),G=mix(t.col[1]*l,214,g*.6),B=mix(t.col[2]*l,90,g*.6);
+    /* warm light, cool shade, and a thin cool edge down the far side */
+    const cool=1-Math.min(1,lit*1.25),edge=Math.max(0,n[0]-.45)*Math.max(0,.55-n[2])*2.2;
+    const R=mix(t.col[0]*l*(1.03-cool*.1)+edge*34,255,g*.6),G=mix(t.col[1]*l*(1-cool*.03)+edge*52,214,g*.6),B=mix(t.col[2]*l*(.97+cool*.16)+edge*78,90,g*.6);
     const ax=cx+a[0]*k,ay=cy-a[1]*k,bx=cx+b[0]*k,by=cy-b[1]*k,dx=cx+c[0]*k,dy=cy-c[1]*k;
     const area=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax);if(Math.abs(area)<1e-6)continue;
     const x0=Math.max(1,Math.floor(Math.min(ax,bx,dx))),x1=Math.min(W-2,Math.ceil(Math.max(ax,bx,dx)));
@@ -401,7 +431,7 @@ function draw(ctx,W,H,tris,angle,glow,gear,now,fit,sizes,soft){
   const reach=[1,2.4].map(v=>clamp(Math.round(v*k*.55),1,3)),around=Int32Array.from([[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].flatMap(([x,y])=>reach.map(d=>Math.round(y*d)*W+Math.round(x*d))));
   for(let y=3;y<H-3;y++)for(let i=y*W+3,end=y*W+W-3;i<end;i++){const z=deep[i];if(z<-1e8)continue;
     let o=0;for(let n=0;n<16;n++){const up=deep[i+around[n]]-z;if(up>.25)o+=up>2.05?1:(up-.25)/1.8}
-    if(o){const v=Math.min(.52,o*.06),j=i*4;px[j]*=1-v*.86;px[j+1]*=1-v;px[j+2]*=1-v*1.04}
+    if(o){const v=Math.min(.42,o*.045),j=i*4;px[j]*=1-v*.86;px[j+1]*=1-v;px[j+2]*=1-v*1.04}
   }
   /* dark outline, then a speckled shadow on the ground */
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(solid(i))continue;
