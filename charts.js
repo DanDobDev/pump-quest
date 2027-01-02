@@ -7,12 +7,12 @@
 'use strict';
 const Q=root.PQStats||require('./stats.js'),doc=root.document;
 const {NAMES,MUSCLES,EXTRAS,FINE,FIELDS,DAY,GAP,plural,kg,setText,short,plotted,trend}=Q;
-const COLORS={shoulders:'#1F6FAE',chest:'#A3271C',back:'#7B4FC0',arms:'#855200',legs:'#218358',core:'#A8209A',other:'#5E4A2E'}; /* darker than the app's, to show up on paper */
+const COLORS=Object.fromEntries(Object.entries({shoulders:'#1F6FAE',chest:'#A3271C',back:'#7B4FC0',arms:'#855200',legs:'#218358',core:'#A8209A',other:'#5E4A2E'}).map(([k,v])=>[k,`var(--c-${k},${v})`])); /* darker than the app's, to show up on paper */
 const RANGES={'4w':'4 weeks','3m':'3 months','1y':'1 year',all:'All'};
 const TABS={strength:'Strength',muscles:'Muscles',habit:'Consistency',records:'Records',body:'Body'};
 const METRICS={score:'Score',weight:'Weight',reps:'Reps',kg:'Kg moved'};
 const LOADS={total:'total weight',hand:'weight in each hand',body:'bodyweight'};
-const INK='#2B2118',SOFT='#5E4A2E',GRID='#C3AD78',PAPER='#EADCB8',GOAL=3;
+const INK='var(--c-ink,#2B2118)',SOFT='var(--c-soft,#5E4A2E)',GRID='var(--c-grid,#C3AD78)',PAPER='var(--c-paper,#EADCB8)',GOAL=3; /* another look can set its own */
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 /* what is on show; forgotten when the app closes */
 const S={side:'list',tab:'strength',range:'3m',key:null,metric:'score',more:20,back:null};
@@ -175,16 +175,16 @@ function muscles(c,all,now){
 
 /* ---------- Consistency ---------- */
 function grid(list,today){
-  const ws=list.slice(-53),W=width(),L=24,n=Math.max(ws.length,8),cell=Math.min(26,(W-L)/n),H=20+7*cell,usual=Q.median(ws.flatMap(w=>[...w.days.values()])),tone=k=>k>usual*1.25?'#4B3617':k<usual*.75?'#A5854D':'#7D6033';
+  const ws=list.slice(-53),W=width(),L=24,n=Math.max(ws.length,8),cell=Math.min(26,(W-L)/n),H=20+7*cell,usual=Q.median(ws.flatMap(w=>[...w.days.values()])),tone=k=>k>usual*1.25?'var(--heat-hi,#4B3617)':k<usual*.75?'var(--heat-low,#A5854D)':'var(--heat-mid,#7D6033)';
   let s=`<svg class="chart" viewBox="0 0 ${W} ${f1(H)}" role="img" aria-label="Calendar of the days you trained">`;
   (cell<14?['M','','','','F','','']:['M','','W','','F','','S']).forEach((d,i)=>{if(d)s+=text(0,20+(i+.5)*cell+5,d)});
   let was='',edge=-99;ws.forEach((w,i)=>{
     const m=new Date((Q.monday(w.no)+6)*DAY).toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'}),x=L+i*cell;
     if(m!==was){if(x-edge>34&&x<W-24){s+=text(x,14,m);edge=x}was=m}
     for(let d=0;d<7;d++){const day=Q.monday(w.no)+d,k=w.days.get(day);if(day>today)break;
-      s+=`<rect x="${f1(x)}" y="${f1(20+d*cell)}" width="${f1(cell-Math.min(2,cell/4))}" height="${f1(cell-Math.min(2,cell/4))}" fill="${k?tone(k):'#CBB785'}"/>`}
+      s+=`<rect x="${f1(x)}" y="${f1(20+d*cell)}" width="${f1(cell-Math.min(2,cell/4))}" height="${f1(cell-Math.min(2,cell/4))}" fill="${k?tone(k):'var(--heat-rest,#CBB785)'}"/>`}
   });
-  return s+'</svg><div class="keys small muted">'+[['#CBB785','Rest'],['#A5854D','Lighter day'],['#7D6033','Usual sets'],['#4B3617','Bigger day']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+'</div>'+(list.length>53?note('The last year.'):'');
+  return s+'</svg><div class="keys small muted">'+[['var(--heat-rest,#CBB785)','Rest'],['var(--heat-low,#A5854D)','Lighter day'],['var(--heat-mid,#7D6033)','Usual sets'],['var(--heat-hi,#4B3617)','Bigger day']].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')+'</div>'+(list.length>53?note('The last year.'):'');
 }
 function habit(c,all,now){
   const list=Q.weeks(c.db,S.range,now),today=Q.dayOf(now),t=Q.habits(c.db,S.range,now);let h=picker();
